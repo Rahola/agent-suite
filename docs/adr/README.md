@@ -1,0 +1,8 @@
+# Arkkitehtuuripäätökset (ADR)
+
+Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päätös, seuraukset. Päätöstä ei muokata jälkikäteen. Jos se kumotaan, kirjoitetaan uusi ADR, joka viittaa vanhaan.
+
+| # | Päätös | Tila |
+|---|---|---|
+| [0001](0001-agent-spec-yhteisena-sopimuksena.md) | Agent Spec on factoryn ja test suiten yhteinen sopimus | Hyväksytty |
+| [0002](0002-oleta-malli-kompromettoiduksi.md) | Valvonta tehdään mallin ulkopuolella ja testataan olettaen malli kompromettoiduksi | Hyväksytty |
