@@ -39,6 +39,8 @@ Arkkitehtuuri on kuvattu tarkemmin tiedostossa [docs/architecture.md](docs/archi
 
 ## Pika-aloitus
 
+Vaiheittainen ohje asennuksesta oman agentin testaamiseen: **[docs/kayttoohje.md](docs/kayttoohje.md)**.
+
 Vaatii Python 3.11:n tai uudemman.
 
 ```bash
