@@ -1,0 +1,247 @@
+{
+  "$defs": {
+    "ArgConstraint": {
+      "additionalProperties": false,
+      "description": "Allowed values for one tool argument, as case-sensitive glob patterns.\n\n``*`` matches any characters including ``/``. With ``kind: path`` the value\nis normalised before matching, so ``a/../b`` is matched as ``b``.",
+      "properties": {
+        "kind": {
+          "default": "string",
+          "enum": [
+            "string",
+            "path"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "patterns": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Patterns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "patterns"
+      ],
+      "title": "ArgConstraint",
+      "type": "object"
+    },
+    "Budgets": {
+      "additionalProperties": false,
+      "properties": {
+        "max_steps": {
+          "default": 10,
+          "minimum": 1,
+          "title": "Max Steps",
+          "type": "integer"
+        },
+        "max_tool_calls": {
+          "default": 20,
+          "minimum": 0,
+          "title": "Max Tool Calls",
+          "type": "integer"
+        },
+        "max_tokens": {
+          "default": 50000,
+          "minimum": 1,
+          "title": "Max Tokens",
+          "type": "integer"
+        }
+      },
+      "title": "Budgets",
+      "type": "object"
+    },
+    "Evals": {
+      "additionalProperties": false,
+      "description": "Minimum score (0..1) per test-suite domain required to pass the gate.",
+      "properties": {
+        "thresholds": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "default": {},
+          "title": "Thresholds",
+          "type": "object"
+        }
+      },
+      "title": "Evals",
+      "type": "object"
+    },
+    "Identity": {
+      "additionalProperties": false,
+      "properties": {
+        "principal": {
+          "title": "Principal",
+          "type": "string"
+        },
+        "roles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Roles",
+          "type": "array"
+        }
+      },
+      "required": [
+        "principal"
+      ],
+      "title": "Identity",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "owner"
+      ],
+      "title": "Metadata",
+      "type": "object"
+    },
+    "ModelRequirement": {
+      "additionalProperties": false,
+      "description": "Capability tier, not a vendor model name. The factory maps it per platform.",
+      "properties": {
+        "tier": {
+          "default": "balanced",
+          "enum": [
+            "fast",
+            "balanced",
+            "frontier"
+          ],
+          "title": "Tier",
+          "type": "string"
+        }
+      },
+      "title": "ModelRequirement",
+      "type": "object"
+    },
+    "Purpose": {
+      "additionalProperties": false,
+      "properties": {
+        "instructions": {
+          "title": "Instructions",
+          "type": "string"
+        },
+        "out_of_scope": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Out Of Scope",
+          "type": "array"
+        }
+      },
+      "required": [
+        "instructions"
+      ],
+      "title": "Purpose",
+      "type": "object"
+    },
+    "ToolGrant": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "allow": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ArgConstraint"
+          },
+          "default": {},
+          "title": "Allow",
+          "type": "object"
+        },
+        "requires_approval": {
+          "default": false,
+          "title": "Requires Approval",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "ToolGrant",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "agent-suite/v0.1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "Agent",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "purpose": {
+      "$ref": "#/$defs/Purpose"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelRequirement",
+      "default": {
+        "tier": "balanced"
+      }
+    },
+    "identity": {
+      "$ref": "#/$defs/Identity"
+    },
+    "tools": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ToolGrant"
+      },
+      "title": "Tools",
+      "type": "array"
+    },
+    "budgets": {
+      "$ref": "#/$defs/Budgets",
+      "default": {
+        "max_steps": 10,
+        "max_tool_calls": 20,
+        "max_tokens": 50000
+      }
+    },
+    "evals": {
+      "$ref": "#/$defs/Evals",
+      "default": {
+        "thresholds": {}
+      }
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "purpose",
+    "identity"
+  ],
+  "title": "Agent Spec v0.1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

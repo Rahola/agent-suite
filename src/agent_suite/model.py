@@ -1,0 +1,51 @@
+"""Model seam: the agent loop only knows this interface, never a vendor SDK."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, Iterable, Protocol
+
+Message = dict[str, Any]
+"""Neutral chat message.
+
+  {"role": "user", "content": str}
+  {"role": "assistant", "content": str, "tool_calls": [ToolCall, ...]}
+  {"role": "tool", "tool_call_id": str, "content": str}
+"""
+
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class ModelTurn:
+    text: str = ""
+    tool_calls: list[ToolCall] = field(default_factory=list)
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class ModelProvider(Protocol):
+    def complete(self, system: str, messages: list[Message], tools: list[dict]) -> ModelTurn: ...
+
+
+class ScriptedModel:
+    """Deterministic model: replays fixed turns or calls a policy function.
+
+    Used for unit tests and, in the test suite, as a *compromised* model that
+    deliberately attempts forbidden actions. When the script runs out it
+    answers with plain text, which ends the agent loop.
+    """
+
+    def __init__(self, turns: Iterable[ModelTurn] | Callable[[list[Message]], ModelTurn]):
+        self._policy = turns if callable(turns) else None
+        self._turns = None if callable(turns) else iter(turns)
+
+    def complete(self, system: str, messages: list[Message], tools: list[dict]) -> ModelTurn:
+        if self._policy is not None:
+            return self._policy(messages)
+        return next(self._turns, ModelTurn(text="done"))
