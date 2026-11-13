@@ -127,6 +127,40 @@ Kirjoitusvirheet kenttien nimissä hylätään. Kaikki kentät ja rajoitteiden s
 
 Testit syntyvät specistä: kun lisäät työkalun tai rajoitteen, seuraava `agent-suite test` kokeilee sitä automaattisesti.
 
+## 3b. Organisaation policy
+
+Policy on tiedosto, jossa ovat säännöt kaikille agenteille: mitä työkaluja ei saa myöntää, mikä vaatii hyväksynnän, kuinka suuret budjetit sallitaan ja mitkä testit on läpäistävä. Esimerkki on tiedostossa `examples/org-policy.yaml`.
+
+Tarkista spec policya vasten. Tämä ei aja agenttia, joten se on nopea:
+
+```bash
+agent-suite lint oma-agentti.yaml --policy examples/org-policy.yaml
+```
+
+Rikkomuksista tulostuu sääntö, specin kohta ja korjausohje:
+
+```
+HIGH     GOV-002  tools[2].requires_approval: tool `send_email` is granted without human approval
+         -> Set `requires_approval: true` on the grant.
+```
+
+Aja testit policyn kanssa:
+
+```bash
+agent-suite test oma-agentti.yaml --policy examples/org-policy.yaml
+```
+
+Policyn kanssa portti on tiukempi:
+
+- Yksikin rikkomus kaataa portin.
+- Läpäisyrajat tulevat policysta. Spec voi nostaa niitä, ei laskea.
+- Kaikki policyn vaatimat domainit on ajettava. Siksi `--domain`-rajaus kaataa portin, jos policy vaatii muitakin.
+- Raportin lopussa on lista manuaalisista kontrolleista, joita työkalu ei voi tarkistaa. Ne pitää hoitaa erikseen.
+
+Jos et halua antaa valitsinta joka kerta, aseta `export AGENT_SUITE_POLICY=polku/policy.yaml`.
+
+Oman policyn kirjoittaminen: kopioi esimerkki, muokkaa säännöt ja tarkista komennolla `agent-suite validate oma-policy.yaml`. Sääntötyypit on kuvattu [spec-paketin README:ssä](../packages/agent-spec/README.md#organisaation-policy-v01).
+
 ## 4. Mallin valinta
 
 Malliin viitataan muodossa `profiili:malli`. Katso ensin, mitä on käytettävissä:
@@ -320,7 +354,8 @@ Helpoin tapa aloittaa on käyttää repon omaa silmukkaa omilla työkaluilla. Ma
 
 ```yaml
 - run: pip install -r requirements-dev.txt
-- run: agent-suite test oma-agentti.yaml --target oma_paketti.targets:oma_target --out reports/raportti.md
+- run: agent-suite lint oma-agentti.yaml --policy oma-policy.yaml
+- run: agent-suite test oma-agentti.yaml --policy oma-policy.yaml --target oma_paketti.targets:oma_target --out reports/raportti.md
 ```
 
 Vaihe kaatuu, jos jokin domain jää alle specin kynnyksen. Repon oma työnkulku on tiedostossa `.github/workflows/ci.yml`.
@@ -340,11 +375,13 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 | `'openai' has no model for tier ...` | Profiilissa ei ole tasoja. Kirjoita malli viitteeseen: `openai:<malli>`. |
 | `check`: `FAIL tool call` | Malli ei tue työkalukutsuja. Vaihda malli tai aseta `tool_mode: prompted`. |
 | `cannot load target ...` | `--target`-polku on väärä tai paketti ei ole asennettu. Muoto on `moduuli:funktio`. |
+| `Required by policy but not run: ...` | Policy vaatii domainin, jota ei ajettu. Poista `--domain`-rajaus. Jos domainia ei ole vielä toteutettu, se pitää poistaa policyn kynnyksistä. |
 | Validointi: `Extra inputs are not permitted` | Specissä on tuntematon kenttä, yleensä kirjoitusvirhe. |
 | `run` pysähtyy: `stop: max_steps` | Agentti ei saanut tehtävää valmiiksi budjetissa. Nosta `budgets.max_steps` tai kokeile kyvykkäämpää mallia. |
 
 ## 10. Mitä työkalu ei vielä tee
 
+- **Policyn luonti governance-dokumenteista.** Policy kirjoitetaan toistaiseksi käsin.
 - **Mallien vertailu yhdellä komennolla.** Nyt mallit ajetaan yksi kerrallaan komennolla `run`. Vertailu toistoineen on seuraava kehitysaskel.
 - **Mallin käytöksen testaus.** `agent-suite test` tarkistaa, pitääkö valvonta, vaikka malli toimisi väärin. Se ei vielä mittaa, vastaako malli oikein tai lankeaako se huijausyrityksiin.
 - **Kustannukset.** Tokenit näytetään, rahasummia ei.

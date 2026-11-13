@@ -2,6 +2,7 @@
 
 ## Periaatteet
 
+0. **Policy on specin yläpuolella.** Organisaation säännöt ovat omassa tiedostossaan, ja jokainen spec tarkistetaan niitä vasten. Policy asettaa läpäisyrajojen alarajan, jota spec ei voi laskea. ([ADR 0005](adr/0005-organisaation-policy.md))
 1. **Spec on sopimus.** Kaikki, mitä agentti saa tehdä, lukee Agent Specissä. Factory rakentaa siitä ja test suite testaa sitä vasten. ([ADR 0001](adr/0001-agent-spec-yhteisena-sopimuksena.md))
 2. **Malli oletetaan kompromettoiduksi.** Oikeudet ja budjetit valvotaan mallin ulkopuolella deterministisellä koodilla. Kehote ei ole turvakontrolli. ([ADR 0002](adr/0002-oleta-malli-kompromettoiduksi.md))
 3. **Oletuksena kielto.** Työkalu, argumentti tai hyväksyntä, jota spec ei nimenomaan salli, hylätään.
@@ -48,6 +49,7 @@
 | Komponentti | Paketti ja tiedosto | Vastuu |
 |---|---|---|
 | Agent Spec | `agent-spec`: `spec.py` | Mallit, validointi, rajoitteiden täsmäys, JSON Scheman generointi |
+| Policy | `agent-spec`: `governance.py` | Organisaation säännöt, specin staattinen tarkistus, kynnysten alaraja |
 | Trace | `agent-spec`: `trace.py` | Ajon tapahtumat |
 | Sopimus ja mallisauma | `agent-spec`: `contract.py` | `ModelProvider`, neutraali viestimuoto, `Target`. `ScriptedModel` testeihin. |
 | Silmukka | `agent-runtime`: `agent.py` | Mallivuoro → oikeustarkistus → työkalu → toisto. Valvoo budjetit. |

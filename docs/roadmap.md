@@ -28,6 +28,19 @@ Tavoite: referenssiagentti vastaa oikeasti, ja ajot näkyvät trace-työkalussa.
 - [ ] Käytöstestien ajotapa: toistot, tilastollinen läpäisyehto, kustannusraja per ajo
 - [ ] Hyväksyjän toteutus `requires_approval`-työkaluille
 
+## Vaihe 1b: governance
+
+Tavoite: organisaation säännöt ohjaavat sitä, mitä specissä saa olla ja mitä testataan.
+
+- [x] Policy-artefakti ja kuusi sääntötyyppiä
+- [x] `agent-suite lint`: specin staattinen tarkistus policya vasten
+- [x] Kynnysten alaraja policysta; policyn vaatimat domainit on ajettava
+- [x] Manuaaliset kontrollit ja alkuperätiedot raportissa
+- [ ] Löydösten kytkentä policyn sääntöihin (mikä sääntö jäi täyttymättä ajon aikana)
+- [ ] Konffausvaihe: malli ehdottaa Policy-tiedoston governance-dokumenteista lähdeviittein, ihminen hyväksyy
+- [ ] Poikkeusluvat: nimetty agentti saa poiketa säännöstä määräajan
+- [ ] Allekirjoitettu todistepaketti julkaisua varten
+
 ## Vaihe 2: test suiten laajennus
 
 Järjestys kulkee deterministisestä kohti arvionvaraista, koska tuomarin kalibrointi on alueen vaikein taito.
@@ -54,7 +67,7 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 - [ ] Spec → ajopaketti mallipohjasta (kontti)
 - [ ] IaC-moduuli ensimmäiselle alustalle
 - [ ] Laatuportti putkessa: deploy vain läpäisseelle
-- [ ] Tarve → spec -haastatteluagentti
+- [ ] Suunnitteluagentti: tarve → spec, ja korjauskierros `lint`- ja testilöydösten perusteella (kierrosraja; oikeuksia laajentava muutos vaatii ihmisen)
 - [ ] IaC-moduuli toiselle alustalle
 - [ ] Jatkuvat evalit tuotannon traceista
 

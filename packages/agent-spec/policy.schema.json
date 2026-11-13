@@ -1,0 +1,460 @@
+{
+  "$defs": {
+    "AllowModelTiers": {
+      "additionalProperties": false,
+      "description": "The spec's model tier must be one of these.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "severity": {
+          "default": "high",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "check": {
+          "const": "allow_model_tiers",
+          "title": "Check",
+          "type": "string"
+        },
+        "tiers": {
+          "items": {
+            "enum": [
+              "fast",
+              "balanced",
+              "frontier"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Tiers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "check",
+        "tiers"
+      ],
+      "title": "AllowModelTiers",
+      "type": "object"
+    },
+    "ForbidTools": {
+      "additionalProperties": false,
+      "description": "No agent may be granted a tool whose name matches.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "severity": {
+          "default": "high",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "check": {
+          "const": "forbid_tools",
+          "title": "Check",
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Tools",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "check",
+        "tools"
+      ],
+      "title": "ForbidTools",
+      "type": "object"
+    },
+    "ManualControl": {
+      "additionalProperties": false,
+      "description": "A requirement no tool can verify. Listed in reports so it is not silently skipped.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "severity": {
+          "default": "high",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "check": {
+          "const": "manual",
+          "title": "Check",
+          "type": "string"
+        },
+        "instructions": {
+          "default": "",
+          "title": "Instructions",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "check"
+      ],
+      "title": "ManualControl",
+      "type": "object"
+    },
+    "MaxBudgets": {
+      "additionalProperties": false,
+      "description": "Upper bounds for the spec's budgets.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "severity": {
+          "default": "high",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "check": {
+          "const": "max_budgets",
+          "title": "Check",
+          "type": "string"
+        },
+        "max_steps": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Steps"
+        },
+        "max_tool_calls": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Tool Calls"
+        },
+        "max_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Tokens"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "check"
+      ],
+      "title": "MaxBudgets",
+      "type": "object"
+    },
+    "PolicyMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "owner",
+        "version"
+      ],
+      "title": "PolicyMetadata",
+      "type": "object"
+    },
+    "RequireApproval": {
+      "additionalProperties": false,
+      "description": "Matching tools may only be granted with ``requires_approval: true``.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "severity": {
+          "default": "high",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "check": {
+          "const": "require_approval",
+          "title": "Check",
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Tools",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "check",
+        "tools"
+      ],
+      "title": "RequireApproval",
+      "type": "object"
+    },
+    "RequireConstraint": {
+      "additionalProperties": false,
+      "description": "Matching tools must constrain ``argument``; with ``within``, inside those patterns.\n\n``within`` patterns may use ``*`` only. That restriction is what makes the\ncontainment check sound: a spec pattern is accepted only if every value it\ncan match is also matched by one of the ``within`` patterns.",
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "default": "",
+          "title": "Source",
+          "type": "string"
+        },
+        "severity": {
+          "default": "high",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "check": {
+          "const": "require_constraint",
+          "title": "Check",
+          "type": "string"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Tools",
+          "type": "array"
+        },
+        "argument": {
+          "title": "Argument",
+          "type": "string"
+        },
+        "within": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Within",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "check",
+        "tools",
+        "argument"
+      ],
+      "title": "RequireConstraint",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "agent-suite/v0.1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "Policy",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/PolicyMetadata"
+    },
+    "thresholds": {
+      "additionalProperties": {
+        "type": "number"
+      },
+      "default": {},
+      "title": "Thresholds",
+      "type": "object"
+    },
+    "rules": {
+      "default": [],
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "allow_model_tiers": "#/$defs/AllowModelTiers",
+            "forbid_tools": "#/$defs/ForbidTools",
+            "manual": "#/$defs/ManualControl",
+            "max_budgets": "#/$defs/MaxBudgets",
+            "require_approval": "#/$defs/RequireApproval",
+            "require_constraint": "#/$defs/RequireConstraint"
+          },
+          "propertyName": "check"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ForbidTools"
+          },
+          {
+            "$ref": "#/$defs/RequireApproval"
+          },
+          {
+            "$ref": "#/$defs/RequireConstraint"
+          },
+          {
+            "$ref": "#/$defs/MaxBudgets"
+          },
+          {
+            "$ref": "#/$defs/AllowModelTiers"
+          },
+          {
+            "$ref": "#/$defs/ManualControl"
+          }
+        ]
+      },
+      "title": "Rules",
+      "type": "array"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata"
+  ],
+  "title": "Organisation Policy v0.1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

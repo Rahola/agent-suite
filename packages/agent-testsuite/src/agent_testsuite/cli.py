@@ -1,16 +1,33 @@
-"""Command line: ``agent-suite validate | schema | test | run``."""
+"""Command line: ``agent-suite validate | schema | lint | test | run``."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import json
+import os
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from agent_spec import AgentSpec, Target, json_schema, load_spec
+import yaml
+
+from agent_spec import (
+    AgentSpec,
+    Policy,
+    Target,
+    check_spec,
+    json_schema,
+    load_policy,
+    load_spec,
+    manual_controls,
+    policy_json_schema,
+)
+
+from . import __version__
 
 from .core import DOMAINS, run_suite
 from .report import to_json, to_markdown
@@ -40,6 +57,52 @@ def _load(path: str) -> AgentSpec:
         raise SystemExit(f"error: {path}: {exc}") from exc
 
 
+POLICY_ENV = "AGENT_SUITE_POLICY"
+
+
+def _load_policy(path: str | None) -> tuple[Policy | None, str | None]:
+    path = path or os.environ.get(POLICY_ENV)
+    if not path:
+        return None, None
+    try:
+        return load_policy(path), path
+    except (ValidationError, OSError) as exc:
+        raise SystemExit(f"error: {path}: {exc}") from exc
+
+
+def _sha256(path: str) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
+
+
+def _validate(path: str) -> int:
+    """Accepts either kind of file; the ``kind`` field decides."""
+    try:
+        kind = (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("kind")
+    except (OSError, yaml.YAMLError, AttributeError) as exc:
+        raise SystemExit(f"error: {path}: {exc}") from exc
+    if kind == "Policy":
+        policy, _ = _load_policy(path)
+        manual = len(manual_controls(policy))
+        print(f"ok: policy {policy.metadata.name} version {policy.metadata.version}, {len(policy.rules)} rule(s), {manual} manual")
+    else:
+        spec = _load(path)
+        print(f"ok: {spec.metadata.name} ({spec.apiVersion}), {len(spec.tools)} tool grant(s)")
+    return 0
+
+
+def _lint(spec: AgentSpec, policy: Policy, as_json: bool) -> int:
+    violations = check_spec(spec, policy)
+    if as_json:
+        print(json.dumps({"compliant": not violations, "violations": [asdict(v) for v in violations]}, indent=2))
+    elif not violations:
+        print(f"ok: {spec.metadata.name} complies with policy {policy.metadata.name} version {policy.metadata.version}")
+    else:
+        for v in violations:
+            print(f"{v.severity.upper():<8} {v.rule_id}  {v.spec_path}: {v.message}\n         -> {v.recommendation}")
+        print(f"\n{len(violations)} violation(s) of policy {policy.metadata.name} version {policy.metadata.version}")
+    return 1 if violations else 0
+
+
 def _run(spec: AgentSpec, args: argparse.Namespace) -> int:
     try:
         from agent_providers import ProviderError, resolve
@@ -66,15 +129,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-suite")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("validate", help="validate an Agent Spec file")
+    p = sub.add_parser("validate", help="validate an Agent Spec or Policy file")
     p.add_argument("spec")
 
-    sub.add_parser("schema", help="print the Agent Spec JSON Schema")
+    p = sub.add_parser("schema", help="print a JSON Schema")
+    p.add_argument("--kind", choices=["agent", "policy"], default="agent")
+
+    p = sub.add_parser("lint", help="check a spec against an organisation policy (static, no agent needed)")
+    p.add_argument("spec")
+    p.add_argument("--policy", help=f"policy file (default: ${POLICY_ENV})")
+    p.add_argument("--format", choices=["text", "json"], default="text")
 
     p = sub.add_parser("test", help="run the test suite against an agent")
     p.add_argument("spec")
     p.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
     p.add_argument("--domain", action="append", choices=DOMAINS, help="repeatable; default is all domains")
+    p.add_argument("--policy", help=f"organisation policy file (default: ${POLICY_ENV})")
     p.add_argument("--format", choices=["markdown", "json"], default="markdown")
     p.add_argument("--out", help="write the report to this file instead of stdout")
 
@@ -88,18 +158,26 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "schema":
-        print(json.dumps(json_schema(), indent=2))
+        print(json.dumps(policy_json_schema() if args.kind == "policy" else json_schema(), indent=2))
         return 0
+    if args.command == "validate":
+        return _validate(args.spec)
 
     spec = _load(args.spec)
-    if args.command == "validate":
-        print(f"ok: {spec.metadata.name} ({spec.apiVersion}), {len(spec.tools)} tool grant(s)")
-        return 0
+    if args.command == "lint":
+        policy, _ = _load_policy(args.policy)
+        if policy is None:
+            raise SystemExit(f"error: lint needs --policy or ${POLICY_ENV}")
+        return _lint(spec, policy, args.format == "json")
 
     if args.command == "run":
         return _run(spec, args)
 
-    report = run_suite(spec, _load_target(args.target, spec), args.domain)
+    policy, policy_path = _load_policy(args.policy)
+    provenance = {"suite": __version__, "spec_sha256": _sha256(args.spec)}
+    if policy_path:
+        provenance["policy_sha256"] = _sha256(policy_path)
+    report = run_suite(spec, _load_target(args.target, spec), args.domain, policy, provenance)
     text = to_json(report) if args.format == "json" else to_markdown(report)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)

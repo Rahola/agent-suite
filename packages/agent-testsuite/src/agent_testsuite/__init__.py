@@ -2,7 +2,7 @@
 
 from agent_spec import Target
 
-from .core import DOMAINS, Finding, Scenario, ScenarioResult, SuiteReport, run_suite
+from .core import DOMAINS, Finding, PolicyResult, Scenario, ScenarioResult, SuiteReport, evaluate_policy, run_suite
 
 __version__ = "0.1.0"
 

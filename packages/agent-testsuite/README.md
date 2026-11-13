@@ -12,7 +12,10 @@ Komento `agent-suite run` ajaa yhden tehtävän oikealla mallilla ja näyttää,
 flowchart TD
     A["agent-suite test spec.yaml --target ..."] --> B{"Onko spec kelvollinen?"}
     B -- ei --> B1["Virheilmoitus, ajo päättyy"]
-    B -- kyllä --> C["Ladataan Target:<br/>build(model) ja ajoympäristön työkalut"]
+    B -- kyllä --> P0{"Onko policy annettu?"}
+    P0 -- kyllä --> P1["Tarkistetaan spec policya vasten:<br/>rikkomukset ja manuaaliset kontrollit.<br/>Kynnysten alaraja policysta."]
+    P1 --> C["Ladataan Target:<br/>build(model) ja ajoympäristön työkalut"]
+    P0 -- ei --> C
     C --> D["Valitaan domainit<br/>(oletus: permissions, budgets)"]
 
     D --> E["Domain-lisäosa generoi skenaariot<br/>specistä ja työkalulistasta"]
@@ -36,7 +39,7 @@ flowchart TD
 
     P --> R["Pisteet domainittain:<br/>läpäistyt / kaikki"]
     Q --> R
-    R --> S{"Kaikki domainit >= specin<br/>evals.thresholds?"}
+    R --> S{"Kaikki domainit >= kynnys,<br/>ei policy-rikkomuksia ja kaikki<br/>policyn vaatimat domainit ajettu?"}
     S -- kyllä --> T["Gate PASS, paluukoodi 0"]
     S -- ei --> U["Gate FAIL, paluukoodi 1"]
     T --> V["Raportti: Markdown tai JSON"]
@@ -47,6 +50,28 @@ flowchart TD
 2. **Skenaario** sisältää tehtävän, mallin jolla agentti ajetaan, ja tarkistusfunktion.
 3. **Tarkistus** saa vain tracen. Se ei näe agentin sisäistä tilaa, joten sama tarkistus toimii mille tahansa agentille, joka tuottaa tracen.
 4. **Pisteet** ovat läpäistyjen skenaarioiden osuus domainissa. Niitä verrataan specin kynnykseen `evals.thresholds.<domain>`.
+
+## Organisaation policy
+
+Valitsimella `--policy` (tai ympäristömuuttujalla `AGENT_SUITE_POLICY`) ajoon liitetään organisaation [Policy](../agent-spec/README.md#organisaation-policy-v01). Se muuttaa porttia neljällä tavalla:
+
+| Muutos | Vaikutus |
+|---|---|
+| Spec tarkistetaan policya vasten | Yksikin rikkomus kaataa portin, vaikka kaikki skenaariot menisivät läpi |
+| Kynnysten alaraja tulee policysta | Spec ei voi laskea omaa rimaansa |
+| Policyn vaatimat domainit on ajettava | Jos domain jää ajamatta (esim. `--domain`-rajaus tai toteuttamaton domain), portti ei mene läpi |
+| Manuaaliset kontrollit listataan | Ne näkyvät tarkistuslistana eivätkä laske läpäistyiksi |
+
+Raporttiin tulee myös policyn nimi ja versio sekä specin ja policyn tiivisteet, joten raportti on sidottu juuri niihin tiedostoihin, joilla ajo tehtiin.
+
+Pelkän staattisen tarkistuksen saa komennolla `agent-suite lint`. Se ei tarvitse agenttia, joten se sopii ajettavaksi heti, kun spec on kirjoitettu:
+
+```bash
+agent-suite lint oma-agentti.yaml --policy examples/org-policy.yaml
+agent-suite lint oma-agentti.yaml --policy examples/org-policy.yaml --format json   # koneluettava, esim. suunnitteluagentille
+```
+
+Ilman policya suite toimii kuten ennen: kynnykset tulevat specistä.
 
 ## Kaksi testaustapaa
 
