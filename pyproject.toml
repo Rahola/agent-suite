@@ -1,23 +1,4 @@
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[project]
-name = "agent-suite"
-version = "0.1.0"
-description = "Agent Spec, reference agent runtime and a spec-driven agent test suite"
-readme = "README.md"
-requires-python = ">=3.11"
-dependencies = ["pydantic>=2.6", "pyyaml>=6"]
-
-[project.optional-dependencies]
-dev = ["pytest>=8"]
-
-[project.scripts]
-agent-suite = "agent_suite.cli:main"
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/agent_suite"]
-
+# Repo-level tool configuration. The installable packages live under packages/.
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["packages", "tests"]
+addopts = "--import-mode=importlib"

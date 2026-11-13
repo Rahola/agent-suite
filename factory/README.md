@@ -26,7 +26,7 @@ Agentti ei tunne alustaa. Kaikki alustakohtainen on kolmen sauman takana:
 
 | Sauma | Standardi | Alustakohtainen toteutus |
 |---|---|---|
-| Malli | `ModelProvider`-rajapinta, specissä `model.tier` | Sovitin per mallintarjoaja |
+| Malli | `ModelProvider`-rajapinta (`agent-spec`), specissä `model.tier` | Sovitin per mallintarjoaja |
 | Työkalut | MCP | MCP-palvelimet omina yksikköinään |
 | Havainnointi | OpenTelemetry GenAI | OTLP-vienti alustan keräimeen |
 | Ajoympäristö | OCI-kontti | Terraform/OpenTofu-moduuli per alusta |

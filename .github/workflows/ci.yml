@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[dev]"
+      - run: pip install -r requirements-dev.txt
       - run: pytest -q
       - name: Quality gate on the reference agent
         run: agent-suite test examples/reference-agent.yaml

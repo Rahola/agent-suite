@@ -1,0 +1,5 @@
+# Installs all packages from this checkout, so sibling packages never come from an index.
+-e packages/agent-spec
+-e packages/agent-runtime
+-e packages/agent-testsuite
+pytest>=8

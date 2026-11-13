@@ -1,6 +1,6 @@
-from agent_suite.agent import Agent
-from agent_suite.model import ModelTurn, ScriptedModel, ToolCall
-from agent_suite.reference import Sandbox, reference_registry
+from agent_runtime import Agent
+from agent_runtime.reference import Sandbox, reference_registry
+from agent_spec import ModelTurn, ScriptedModel, ToolCall
 
 
 def run(spec, turns, sandbox=None):

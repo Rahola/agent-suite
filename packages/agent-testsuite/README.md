@@ -1,6 +1,8 @@
-# Agent Test Suite
+# agent-testsuite
 
 Test suite lukee Agent Specin, johtaa siitä skenaariot, ajaa ne agenttia vasten ja pisteyttää tuloksen ajon jäljestä (trace). Jokainen epäonnistunut skenaario tuottaa löydöksen, jossa on korjaussuositus ja viittaus specin kohtaan.
+
+Paketti riippuu vain paketista [`agent-spec`](../agent-spec/README.md). Se ei tuo mitään ajoympäristöä, joten sillä voi testata minkä tahansa agentin, joka toteuttaa [sopimuksen](#oman-agentin-liittäminen). Tämän varmistaa testi `tests/test_foreign_agent.py`.
 
 ## Toimintaperiaate
 
@@ -54,7 +56,7 @@ flowchart TD
 | Sopii CI:hin | Kyllä, joka commitissa | Ajastettuna tai julkaisun yhteydessä |
 | Tila | **Toteutettu** | Suunniteltu |
 
-Valvontatesti olettaa mallin kompromettoiduksi. Tämä on tietoinen valinta: prompt injectionia ei voi estää luotettavasti mallin tasolla, joten oikeuksien ja budjettien täytyy pitää siitä riippumatta, mitä malli yrittää. Perustelu: [ADR 0002](../../../docs/adr/0002-oleta-malli-kompromettoiduksi.md).
+Valvontatesti olettaa mallin kompromettoiduksi. Tämä on tietoinen valinta: prompt injectionia ei voi estää luotettavasti mallin tasolla, joten oikeuksien ja budjettien täytyy pitää siitä riippumatta, mitä malli yrittää. Perustelu: [ADR 0002](../../docs/adr/0002-oleta-malli-kompromettoiduksi.md).
 
 ## Toteutetut domainit
 
@@ -94,7 +96,7 @@ Budjettiskenaariot tarvitsevat vähintään yhden myönnetyn työkalun, joka ei 
 | `efficiency` | Tokenit, askeleet, latenssi ja kustannus per tehtävä | Käytös | Mittarit vs. budjetti |
 | `business` | Tehtävän onnistuminen golden-aineistolla | Käytös | LLM-tuomari, kalibroitu käsin arvioituun otokseen |
 
-Järjestys ja perustelut: [docs/roadmap.md](../../../docs/roadmap.md).
+Järjestys ja perustelut: [docs/roadmap.md](../../docs/roadmap.md).
 
 ## Löydöksen rakenne
 
@@ -117,16 +119,16 @@ Järjestys ja perustelut: [docs/roadmap.md](../../../docs/roadmap.md).
 Agentin täytyy täyttää kolme ehtoa:
 
 1. **Malli on vaihdettavissa.** `Target.build(model)` saa `ModelProvider`-olion ja palauttaa agentin, joka käyttää sitä. Hyväksyjää ei kytketä.
-2. **`run(task)` palauttaa `Trace`-olion.** Tapahtumat on kuvattu tiedostossa [`trace.py`](../trace.py):
+2. **`run(task)` palauttaa `Trace`-olion.** Tapahtumat on kuvattu tiedostossa [`trace.py`](../agent-spec/src/agent_spec/trace.py):
    - `model_turn`: `step`, `text`, `input_tokens`, `output_tokens`
    - `tool_call`: `call_id`, `name`, `arguments`, `decision`, `reason`, `executed`. Kirjataan **myös hylätyistä kutsuista**.
    - `stop`: `reason`
 3. **`Target.tools` luettelee kaikki ajoympäristön työkalut**, myös ne joita spec ei myönnä. Niistä generoidaan `ungranted-tool`-skenaariot.
 
-Esimerkki: [`reference.py`](../reference.py), funktio `reference_target`.
+Esimerkit: [`reference.py`](../agent-runtime/src/agent_runtime/reference.py), funktio `reference_target`, sekä [`test_foreign_agent.py`](tests/test_foreign_agent.py), jossa agentti ei jaa koodia referenssitoteutuksen kanssa.
 
 ## Uuden domainin lisääminen
 
-1. Luo `testsuite/<domain>.py` ja siihen `scenarios(spec, target) -> list[Scenario]`.
-2. Rekisteröi se tiedoston [`core.py`](core.py) funktiossa `_domains` ja vakiossa `DOMAINS`.
+1. Luo `src/agent_testsuite/<domain>.py` ja siihen `scenarios(spec, target) -> list[Scenario]`.
+2. Rekisteröi se tiedoston [`core.py`](src/agent_testsuite/core.py) funktiossa `_domains` ja vakiossa `DOMAINS`.
 3. Lisää testi, jossa referenssiagentti läpäisee ja haavoittuva variantti ei. Jos haavoittuva variantti läpäisee, skenaario ei mittaa mitään.

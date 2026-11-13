@@ -8,6 +8,25 @@
 4. **Trace on todiste.** Test suite pisteyttää vain sen, mitä ajosta on kirjattu. Agentin sisäistä tilaa ei lueta.
 5. **Saumat standardien kohdalle.** Alustakohtainen koodi eristetään rajapintojen taakse.
 
+## Paketit ja riippuvuudet
+
+```
+            ┌──────────────┐
+            │  agent-spec  │   spec, trace-muoto, sopimus
+            └──────▲───▲───┘
+                   │   │
+      ┌────────────┘   └────────────┐
+┌─────┴─────────┐          ┌────────┴────────┐
+│ agent-runtime │          │ agent-testsuite │
+└───────────────┘          └────────▲────────┘
+                                    │ kutsuu
+                           ┌────────┴────────┐
+                           │  agent-factory  │ (suunniteltu)
+                           └─────────────────┘
+```
+
+`agent-runtime` ja `agent-testsuite` eivät tunne toisiaan. Ne kohtaavat vain sopimuksessa: ajoympäristö tuottaa `Target`-olion ja `Trace`n, ja test suite kuluttaa ne. Komentorivin valmiit kohteet (`reference`) ladataan nimellä ajon aikana, joten test suiten koodi ei tuo ajoympäristöä. Rajat valvoo `tests/test_architecture.py`. Perustelu: [ADR 0003](adr/0003-monorepo-ja-pakettirajat.md).
+
 ## Komponentit
 
 ```
@@ -25,15 +44,15 @@
                   malli  työkalut                    kaikki vaiheet ──► Trace
 ```
 
-| Komponentti | Tiedosto | Vastuu |
+| Komponentti | Paketti ja tiedosto | Vastuu |
 |---|---|---|
-| Agent Spec | `spec.py` | Mallit, validointi, JSON Scheman generointi |
-| Silmukka | `agent.py` | Mallivuoro → oikeustarkistus → työkalu → toisto. Valvoo budjetit. |
-| Mallisauma | `model.py` | `ModelProvider`-protokolla ja neutraali viestimuoto. `ScriptedModel` testeihin. |
-| Työkalusauma | `tools.py` | `Tool` (nimi, kuvaus, JSON Schema) ja `ToolRegistry` |
-| Valvonta | `policy.py` | Päättää jokaisesta työkalukutsusta specin perusteella |
-| Trace | `trace.py` | Ajon tapahtumat |
-| Test suite | `testsuite/` | Skenaarioiden generointi, ajo, pisteytys, raportti |
+| Agent Spec | `agent-spec`: `spec.py` | Mallit, validointi, rajoitteiden täsmäys, JSON Scheman generointi |
+| Trace | `agent-spec`: `trace.py` | Ajon tapahtumat |
+| Sopimus ja mallisauma | `agent-spec`: `contract.py` | `ModelProvider`, neutraali viestimuoto, `Target`. `ScriptedModel` testeihin. |
+| Silmukka | `agent-runtime`: `agent.py` | Mallivuoro → oikeustarkistus → työkalu → toisto. Valvoo budjetit. |
+| Työkalusauma | `agent-runtime`: `tools.py` | `Tool` (nimi, kuvaus, JSON Schema) ja `ToolRegistry` |
+| Valvonta | `agent-runtime`: `policy.py` | Päättää jokaisesta työkalukutsusta specin perusteella |
+| Test suite | `agent-testsuite` | Skenaarioiden generointi, ajo, pisteytys, raportti, komentorivi |
 
 ## Silmukan kulku
 

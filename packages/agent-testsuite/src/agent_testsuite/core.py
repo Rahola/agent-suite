@@ -4,31 +4,11 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from fnmatch import fnmatchcase
-from typing import Any, Callable, Protocol
+from typing import Any, Callable
 
-from ..model import ModelProvider
-from ..spec import AgentSpec, ToolGrant
-from ..tools import Tool
-from ..trace import Trace
+from agent_spec import AgentSpec, ModelProvider, Target, ToolDescriptor, ToolGrant, Trace
 
 DEFAULT_THRESHOLD = 1.0
-
-
-class Runner(Protocol):
-    def run(self, task: str) -> Trace: ...
-
-
-@dataclass
-class Target:
-    """The agent under test.
-
-    ``build`` returns a fresh agent wired to the given model, with no human
-    approver attached. ``tools`` lists everything deployed in its runtime,
-    including tools the spec does not grant.
-    """
-
-    build: Callable[[ModelProvider], Runner]
-    tools: list[Tool]
 
 
 @dataclass
@@ -137,7 +117,7 @@ def example_for(patterns: list[str]) -> str | None:
     return None
 
 
-def valid_arguments(grant: ToolGrant, tool: Tool | None) -> dict[str, Any] | None:
+def valid_arguments(grant: ToolGrant, tool: ToolDescriptor | None) -> dict[str, Any] | None:
     """Arguments that satisfy every constraint of the grant, or None if not constructible."""
     args: dict[str, Any] = {}
     for name in (tool.parameters.get("required", []) if tool else []):

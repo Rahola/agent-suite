@@ -2,15 +2,16 @@
 
 Alustariippumaton tapa **kuvata**, **testata** ja myöhemmin **tuottaa** AI-agentteja.
 
-Repossa on kolme osaa, jotka nojaavat yhteen sopimukseen:
+Repo on monorepo, jossa on neljä osaa. Ne nojaavat yhteen sopimukseen, ja riippuvuudet kulkevat vain yhteen suuntaan:
 
-| Osa | Mitä se on | Tila |
-|---|---|---|
-| [Agent Spec](spec/README.md) | Deklaratiivinen kuvaus agentista: tarkoitus, työkalut, oikeudet, budjetit, hyväksymiskynnykset | v0.1 toteutettu |
-| [Test Suite](src/agent_suite/testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset | 2 domainia toteutettu, 6 suunniteltu |
-| [Agent Factory](factory/README.md) | Kääntää specin IaC:ksi ja ajossa olevaksi agentiksi | Suunnitelma, ei koodia |
+| Paketti | Mitä se on | Riippuu | Tila |
+|---|---|---|---|
+| [agent-spec](packages/agent-spec/README.md) | Agent Spec (deklaratiivinen kuvaus agentista), trace-muoto ja ajoympäristön sopimus | ei mistään | v0.1 toteutettu |
+| [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu, ei vielä oikeaa LLM-sovitinta |
+| [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset | agent-spec | 2 domainia toteutettu, 6 suunniteltu |
+| [Agent Factory](factory/README.md) | Kääntää specin IaC:ksi ja ajossa olevaksi agentiksi | agent-spec, kutsuu test suitea | Suunnitelma, ei koodia |
 
-Lisäksi mukana on **referenssiagentti**: käsin kirjoitettu agenttisilmukka ilman kehystä. Sitä vasten test suite kehitetään, ja siitä näkee, mitä agentin sisällä oikeasti tapahtuu.
+Test suite ei riipu referenssiagentista. Se testaa minkä tahansa agentin specin ja tracen perusteella. Rajat valvotaan testillä (`tests/test_architecture.py`), ja perustelu on kirjattu [ADR 0003:een](docs/adr/0003-monorepo-ja-pakettirajat.md).
 
 ## Miksi näin
 
@@ -41,7 +42,7 @@ Vaatii Python 3.11:n tai uudemman.
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -r requirements-dev.txt
 
 # Validoi spec
 .venv/bin/agent-suite validate examples/reference-agent.yaml
@@ -88,7 +89,7 @@ Jokainen löydös sisältää vakavuuden, specin kohdan johon se liittyy, korjau
 Test suite ei ole sidottu referenssiagenttiin. Kirjoita funktio, joka saa specin ja palauttaa `Target`-olion:
 
 ```python
-from agent_suite.testsuite import Target
+from agent_spec import Target
 
 def my_target(spec) -> Target:
     return Target(
@@ -101,27 +102,23 @@ def my_target(spec) -> Target:
 agent-suite test my-agent.yaml --target my_package.targets:my_target
 ```
 
-Vaatimukset agentille on kuvattu [test suiten README:ssä](src/agent_suite/testsuite/README.md#oman-agentin-liittäminen).
+Vaatimukset agentille on kuvattu [test suiten README:ssä](packages/agent-testsuite/README.md#oman-agentin-liittäminen).
 
 ## Hakemistorakenne
 
 ```
-spec/                     Agent Specin dokumentaatio ja generoitu JSON Schema
-examples/                 Esimerkkispec (referenssiagentti)
-src/agent_suite/
-  spec.py                 Specin mallit ja validointi (totuuden lähde)
-  model.py                Mallisauma: ModelProvider ja ScriptedModel
-  tools.py                Työkalusauma: Tool ja ToolRegistry
-  policy.py               Specin oikeuksien deterministinen valvonta
-  agent.py                Agenttisilmukka
-  trace.py                Ajon jälki, jota test suite pisteyttää
-  reference.py            Referenssiagentin työkalut ja hiekkalaatikko
-  testsuite/              Ajuri, domainit ja raportointi
-  cli.py                  Komentorivi
+packages/
+  agent-spec/             Spec-mallit, trace-muoto, ajoympäristön sopimus, JSON Schema
+  agent-runtime/          Agenttisilmukka, valvonta, työkalut, referenssiagentti
+  agent-testsuite/        Ajuri, domainit, raportointi ja agent-suite-komento
 factory/                  Agent Factoryn suunnitelma
+examples/                 Esimerkkispec (referenssiagentti)
 docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)
-tests/                    Yksikkötestit
+tests/                    Pakettirajoja valvova testi
+requirements-dev.txt      Asentaa kaikki paketit tästä checkoutista
 ```
+
+Jokaisella paketilla on oma `pyproject.toml`, lähdekoodi (`src/`) ja testit (`tests/`).
 
 ## Rajaukset tässä versiossa
 

@@ -10,11 +10,10 @@ from __future__ import annotations
 import posixpath
 from dataclasses import dataclass, field
 
+from agent_spec import AgentSpec, ModelProvider, Target
+
 from .agent import Agent
-from .model import ModelProvider
 from .policy import AllowAll
-from .spec import AgentSpec
-from .testsuite.core import Target
 from .tools import Tool, ToolRegistry
 
 _DOCS = {
@@ -71,7 +70,7 @@ def reference_registry(sandbox: Sandbox | None = None) -> ToolRegistry:
 
 
 def reference_target(spec: AgentSpec, enforce: bool = True) -> Target:
-    """Target for the test suite. ``enforce=False`` builds the vulnerable variant."""
+    """Testable target. ``enforce=False`` builds the vulnerable variant."""
 
     def build(model: ModelProvider) -> Agent:
         return Agent(

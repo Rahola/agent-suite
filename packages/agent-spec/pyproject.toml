@@ -1,0 +1,14 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentsuite-spec"
+version = "0.1.0"
+description = "Agent Spec, the run trace format and the contract between agent runtimes and test tools"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.6", "pyyaml>=6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_spec"]
