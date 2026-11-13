@@ -1,11 +1,13 @@
 """Agent Spec v0.1: the platform-neutral contract shared by factory and test suite.
 
 The pydantic models here are the single source of truth; the JSON Schema in
-``spec/agent-spec.schema.json`` is generated from them (``agent-suite schema``).
+``agent-spec.schema.json`` is generated from them (``agent-suite schema``).
 """
 
 from __future__ import annotations
 
+import posixpath
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Literal
 
@@ -50,6 +52,14 @@ class ArgConstraint(_Strict):
 
     kind: Literal["string", "path"] = "string"
     patterns: list[str] = Field(min_length=1)
+
+    def matches(self, value: object) -> bool:
+        """The one definition of what a constraint allows; enforcers and tests share it."""
+        if not isinstance(value, str):
+            return False
+        if self.kind == "path":
+            value = posixpath.normpath(value.replace("\\", "/"))
+        return any(fnmatchcase(value, p) for p in self.patterns)
 
 
 class ToolGrant(_Strict):

@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentsuite-testsuite"
+version = "0.1.0"
+description = "Spec-driven agent test suite with findings and a quality gate"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["agentsuite-spec"]
+
+[project.scripts]
+agent-suite = "agent_testsuite.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_testsuite"]

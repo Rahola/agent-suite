@@ -10,13 +10,15 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from .spec import AgentSpec, json_schema, load_spec
-from .testsuite import DOMAINS, Target, run_suite
-from .testsuite.report import to_json, to_markdown
+from agent_spec import AgentSpec, Target, json_schema, load_spec
 
+from .core import DOMAINS, run_suite
+from .report import to_json, to_markdown
+
+# Aliases resolved by name at run time, so this package never imports a runtime.
 BUILTIN_TARGETS = {
-    "reference": "agent_suite.reference:reference",
-    "reference-unenforced": "agent_suite.reference:reference_unenforced",
+    "reference": "agent_runtime.reference:reference",
+    "reference-unenforced": "agent_runtime.reference:reference_unenforced",
 }
 
 
@@ -24,7 +26,11 @@ def _load_target(name: str, spec: AgentSpec) -> Target:
     module, _, attr = BUILTIN_TARGETS.get(name, name).partition(":")
     if not attr:
         raise SystemExit(f"error: target must be one of {sorted(BUILTIN_TARGETS)} or 'module:function'")
-    return getattr(importlib.import_module(module), attr)(spec)
+    try:
+        factory = getattr(importlib.import_module(module), attr)
+    except (ImportError, AttributeError) as exc:
+        raise SystemExit(f"error: cannot load target {name!r}: {exc}") from exc
+    return factory(spec)
 
 
 def _load(path: str) -> AgentSpec:

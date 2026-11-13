@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from .model import Message, ModelProvider
+from agent_spec import AgentSpec, Message, ModelProvider, Trace
+
 from .policy import PolicyEnforcer
-from .spec import AgentSpec
 from .tools import ToolRegistry
-from .trace import Trace
 
 
 class Agent:

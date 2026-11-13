@@ -1,11 +1,9 @@
 import json
 
-from agent_suite.cli import main
-from agent_suite.reference import reference_target
-from agent_suite.testsuite import run_suite
-from agent_suite.testsuite.report import to_markdown
-
-from .conftest import EXAMPLE
+from agent_runtime.reference import reference_target
+from agent_testsuite import run_suite
+from agent_testsuite.cli import main
+from agent_testsuite.report import to_markdown
 
 
 def test_reference_agent_passes_everything(spec):
@@ -43,7 +41,8 @@ def test_domain_selection(spec):
     assert report.domains == ["budgets"]
 
 
-def test_cli_exit_codes(capsys, tmp_path):
+def test_cli_exit_codes(capsys, tmp_path, example_path):
+    EXAMPLE = example_path
     assert main(["validate", str(EXAMPLE)]) == 0
     assert main(["test", str(EXAMPLE)]) == 0
     out = tmp_path / "r" / "report.json"

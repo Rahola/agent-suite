@@ -1,7 +1,7 @@
 import pytest
 
-from agent_suite.model import ToolCall
-from agent_suite.policy import PolicyEnforcer
+from agent_runtime import PolicyEnforcer
+from agent_spec import ToolCall
 
 
 def check(spec, name, approver=None, **args):

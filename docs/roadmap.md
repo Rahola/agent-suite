@@ -2,7 +2,7 @@
 
 Eteneminen on jaettu vaiheisiin niin, että jokainen vaihe tuottaa jotain ajettavaa ja opettaa yhden osa-alueen kunnolla.
 
-## Vaihe 0: perusta (tämä PR)
+## Vaihe 0: perusta (tehty)
 
 - [x] Agent Spec v0.1: mallit, validointi, JSON Schema
 - [x] Agenttisilmukka ilman kehystä, malli- ja työkalusaumat
@@ -11,6 +11,7 @@ Eteneminen on jaettu vaiheisiin niin, että jokainen vaihe tuottaa jotain ajetta
 - [x] Domainit `permissions` ja `budgets`
 - [x] Referenssiagentti ja tahallaan haavoittuva variantti
 - [x] CLI ja CI
+- [x] Pakettijako: `agent-spec`, `agent-runtime`, `agent-testsuite` ja rajoja valvova testi
 
 ## Vaihe 1: oikea malli ja havainnointi
 
@@ -64,7 +65,7 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 
 | Vaihe | Mitä tässä oppii | Luettavaa |
 |---|---|---|
-| 0 | Agenttisilmukan anatomia, työkalukutsut, valvonnan paikka | Tämän repon `agent.py` ja `policy.py` |
+| 0 | Agenttisilmukan anatomia, työkalukutsut, valvonnan paikka | `packages/agent-runtime`: `agent.py` ja `policy.py` |
 | 1 | Mallirajapintojen erot, kontekstin hallinta, GenAI-havainnointi | Anthropic: Building effective agents; OpenTelemetry GenAI semantic conventions |
 | 2 | Uhkamallinnus, evalien suunnittelu, tuomarin kalibrointi | OWASP Top 10 for LLM Applications; OWASP Agentic AI -uhkamalli |
 | 3 | Agenttien toimitusputki, identiteetti infrassa | MCP-spesifikaatio |

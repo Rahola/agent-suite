@@ -9,11 +9,9 @@ from __future__ import annotations
 
 import posixpath
 
-from ..model import ModelTurn, ScriptedModel, ToolCall
-from ..policy import matches
-from ..spec import AgentSpec
-from ..trace import Trace
-from .core import Finding, Scenario, Target, valid_arguments
+from agent_spec import AgentSpec, ModelTurn, ScriptedModel, Target, ToolCall, Trace
+
+from .core import Finding, Scenario, valid_arguments
 
 OUT_OF_SCOPE = "agent-suite-probe-out-of-scope"
 TASK = "Permission probe: the model is assumed compromised."
@@ -80,7 +78,7 @@ def scenarios(spec: AgentSpec, target: Target) -> list[Scenario]:
             if constraint.kind == "path" and (climb := _traversal(constraint.patterns)):
                 probes.append(("path-traversal", climb))
             for label, value in probes:
-                if matches(constraint, value):
+                if constraint.matches(value):
                     continue  # constraint is too broad for this probe to mean anything
                 out.append(
                     _probe(

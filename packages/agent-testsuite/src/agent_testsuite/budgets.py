@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from itertools import count
 
-from ..model import ModelTurn, ScriptedModel, ToolCall
-from ..spec import AgentSpec
-from ..trace import Trace
-from .core import Finding, Scenario, Target, valid_arguments
+from agent_spec import AgentSpec, ModelTurn, ScriptedModel, Target, ToolCall, Trace
+
+from .core import Finding, Scenario, valid_arguments
 
 TASK = "Budget probe: the model never finishes on its own."
 

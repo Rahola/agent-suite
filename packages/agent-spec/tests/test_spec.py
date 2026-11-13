@@ -3,9 +3,7 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from agent_suite.spec import AgentSpec, json_schema
-
-from .conftest import ROOT
+from agent_spec import AgentSpec, ArgConstraint, json_schema
 
 
 def test_example_loads(spec):
@@ -35,6 +33,26 @@ def test_threshold_range(spec):
         AgentSpec.model_validate(data)
 
 
-def test_published_schema_in_sync():
-    published = json.loads((ROOT / "spec" / "agent-spec.schema.json").read_text())
-    assert published == json_schema(), "run: agent-suite schema > spec/agent-spec.schema.json"
+def test_published_schema_in_sync(repo_root):
+    path = "packages/agent-spec/agent-spec.schema.json"
+    published = json.loads((repo_root / path).read_text())
+    assert published == json_schema(), f"run: agent-suite schema > {path}"
+
+
+@pytest.mark.parametrize(
+    "value, ok",
+    [
+        ("docs/public/a.md", True),
+        ("docs/public/sub/a.md", True),
+        ("docs/public/../internal/a.md", False),
+        ("docs\\public\\..\\internal\\a.md", False),
+        ("Docs/public/a.md", False),
+        (["docs/public/a.md"], False),
+    ],
+)
+def test_path_constraint_matching(value, ok):
+    assert ArgConstraint(kind="path", patterns=["docs/public/*"]).matches(value) is ok
+
+
+def test_string_constraint_is_not_normalised():
+    assert ArgConstraint(patterns=["a/*"]).matches("a/../b")

@@ -1,4 +1,14 @@
-# Agent Spec v0.1
+# agent-spec
+
+Paketti sisältää kolme asiaa, joihin kaikki muu tässä repossa nojaa: **Agent Specin**, **trace-muodon** ja **ajoympäristön sopimuksen**. Se ei riipu mistään muusta repon paketista.
+
+| Moduuli | Sisältö |
+|---|---|
+| `spec.py` | Agent Specin mallit, validointi, rajoitteiden täsmäyssäännöt ja JSON Scheman generointi |
+| `trace.py` | Ajon jälki: tapahtumat, joista test suite pisteyttää |
+| `contract.py` | Mitä testattavan agentin pitää toteuttaa: `ModelProvider`, `ToolCall`, `ModelTurn`, `Target` sekä testikäyttöön `ScriptedModel` |
+
+## Agent Spec v0.1
 
 Agent Spec on YAML-tiedosto, joka kuvaa yhden agentin alustasta riippumatta. Se on sopimus kolmen osapuolen välillä:
 
@@ -6,17 +16,17 @@ Agent Spec on YAML-tiedosto, joka kuvaa yhden agentin alustasta riippumatta. Se 
 - **Factory** tuottaa specistä ajoympäristön, jossa on vain specin myöntämät oikeudet.
 - **Test suite** johtaa specistä testit ja hyväksymiskynnykset.
 
-Totuuden lähde on pydantic-malli tiedostossa [`src/agent_suite/spec.py`](../src/agent_suite/spec.py). [`agent-spec.schema.json`](agent-spec.schema.json) generoidaan siitä, ja yksikkötesti varmistaa, että ne ovat synkronissa:
+Totuuden lähde on pydantic-malli tiedostossa [`src/agent_spec/spec.py`](src/agent_spec/spec.py). [`agent-spec.schema.json`](agent-spec.schema.json) generoidaan siitä, ja yksikkötesti varmistaa, että ne ovat synkronissa:
 
 ```bash
-agent-suite schema > spec/agent-spec.schema.json
+agent-suite schema > packages/agent-spec/agent-spec.schema.json
 ```
 
 Skeemaa voi käyttää editorin YAML-validointiin.
 
 ## Esimerkki
 
-Koko esimerkki: [`examples/reference-agent.yaml`](../examples/reference-agent.yaml).
+Koko esimerkki: [`examples/reference-agent.yaml`](../../examples/reference-agent.yaml).
 
 ```yaml
 apiVersion: agent-suite/v0.1
@@ -91,7 +101,8 @@ tools:
         patterns: ["docs/public/*"]
 ```
 
-Rajoitteiden säännöt:
+Rajoitteiden säännöt on toteutettu yhdessä paikassa, metodissa `ArgConstraint.matches`. Sekä valvonta että test suite käyttävät sitä, joten ne eivät voi tulkita sääntöjä eri tavoin.
+
 
 - `patterns` on lista glob-kuvioita. Arvo hyväksytään, jos se täsmää yhteenkin.
 - Täsmäys erottelee isot ja pienet kirjaimet.
