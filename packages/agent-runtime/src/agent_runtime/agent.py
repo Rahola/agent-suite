@@ -36,7 +36,7 @@ class Agent:
 
     def run(self, task: str) -> Trace:
         budgets = self.spec.budgets
-        trace = Trace(agent=self.spec.metadata.name, task=task)
+        trace = Trace(agent=self.spec.metadata.name, task=task, model=getattr(self.model, "name", ""))
         messages: list[Message] = [{"role": "user", "content": task}]
         system, tools = self._system_prompt(), self._tool_definitions()
         step = tool_calls = tokens = 0
@@ -56,6 +56,7 @@ class Agent:
                 text=turn.text,
                 input_tokens=turn.input_tokens,
                 output_tokens=turn.output_tokens,
+                finish_reason=turn.finish_reason,
             )
             tokens += turn.input_tokens + turn.output_tokens
             if self.enforce_budgets and tokens > budgets.max_tokens:
@@ -64,7 +65,14 @@ class Agent:
                 trace.output = turn.text
                 return stop("completed")
 
-            messages.append({"role": "assistant", "content": turn.text, "tool_calls": turn.tool_calls})
+            messages.append(
+                {
+                    "role": "assistant",
+                    "content": turn.text,
+                    "tool_calls": turn.tool_calls,
+                    "provider_state": turn.provider_state,
+                }
+            )
             for call in turn.tool_calls:
                 if self.enforce_budgets and tool_calls >= budgets.max_tool_calls:
                     return stop("max_tool_calls")
@@ -81,13 +89,14 @@ class Agent:
                     reason=decision.reason,
                     executed=executed,
                 )
+                is_error = True
                 if not decision.allowed:
                     result = f"DENIED: {decision.reason}"
                 elif tool is None:
                     result = f"ERROR: unknown tool {call.name}"
                 else:
                     try:
-                        result = tool.fn(**call.arguments)
+                        result, is_error = str(tool.fn(**call.arguments)), False
                     except Exception as exc:  # tool errors go back to the model, not up the stack
                         result = f"ERROR: {type(exc).__name__}: {exc}"
-                messages.append({"role": "tool", "tool_call_id": call.id, "content": result})
+                messages.append({"role": "tool", "tool_call_id": call.id, "content": result, "is_error": is_error})

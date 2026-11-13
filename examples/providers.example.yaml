@@ -1,0 +1,40 @@
+# Copy to ./providers.yaml (git-ignored) and edit. Never put keys here:
+# profiles name the environment variable to read.
+profiles:
+
+  # --- Local: Ollama on another machine, or a model without native tool calling
+  ollama:
+    base_url: http://localhost:11434/v1
+    # tool_mode: prompted
+
+  # --- API: any OpenAI-compatible vendor or gateway
+  my-gateway:
+    kind: openai-compatible
+    base_url: https://llm.example.com/v1
+    api_key_env: MY_GATEWAY_KEY
+    default_model: my-model
+    params:
+      temperature: 0
+
+  # --- API: Claude with explicit settings
+  anthropic:
+    effort: medium
+    max_output_tokens: 8000
+
+  # --- Subscription CLIs. UNTESTED examples: confirm the flags with each tool's
+  # --- own help, make sure its built-in tools are off, then run
+  # --- `agent-providers check <profile>:<model>`.
+  codex-cli:
+    kind: cli
+    access: subscription
+    description: ChatGPT subscription through the Codex CLI
+    command: ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-m", "{model}", "{prompt}"]
+    output: text
+    unset_env: ["OPENAI_API_KEY"]
+
+  vibe-cli:
+    kind: cli
+    access: subscription
+    description: Mistral through the Vibe CLI
+    command: ["vibe", "--prompt", "{prompt}"]
+    output: text

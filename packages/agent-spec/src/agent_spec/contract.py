@@ -15,8 +15,12 @@ Message = dict[str, Any]
 """Neutral chat message.
 
   {"role": "user", "content": str}
-  {"role": "assistant", "content": str, "tool_calls": [ToolCall, ...]}
-  {"role": "tool", "tool_call_id": str, "content": str}
+  {"role": "assistant", "content": str, "tool_calls": [ToolCall, ...], "provider_state": Any}
+  {"role": "tool", "tool_call_id": str, "content": str, "is_error": bool}
+
+``provider_state`` is whatever the model adapter returned in ``ModelTurn`` and
+must be passed back untouched; adapters use it to replay a turn exactly
+(for example reasoning blocks that cannot be rebuilt from text).
 """
 
 
@@ -33,9 +37,13 @@ class ModelTurn:
     tool_calls: list[ToolCall] = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
+    finish_reason: str = ""  # "stop" | "tool_calls" | "length" | "refusal" | provider-specific
+    provider_state: Any = None  # opaque; the loop stores it on the assistant message
 
 
 class ModelProvider(Protocol):
+    """Adapters may also expose ``name`` ("profile:model"); it is recorded in the trace."""
+
     def complete(self, system: str, messages: list[Message], tools: list[dict]) -> ModelTurn: ...
 
 

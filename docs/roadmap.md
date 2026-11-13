@@ -17,8 +17,13 @@ Eteneminen on jaettu vaiheisiin niin, että jokainen vaihe tuottaa jotain ajetta
 
 Tavoite: referenssiagentti vastaa oikeasti, ja ajot näkyvät trace-työkalussa.
 
-- [ ] Ensimmäinen `ModelProvider`-sovitin oikealle LLM:lle
-- [ ] Toinen sovitin eri tarjoajalle. Vasta tämä todistaa, että mallisauma pitää.
+- [x] Provider-kerros: Claude-rajapinta, OpenAI-yhteensopivat (OpenAI, Mistral, Ollama), tilaukset komentorivisillan kautta
+- [x] Profiilit, `agent-providers list` ja elävä yhteensopivuustesti `check`
+- [x] `agent-suite run`: yksi tehtävä yhdellä mallilla
+- [ ] API- ja Ollama-sovittimien ajo oikeaa palvelua vasten (tähän asti vain `claude-cli` on ajettu oikeasti)
+- [ ] `agent-suite compare`: malli × skenaario × toistot, läpäisyaste luottamusväleineen
+- [ ] Vastausten tallennus ja toisto, jotta CI voi ajaa käytöstestit ilman kustannusta
+- [ ] Hinnat profiileihin ja kustannus per onnistunut tehtävä
 - [ ] Tracen vienti OpenTelemetryyn (OTLP)
 - [ ] Käytöstestien ajotapa: toistot, tilastollinen läpäisyehto, kustannusraja per ajo
 - [ ] Hyväksyjän toteutus `requires_approval`-työkaluille

@@ -8,12 +8,19 @@ from pathlib import Path
 
 import pytest
 
-PACKAGES = {"agent_spec": "agent-spec", "agent_runtime": "agent-runtime", "agent_testsuite": "agent-testsuite"}
+PACKAGES = {
+    "agent_spec": "agent-spec",
+    "agent_runtime": "agent-runtime",
+    "agent_providers": "agent-providers",
+    "agent_testsuite": "agent-testsuite",
+}
 
 ALLOWED = {
     "agent_spec": set(),
     "agent_runtime": {"agent_spec"},
-    "agent_testsuite": {"agent_spec"},
+    "agent_providers": {"agent_spec"},
+    # Optional and imported lazily: only commands that need a real model load it.
+    "agent_testsuite": {"agent_spec", "agent_providers"},
 }
 
 

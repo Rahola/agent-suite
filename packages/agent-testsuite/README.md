@@ -4,6 +4,8 @@ Test suite lukee Agent Specin, johtaa siitä skenaariot, ajaa ne agenttia vasten
 
 Paketti riippuu vain paketista [`agent-spec`](../agent-spec/README.md). Se ei tuo mitään ajoympäristöä, joten sillä voi testata minkä tahansa agentin, joka toteuttaa [sopimuksen](#oman-agentin-liittäminen). Tämän varmistaa testi `tests/test_foreign_agent.py`.
 
+Komento `agent-suite run` ajaa yhden tehtävän oikealla mallilla ja näyttää, mitä agentti teki ja mitkä kutsut valvonta hylkäsi. Se tarvitsee paketin [`agent-providers`](../agent-providers/README.md). Testien ajo (`agent-suite test`) ei tarvitse sitä.
+
 ## Toimintaperiaate
 
 ```mermaid

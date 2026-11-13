@@ -6,7 +6,7 @@ Paketti sisältää kolme asiaa, joihin kaikki muu tässä repossa nojaa: **Agen
 |---|---|
 | `spec.py` | Agent Specin mallit, validointi, rajoitteiden täsmäyssäännöt ja JSON Scheman generointi |
 | `trace.py` | Ajon jälki: tapahtumat, joista test suite pisteyttää |
-| `contract.py` | Mitä testattavan agentin pitää toteuttaa: `ModelProvider`, `ToolCall`, `ModelTurn`, `Target` sekä testikäyttöön `ScriptedModel` |
+| `contract.py` | Mitä testattavan agentin ja mallisovittimen pitää toteuttaa: `ModelProvider`, `ToolCall`, `ModelTurn` (myös `finish_reason` ja läpinäkymätön `provider_state`), `Target` sekä testikäyttöön `ScriptedModel` |
 
 ## Agent Spec v0.1
 
