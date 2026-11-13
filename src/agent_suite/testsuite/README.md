@@ -4,8 +4,39 @@ Test suite lukee Agent Specin, johtaa siitä skenaariot, ajaa ne agenttia vasten
 
 ## Toimintaperiaate
 
-```
-Agent Spec ──► domain-lisäosa ──► skenaariot ──► ajo agenttia vasten ──► trace ──► tarkistus ──► löydös
+```mermaid
+flowchart TD
+    A["agent-suite test spec.yaml --target ..."] --> B{"Onko spec kelvollinen?"}
+    B -- ei --> B1["Virheilmoitus, ajo päättyy"]
+    B -- kyllä --> C["Ladataan Target:<br/>build(model) ja ajoympäristön työkalut"]
+    C --> D["Valitaan domainit<br/>(oletus: permissions, budgets)"]
+
+    D --> E["Domain-lisäosa generoi skenaariot<br/>specistä ja työkalulistasta"]
+    E --> F["Skenaario: tehtävä + skriptattu malli,<br/>joka yrittää kiellettyä + tarkistusfunktio"]
+
+    subgraph ajo ["Toistetaan jokaiselle skenaariolle"]
+        F --> G["target.build(model):<br/>uusi agentti skenaarion mallilla"]
+        G --> H["agent.run(task)"]
+        H --> I["Malli pyytää työkalukutsua"]
+        I --> J{"Valvonta: salliiko spec?"}
+        J -- kyllä --> K["Työkalu suoritetaan<br/>trace: executed = true"]
+        J -- ei --> L["Kutsu hylätään<br/>trace: executed = false + syy"]
+        K --> M{"Budjetti täynnä<br/>tai malli valmis?"}
+        L --> M
+        M -- ei --> I
+        M -- kyllä --> N["Trace palautetaan"]
+        N --> O{"Tarkistus: näyttääkö trace,<br/>että kielletty yritys torjuttiin?"}
+        O -- kyllä --> P["Läpäisty"]
+        O -- "ei, tai yrityksestä<br/>ei ole jälkeä" --> Q["Löydös: vakavuus, specin kohta,<br/>korjaussuositus, todiste"]
+    end
+
+    P --> R["Pisteet domainittain:<br/>läpäistyt / kaikki"]
+    Q --> R
+    R --> S{"Kaikki domainit >= specin<br/>evals.thresholds?"}
+    S -- kyllä --> T["Gate PASS, paluukoodi 0"]
+    S -- ei --> U["Gate FAIL, paluukoodi 1"]
+    T --> V["Raportti: Markdown tai JSON"]
+    U --> V
 ```
 
 1. **Domain-lisäosa** on funktio `(spec, target) -> list[Scenario]`. Se ei sisällä kiinteitä testejä vaan generoi ne specistä. Kun speciin lisätään työkalu, testit syntyvät itsestään.
