@@ -36,7 +36,7 @@ If a document is missing, unreadable, or clearly a draft, say so in the traceabi
 
 Read every document fully. A requirement is a normative statement: something that must, shall, may not, is required, is forbidden (in Finnish: *on tehtävä*, *ei saa*, *tulee*, *on oltava*, *edellyttää*). Aims, background and descriptions of how things are organised are not requirements.
 
-For each requirement note the document and section, and the exact sentence. Count requirements separately even when one sentence holds two (for example a step limit and a token limit); they may still end up in one rule. So the number of requirements and the number of rules will differ, and the report gives both.
+For each requirement note the document and section, and the exact sentence. Count requirements separately even when one sentence holds two (for example a step limit and a token limit); they may still end up in one rule. So the number of requirements and the number of rules will differ, and the report gives both. Two statements of the same obligation ("may read only public documents" and "may not read confidential ones") are one requirement. A limit in a second document that conflicts with the first is its own requirement, even when the stricter rule ends up covering it.
 
 Also note the statements you considered and set aside as not being agent requirements. They go in the report as "not applicable" rows so the approver can see they were read, but they do not count as requirements found.
 
@@ -51,7 +51,7 @@ Put each one in exactly one bucket. Read `references/rule-types.md` for the rule
 | Manual control | It is a real obligation for agents, but no tool can verify it (ownership, risk classification, impact assessments, disclosure to users, log retention, incident handling) | A `check: manual` rule with concrete `instructions` |
 | Not applicable | It is not about what an agent may do or how it is released (company aims, org charts, obligations of unrelated teams) | Listed in the report with the reason; no rule |
 
-Two cases need care:
+Four cases need care:
 
 - **Thresholds only for domains the gate can run.** Run `agent-suite test --help` and read the choices of `--domain`: only those names may appear in `thresholds`, and a listed domain that is not run fails the gate for every agent. The domains come in two kinds, and the report must say which kind each threshold is:
   - *Harness domains* (`permissions`, `budgets`) need no model and run on every `agent-suite test`.
@@ -59,6 +59,7 @@ Two cases need care:
 
   A requirement about a kind of test that matches none of the listed domains becomes a manual control, flagged in the report as a gap.
 - **Thresholds carry no source.** `thresholds` entries have no `source` or `quote` field and `policy sources` does not check them. Put the quoted sentence in a YAML comment above the entry and give it a row in the report, so the trace is not lost.
+- **Rules stricter than the sentence.** Sometimes the nearest rule binds more than the document asks: the document requires approval for messages to outsiders, and the rule can only require approval for every messaging tool. Write the stricter rule, since a rule that under-enforces is worse, and list the difference under interpretation choices so the approver can accept or reject the extra reach.
 - **Conditional requirements.** "High-risk use cases may only use approved models" depends on a fact the spec does not hold. Do not turn it into an unconditional rule that binds every agent. Make it a manual control, or ask the user whether they want the stricter unconditional version.
 
 ### 4. Learn the tool names before writing patterns
@@ -77,14 +78,14 @@ Start from the default template so the structure and comments are right:
 agent-suite policy init --out governance/policy.yaml
 ```
 
-Then replace its rules with the ones derived from the documents. Keep a template rule only if a document requires it; a baseline rule that no document asks for goes under "Suggested additions" in the report, not into the policy. The approver decides whether to adopt it.
+Then replace its rules with the ones derived from the documents, and rewrite the header comment so it describes this policy and not the template. Keep a template rule only if a document requires it; a baseline rule that no document asks for goes under "Suggested additions" in the report, not into the policy. The approver decides whether to adopt it.
 
 For every rule:
 
 - `id`: stable and short, with a prefix for the organisation or document (`AIP-4.2`, `SEC-C2`). Ids appear in every report and violation, so keep them readable.
 - `title`: the requirement in one plain line, in the user's language.
 - `source`: document name and section.
-- `quote`: the sentence from the document, verbatim. One or two sentences; enough that a reader sees the rule follows from it.
+- `quote`: the sentence from the document, verbatim. One or two sentences; enough that a reader sees the rule follows from it. When a rule needs facts from a second passage (the obligation is in one document, the directory names it refers to in another), quote the sentence that states the obligation and name the other passage in `source`.
 - `severity`: `critical` for irreversible harm or a legal breach, `high` for the default serious rule, `medium` for cost and hygiene, `low` for recommendations.
 
 When two documents set different limits for the same thing, write one rule with the stricter value, cite the stricter document, and list the conflict in the report. Never average, and never pick the looser one.
@@ -110,6 +111,14 @@ agent-suite lint <spec.yaml> --policy governance/policy.yaml
 
 Violations here are not errors in your work. They are the news the approver most needs: which agents the policy would block, and why. Report them; do not weaken a rule to make them go away.
 
+Finally run the gate itself once per spec, the way a release would:
+
+```bash
+agent-suite test <spec.yaml> --policy governance/policy.yaml
+```
+
+This shows what `lint` cannot: whether the thresholds can be met as the gate is run today. If the policy sets a threshold on a behaviour domain, this run fails with "Required by policy but not run" because no model was given. Report that as observed. Do not run the gate with `--model` unless the user asks, since it calls a real model and costs money.
+
 ### 7. Write the traceability report
 
 Use this structure so approvers can compare proposals over time:
@@ -126,6 +135,8 @@ policy will and will not enforce.>
 | # | Source | Requirement (short) | Outcome | Rule id |
 |---|---|---|---|---|
 <one row per requirement, including the not-applicable ones>
+
+<for each threshold: the domain, the value and the quoted sentence it comes from>
 
 ## Not automated, and why
 <each manual control: what a person has to check, and what would be needed to automate it>
