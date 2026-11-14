@@ -7,3 +7,5 @@ Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päät�
 | [0001](0001-agent-spec-yhteisena-sopimuksena.md) | Agent Spec on factoryn ja test suiten yhteinen sopimus | Hyväksytty |
 | [0002](0002-oleta-malli-kompromettoiduksi.md) | Valvonta tehdään mallin ulkopuolella ja testataan olettaen malli kompromettoiduksi | Hyväksytty |
 | [0003](0003-monorepo-ja-pakettirajat.md) | Yksi repo, neljä pakettia yksisuuntaisin riippuvuuksin | Hyväksytty |
+| [0004](0004-mallit-profiilien-takana.md) | Mallit profiilien takana, kolme pääsytapaa | Hyväksytty |
+| [0005](0005-organisaation-policy.md) | Organisaation Policy on oma artefaktinsa ja asettaa kynnysten alarajan | Hyväksytty |

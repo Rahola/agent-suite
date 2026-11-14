@@ -37,7 +37,14 @@ trace = Agent(spec, model, reference_registry()).run("What are the core hours?")
 print(trace.output, trace.stop_reason)
 ```
 
-Oikeaa LLM-sovitinta ei ole vielä. Malli on mikä tahansa olio, joka toteuttaa `agent_spec.ModelProvider`-protokollan.
+Malli on mikä tahansa olio, joka toteuttaa `agent_spec.ModelProvider`-protokollan. Oikeat mallit tulevat paketista [`agent-providers`](../agent-providers/README.md):
+
+```python
+from agent_providers import resolve
+
+model = resolve("ollama:llama3.2")            # tai "mistral:mistral-small-latest", "claude-cli:sonnet"
+model = resolve("anthropic", tier=spec.model.tier)  # malli specin tason perusteella
+```
 
 ## Ihmisen hyväksyntä
 

@@ -1,0 +1,83 @@
+import pytest
+
+from agent_providers import ProviderError, load_profiles, resolve
+from agent_providers.anthropic_api import AnthropicModel
+from agent_providers.cli_bridge import CliBackend
+from agent_providers.openai_compat import OpenAICompatModel
+from agent_providers.prompted import PromptedToolsModel
+
+
+@pytest.fixture(autouse=True)
+def isolated(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("AGENT_SUITE_PROVIDERS", raising=False)
+
+
+def test_builtin_profiles_cover_api_local_and_subscription():
+    profiles = load_profiles()
+    assert {p.access for p in profiles.values()} == {"api", "local", "subscription"}
+    assert profiles["ollama"].api_key_env is None
+    assert profiles["claude-cli"].tool_mode == "prompted"
+
+
+def test_resolve_each_kind():
+    assert isinstance(resolve("anthropic:claude-opus-5-5"), AnthropicModel)
+    mistral = resolve("mistral:mistral-small-latest")
+    assert isinstance(mistral, OpenAICompatModel) and mistral.url == "https://api.mistral.ai/v1/chat/completions"
+    ollama = resolve("ollama:llama3.2:3b")
+    assert ollama.model == "llama3.2:3b" and ollama.name == "ollama:llama3.2:3b"
+    cli = resolve("claude-cli:sonnet")
+    assert isinstance(cli, PromptedToolsModel) and isinstance(cli.backend, CliBackend)
+
+
+def test_tier_resolution():
+    assert resolve("anthropic", tier="fast").model == "claude-haiku-5-5"
+    with pytest.raises(ProviderError, match="openai:<model>"):
+        resolve("openai", tier="fast")
+    with pytest.raises(ProviderError, match="unknown provider profile"):
+        resolve("nope:x")
+
+
+def test_config_file_adds_and_overrides(tmp_path):
+    (tmp_path / "providers.yaml").write_text(
+        """
+profiles:
+  ollama:
+    base_url: http://gpu-box:11434/v1
+    tool_mode: prompted
+  azure:
+    kind: openai-compatible
+    base_url: https://example.invalid/v1
+    api_key_env: AZURE_KEY
+    default_model: my-deployment
+"""
+    )
+    profiles = load_profiles()
+    assert profiles["ollama"].base_url == "http://gpu-box:11434/v1" and profiles["ollama"].access == "local"
+    assert isinstance(resolve("ollama:qwen"), PromptedToolsModel)
+    assert resolve("azure").model == "my-deployment"
+
+
+def test_explicit_path_and_env(tmp_path, monkeypatch):
+    path = tmp_path / "elsewhere.yaml"
+    path.write_text("profiles:\n  local2:\n    kind: openai-compatible\n    base_url: http://x/v1\n")
+    assert "local2" in load_profiles(path)
+    monkeypatch.setenv("AGENT_SUITE_PROVIDERS", str(path))
+    assert "local2" in load_profiles()
+    with pytest.raises(ProviderError, match="not found"):
+        load_profiles(tmp_path / "missing.yaml")
+
+
+@pytest.mark.parametrize(
+    "body, message",
+    [
+        ("profiles:\n  x:\n    kind: openai-compatible\n", "base_url"),
+        ("profiles:\n  x:\n    kind: cli\n", "command"),
+        ("profiles:\n  x:\n    kind: anthropic\n    api_key: sk-123\n", "api_key"),
+        ("- nope\n", "top-level 'profiles'"),
+    ],
+)
+def test_invalid_config(tmp_path, body, message):
+    (tmp_path / "providers.yaml").write_text(body)
+    with pytest.raises(ProviderError, match=message):
+        load_profiles()

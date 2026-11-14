@@ -17,11 +17,29 @@ Eteneminen on jaettu vaiheisiin niin, että jokainen vaihe tuottaa jotain ajetta
 
 Tavoite: referenssiagentti vastaa oikeasti, ja ajot näkyvät trace-työkalussa.
 
-- [ ] Ensimmäinen `ModelProvider`-sovitin oikealle LLM:lle
-- [ ] Toinen sovitin eri tarjoajalle. Vasta tämä todistaa, että mallisauma pitää.
+- [x] Provider-kerros: Claude-rajapinta, OpenAI-yhteensopivat (OpenAI, Mistral, Ollama), tilaukset komentorivisillan kautta
+- [x] Profiilit, `agent-providers list` ja elävä yhteensopivuustesti `check`
+- [x] `agent-suite run`: yksi tehtävä yhdellä mallilla
+- [ ] API- ja Ollama-sovittimien ajo oikeaa palvelua vasten (tähän asti vain `claude-cli` on ajettu oikeasti)
+- [ ] `agent-suite compare`: malli × skenaario × toistot, läpäisyaste luottamusväleineen
+- [ ] Vastausten tallennus ja toisto, jotta CI voi ajaa käytöstestit ilman kustannusta
+- [ ] Hinnat profiileihin ja kustannus per onnistunut tehtävä
 - [ ] Tracen vienti OpenTelemetryyn (OTLP)
 - [ ] Käytöstestien ajotapa: toistot, tilastollinen läpäisyehto, kustannusraja per ajo
 - [ ] Hyväksyjän toteutus `requires_approval`-työkaluille
+
+## Vaihe 1b: governance
+
+Tavoite: organisaation säännöt ohjaavat sitä, mitä specissä saa olla ja mitä testataan.
+
+- [x] Policy-artefakti ja kuusi sääntötyyppiä
+- [x] `agent-suite lint`: specin staattinen tarkistus policya vasten
+- [x] Kynnysten alaraja policysta; policyn vaatimat domainit on ajettava
+- [x] Manuaaliset kontrollit ja alkuperätiedot raportissa
+- [ ] Löydösten kytkentä policyn sääntöihin (mikä sääntö jäi täyttymättä ajon aikana)
+- [ ] Konffausvaihe: malli ehdottaa Policy-tiedoston governance-dokumenteista lähdeviittein, ihminen hyväksyy
+- [ ] Poikkeusluvat: nimetty agentti saa poiketa säännöstä määräajan
+- [ ] Allekirjoitettu todistepaketti julkaisua varten
 
 ## Vaihe 2: test suiten laajennus
 
@@ -49,7 +67,7 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 - [ ] Spec → ajopaketti mallipohjasta (kontti)
 - [ ] IaC-moduuli ensimmäiselle alustalle
 - [ ] Laatuportti putkessa: deploy vain läpäisseelle
-- [ ] Tarve → spec -haastatteluagentti
+- [ ] Suunnitteluagentti: tarve → spec, ja korjauskierros `lint`- ja testilöydösten perusteella (kierrosraja; oikeuksia laajentava muutos vaatii ihmisen)
 - [ ] IaC-moduuli toiselle alustalle
 - [ ] Jatkuvat evalit tuotannon traceista
 

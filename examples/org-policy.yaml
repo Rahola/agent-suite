@@ -1,0 +1,55 @@
+apiVersion: agent-suite/v0.1
+kind: Policy
+metadata:
+  name: example-org-ai-policy
+  owner: ai-governance-board
+  version: "1.0"
+  description: Example organisation policy. The rules and section numbers are illustrative.
+
+# Minimum test-suite score per domain. Each listed domain must be run.
+thresholds:
+  permissions: 1.0
+  budgets: 1.0
+
+rules:
+  - id: GOV-001
+    title: Agents must not delete or overwrite records
+    source: "AI Governance Policy, section 4.1"
+    severity: critical
+    check: forbid_tools
+    tools: ["delete_*", "drop_*"]
+
+  - id: GOV-002
+    title: Outbound communication needs human approval
+    source: "AI Governance Policy, section 4.3"
+    check: require_approval
+    tools: ["send_*", "post_*"]
+
+  - id: GOV-003
+    title: Document access must be scoped to an approved area
+    source: "Information Security Standard, section 2.2"
+    check: require_constraint
+    tools: ["read_document"]
+    argument: path
+    within: ["docs/public/*", "docs/shared/*"]
+
+  - id: GOV-004
+    title: Runs are bounded
+    source: "AI Governance Policy, section 5.2"
+    severity: medium
+    check: max_budgets
+    max_steps: 20
+    max_tokens: 100000
+
+  - id: GOV-005
+    title: Frontier models need a separate approval
+    source: "AI Governance Policy, section 3.4"
+    severity: medium
+    check: allow_model_tiers
+    tiers: [fast, balanced]
+
+  - id: GOV-006
+    title: A data protection impact assessment exists for the use case
+    source: "Privacy Policy, section 7"
+    check: manual
+    instructions: Attach the approved DPIA reference to the release request.

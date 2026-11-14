@@ -6,6 +6,8 @@ Factory vie tarpeesta ajossa olevaan agenttiin niin, että ihminen hyväksyy spe
 
 ## Putki
 
+Putken syötteenä on Agent Specin lisäksi organisaation [Policy](../packages/agent-spec/README.md#organisaation-policy-v01). Spec tarkistetaan sitä vasten (`agent-suite lint`) ennen kuin mitään generoidaan, ja laatuportti ajetaan policyn kanssa.
+
 ```
 tarve ──► 1. haastattelu ──► Agent Spec ──► 2. hyväksyntä ──► 3. generointi ──► 4. laatuportti ──► 5. deploy ──► 6. valvonta
           (agentti)                         (ihminen)         (koodi + IaC)     (test suite)       (GitOps)      (jatkuvat evalit)

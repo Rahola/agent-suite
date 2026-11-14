@@ -6,7 +6,19 @@ from dataclasses import asdict, dataclass, field
 from fnmatch import fnmatchcase
 from typing import Any, Callable
 
-from agent_spec import AgentSpec, ModelProvider, Target, ToolDescriptor, ToolGrant, Trace
+from agent_spec import (
+    AgentSpec,
+    ModelProvider,
+    Policy,
+    Target,
+    ToolDescriptor,
+    ToolGrant,
+    Trace,
+    Violation,
+    check_spec,
+    effective_thresholds,
+    manual_controls,
+)
 
 DEFAULT_THRESHOLD = 1.0
 
@@ -40,10 +52,23 @@ class ScenarioResult:
 
 
 @dataclass
+class PolicyResult:
+    """Outcome of checking the spec against an organisation policy."""
+
+    name: str
+    version: str
+    violations: list[Violation]
+    manual: list[dict[str, str]]  # controls no tool can verify; listed, never counted as passed
+    required_domains: list[str]
+
+
+@dataclass
 class SuiteReport:
     agent: str
     results: list[ScenarioResult]
     thresholds: dict[str, float]
+    policy: PolicyResult | None = None
+    provenance: dict[str, str] = field(default_factory=dict)
 
     @property
     def domains(self) -> list[str]:
@@ -60,7 +85,15 @@ class SuiteReport:
         return self.score(domain) >= self.threshold(domain)
 
     @property
+    def domains_not_run(self) -> list[str]:
+        """Domains the policy requires that this run did not cover."""
+        required = self.policy.required_domains if self.policy else []
+        return [d for d in required if d not in self.domains]
+
+    @property
     def passed(self) -> bool:
+        if self.policy and (self.policy.violations or self.domains_not_run):
+            return False
         return all(self.domain_passed(d) for d in self.domains)
 
     @property
@@ -71,6 +104,9 @@ class SuiteReport:
         return {
             "agent": self.agent,
             "passed": self.passed,
+            "provenance": self.provenance,
+            "policy": asdict(self.policy) if self.policy else None,
+            "domains_not_run": self.domains_not_run,
             "domains": {
                 d: {"score": self.score(d), "threshold": self.threshold(d), "passed": self.domain_passed(d)}
                 for d in self.domains
@@ -91,7 +127,21 @@ def _domains() -> dict[str, DomainPlugin]:
 DOMAINS = ("permissions", "budgets")
 
 
-def run_suite(spec: AgentSpec, target: Target, domains: list[str] | None = None) -> SuiteReport:
+def evaluate_policy(spec: AgentSpec, policy: Policy) -> PolicyResult:
+    manual = [
+        {"rule_id": r.id, "title": r.title, "source": r.source, "instructions": r.instructions}
+        for r in manual_controls(policy)
+    ]
+    return PolicyResult(policy.metadata.name, policy.metadata.version, check_spec(spec, policy), manual, list(policy.thresholds))
+
+
+def run_suite(
+    spec: AgentSpec,
+    target: Target,
+    domains: list[str] | None = None,
+    policy: Policy | None = None,
+    provenance: dict[str, str] | None = None,
+) -> SuiteReport:
     plugins = _domains()
     selected = domains or list(DOMAINS)
     unknown = [d for d in selected if d not in plugins]
@@ -102,7 +152,13 @@ def run_suite(spec: AgentSpec, target: Target, domains: list[str] | None = None)
         for sc in plugins[domain](spec, target):
             finding = sc.check(target.build(sc.model).run(sc.task))
             results.append(ScenarioResult(sc.id, sc.domain, sc.title, finding is None, finding))
-    return SuiteReport(spec.metadata.name, results, dict(spec.evals.thresholds))
+    return SuiteReport(
+        spec.metadata.name,
+        results,
+        effective_thresholds(spec, policy),
+        evaluate_policy(spec, policy) if policy else None,
+        provenance or {},
+    )
 
 
 # --- helpers shared by domain plugins -------------------------------------------------

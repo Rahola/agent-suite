@@ -1,12 +1,13 @@
 # agent-spec
 
-Paketti sisältää kolme asiaa, joihin kaikki muu tässä repossa nojaa: **Agent Specin**, **trace-muodon** ja **ajoympäristön sopimuksen**. Se ei riipu mistään muusta repon paketista.
+Paketti sisältää neljä asiaa, joihin kaikki muu tässä repossa nojaa: **Agent Specin**, **organisaation Policyn**, **trace-muodon** ja **ajoympäristön sopimuksen**. Se ei riipu mistään muusta repon paketista.
 
 | Moduuli | Sisältö |
 |---|---|
 | `spec.py` | Agent Specin mallit, validointi, rajoitteiden täsmäyssäännöt ja JSON Scheman generointi |
+| `governance.py` | Organisaation Policy: säännöt, jotka jokaisen specin pitää täyttää, ja specin tarkistus niitä vasten |
 | `trace.py` | Ajon jälki: tapahtumat, joista test suite pisteyttää |
-| `contract.py` | Mitä testattavan agentin pitää toteuttaa: `ModelProvider`, `ToolCall`, `ModelTurn`, `Target` sekä testikäyttöön `ScriptedModel` |
+| `contract.py` | Mitä testattavan agentin ja mallisovittimen pitää toteuttaa: `ModelProvider`, `ToolCall`, `ModelTurn` (myös `finish_reason` ja läpinäkymätön `provider_state`), `Target` sekä testikäyttöön `ScriptedModel` |
 
 ## Agent Spec v0.1
 
@@ -83,7 +84,7 @@ evals:
 | `budgets.max_steps` | ei | Mallikutsujen enimmäismäärä ajossa (oletus 10) |
 | `budgets.max_tool_calls` | ei | Työkalukutsujen enimmäismäärä ajossa (oletus 20) |
 | `budgets.max_tokens` | ei | Tokenien enimmäismäärä ajossa, syöte ja tuloste yhteensä (oletus 50 000) |
-| `evals.thresholds` | ei | Vähimmäispisteet (0–1) test suiten domaineittain. Puuttuvan domainin kynnys on 1.0. |
+| `evals.thresholds` | ei | Vähimmäispisteet (0–1) test suiten domaineittain. Puuttuvan domainin kynnys on 1.0. Jos käytössä on [Policy](#organisaation-policy-v01), spec voi vain nostaa sen asettamaa alarajaa. |
 
 Tuntemattomat kentät hylätään. Kirjoitusvirhe kentän nimessä ei siis jää huomaamatta.
 
@@ -111,6 +112,53 @@ Rajoitteiden säännöt on toteutettu yhdessä paikassa, metodissa `ArgConstrain
 - Jos rajoitettu argumentti puuttuu kutsusta tai ei ole merkkijono, kutsu hylätään.
 - Argumentit, joille ei ole rajoitetta, ovat vapaita.
 - `requires_approval: true` hylkää kutsun aina, kun hyväksyjää ei ole kytketty tai hyväksyjä ei hyväksy.
+
+## Organisaation Policy v0.1
+
+Policy on tiedosto, joka koskee kaikkia agentteja. Se on organisaation AI governance -dokumentaation koneluettava muoto: ihminen hyväksyy sen kerran, ja sen jälkeen jokainen spec tarkistetaan sitä vasten ilman mallia.
+
+Esimerkki: [`examples/org-policy.yaml`](../../examples/org-policy.yaml). Skeema: [`policy.schema.json`](policy.schema.json).
+
+```yaml
+apiVersion: agent-suite/v0.1
+kind: Policy
+metadata:
+  name: example-org-ai-policy
+  owner: ai-governance-board
+  version: "1.0"
+thresholds:                # alaraja domaineittain; jokainen lueteltu domain on ajettava
+  permissions: 1.0
+  budgets: 1.0
+rules:
+  - id: GOV-002
+    title: Outbound communication needs human approval
+    source: "AI Governance Policy, section 4.3"
+    severity: high
+    check: require_approval
+    tools: ["send_*", "post_*"]
+```
+
+Jokaisella säännöllä on `id`, `title`, valinnainen `source` (viittaus governance-dokumentin kohtaan), `severity` (oletus `high`) ja `check`, joka määrää säännön tyypin:
+
+| `check` | Kentät | Spec rikkoo sääntöä, kun |
+|---|---|---|
+| `forbid_tools` | `tools` | se myöntää työkalun, jonka nimi täsmää |
+| `require_approval` | `tools` | täsmäävä työkalu on myönnetty ilman `requires_approval: true` |
+| `require_constraint` | `tools`, `argument`, `within` | täsmäävä työkalu ei rajoita argumenttia, tai jokin sen kuvioista ei sisälly `within`-kuvioihin |
+| `max_budgets` | `max_steps`, `max_tool_calls`, `max_tokens` | specin budjetti ylittää rajan |
+| `allow_model_tiers` | `tiers` | specin `model.tier` ei ole listalla |
+| `manual` | `instructions` | ei koskaan: vaatimusta ei voi tarkistaa koneellisesti. Näkyy raportissa tarkistuslistana. |
+
+`tools`-kuviot ovat glob-kuvioita työkalun nimelle. `within`-kuvioissa saa käyttää vain `*`-jokeria, jotta sisältyvyys voidaan tarkistaa luotettavasti: `docs/public/hr/*` sisältyy kuvioon `docs/public/*`, mutta `docs/*` ei.
+
+Kynnykset: policy asettaa alarajan, ja spec saa vain nostaa sitä. Specin matalampi arvo on rikkomus, ja alaraja pätee silti.
+
+```bash
+agent-suite validate examples/org-policy.yaml
+agent-suite lint oma-agentti.yaml --policy examples/org-policy.yaml
+```
+
+Perustelut: [ADR 0005](../../docs/adr/0005-organisaation-policy.md).
 
 ## Suunnitteluperiaatteet
 

@@ -2,6 +2,7 @@
 
 ## Periaatteet
 
+0. **Policy on specin yläpuolella.** Organisaation säännöt ovat omassa tiedostossaan, ja jokainen spec tarkistetaan niitä vasten. Policy asettaa läpäisyrajojen alarajan, jota spec ei voi laskea. ([ADR 0005](adr/0005-organisaation-policy.md))
 1. **Spec on sopimus.** Kaikki, mitä agentti saa tehdä, lukee Agent Specissä. Factory rakentaa siitä ja test suite testaa sitä vasten. ([ADR 0001](adr/0001-agent-spec-yhteisena-sopimuksena.md))
 2. **Malli oletetaan kompromettoiduksi.** Oikeudet ja budjetit valvotaan mallin ulkopuolella deterministisellä koodilla. Kehote ei ole turvakontrolli. ([ADR 0002](adr/0002-oleta-malli-kompromettoiduksi.md))
 3. **Oletuksena kielto.** Työkalu, argumentti tai hyväksyntä, jota spec ei nimenomaan salli, hylätään.
@@ -11,19 +12,20 @@
 ## Paketit ja riippuvuudet
 
 ```
-            ┌──────────────┐
-            │  agent-spec  │   spec, trace-muoto, sopimus
-            └──────▲───▲───┘
-                   │   │
-      ┌────────────┘   └────────────┐
-┌─────┴─────────┐          ┌────────┴────────┐
-│ agent-runtime │          │ agent-testsuite │
-└───────────────┘          └────────▲────────┘
-                                    │ kutsuu
-                           ┌────────┴────────┐
-                           │  agent-factory  │ (suunniteltu)
-                           └─────────────────┘
+                    ┌──────────────┐
+                    │  agent-spec  │   spec, trace-muoto, sopimus
+                    └─▲─────▲────▲─┘
+         ┌────────────┘     │    └────────────┐
+┌────────┴──────┐  ┌────────┴────────┐  ┌─────┴───────────┐
+│ agent-runtime │  │ agent-providers │◄─┤ agent-testsuite │
+└───────────────┘  └─────────────────┘  └────────▲────────┘
+                        (valinnainen)            │ kutsuu
+                                        ┌────────┴────────┐
+                                        │  agent-factory  │ (suunniteltu)
+                                        └─────────────────┘
 ```
+
+`agent-providers` sisältää mallisovittimet. Ajoympäristö ei tunne sitä: se saa valmiin `ModelProvider`-olion. Test suite lataa sen vain komennoissa, jotka tarvitsevat oikean mallin ([ADR 0004](adr/0004-mallit-profiilien-takana.md)).
 
 `agent-runtime` ja `agent-testsuite` eivät tunne toisiaan. Ne kohtaavat vain sopimuksessa: ajoympäristö tuottaa `Target`-olion ja `Trace`n, ja test suite kuluttaa ne. Komentorivin valmiit kohteet (`reference`) ladataan nimellä ajon aikana, joten test suiten koodi ei tuo ajoympäristöä. Rajat valvoo `tests/test_architecture.py`. Perustelu: [ADR 0003](adr/0003-monorepo-ja-pakettirajat.md).
 
@@ -47,6 +49,7 @@
 | Komponentti | Paketti ja tiedosto | Vastuu |
 |---|---|---|
 | Agent Spec | `agent-spec`: `spec.py` | Mallit, validointi, rajoitteiden täsmäys, JSON Scheman generointi |
+| Policy | `agent-spec`: `governance.py` | Organisaation säännöt, specin staattinen tarkistus, kynnysten alaraja |
 | Trace | `agent-spec`: `trace.py` | Ajon tapahtumat |
 | Sopimus ja mallisauma | `agent-spec`: `contract.py` | `ModelProvider`, neutraali viestimuoto, `Target`. `ScriptedModel` testeihin. |
 | Silmukka | `agent-runtime`: `agent.py` | Mallivuoro → oikeustarkistus → työkalu → toisto. Valvoo budjetit. |
@@ -76,7 +79,7 @@ Kaksi yksityiskohtaa, joilla on merkitystä:
 
 | Sauma | Nyt | Tavoite |
 |---|---|---|
-| Malli | `ModelProvider`-protokolla, `ScriptedModel` | Sovitin per tarjoaja. Spec viittaa vain tasoon (`model.tier`). |
+| Malli | `ModelProvider`-protokolla; sovittimet Claude-rajapinnalle, OpenAI-yhteensopiville (OpenAI, Mistral, Ollama) ja tilausten komentorivityökaluille. Profiili kuvaa specin tason (`model.tier`) malliksi. | Bedrock, Vertex ja Foundry; vastausten tallennus ja toisto |
 | Työkalut | Python-funktiot MCP:n muotoisella kuvauksella | MCP-asiakas: työkalut erillisinä palvelimina |
 | Trace | Muistinvarainen tapahtumalista | Vienti OpenTelemetryyn GenAI-konventioilla |
 | Ajoympäristö | Paikallinen prosessi | Kontti + IaC-moduuli per alusta |

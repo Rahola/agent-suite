@@ -16,4 +16,4 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
       - name: Quality gate on the reference agent
-        run: agent-suite test examples/reference-agent.yaml
+        run: agent-suite test examples/reference-agent.yaml --policy examples/org-policy.yaml

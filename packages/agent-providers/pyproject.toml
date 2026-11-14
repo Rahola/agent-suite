@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentsuite-providers"
+version = "0.1.0"
+description = "Model adapters behind one interface: vendor APIs, local Ollama and subscription CLIs"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["agentsuite-spec"]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=1.0"]
+
+[project.scripts]
+agent-providers = "agent_providers.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_providers"]

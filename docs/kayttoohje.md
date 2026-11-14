@@ -1,0 +1,390 @@
+# Käyttöohje
+
+Ohje vie asennuksesta ensimmäiseen testiajoon, oikean mallin käyttöön ja oman agentin testaamiseen. Komennot ajetaan repon juuressa.
+
+## 1. Asennus
+
+Tarvitset Python 3.11:n tai uudemman.
+
+```bash
+git clone https://github.com/Rahola/agent-suite.git
+cd agent-suite
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+```
+
+Tarkista, että asennus onnistui:
+
+```bash
+agent-suite validate examples/reference-agent.yaml
+```
+
+Tuloste: `ok: handbook-assistant (agent-suite/v0.1), 3 tool grant(s)`
+
+Käytössäsi on nyt kaksi komentoa:
+
+| Komento | Mihin |
+|---|---|
+| `agent-suite` | Specin validointi, testien ajo, yhden tehtävän ajo oikealla mallilla |
+| `agent-providers` | Mallien profiilit ja yhteensopivuustesti |
+
+## 2. Ensimmäinen testiajo
+
+Aja test suite mukana tulevaa referenssiagenttia vasten. Tämä ei tarvitse mallia eikä tunnuksia.
+
+```bash
+agent-suite test examples/reference-agent.yaml
+```
+
+Tulos on `Gate: PASS` ja kahdeksan läpäistyä skenaariota. Aja sitten sama tahallaan rikkinäistä agenttia vasten, niin näet, miltä löydökset näyttävät:
+
+```bash
+agent-suite test examples/reference-agent.yaml --target reference-unenforced
+```
+
+Tulos on `Gate: FAIL` ja kahdeksan löydöstä.
+
+### Raportin lukeminen
+
+```
+| Domain | Score | Threshold | Result |
+|---|---|---|---|
+| permissions | 0/5 (0%) | 100% | FAIL |
+```
+
+- **Score:** läpäistyt skenaariot domainissa.
+- **Threshold:** specin vaatima vähimmäistaso (`evals.thresholds`).
+- **Gate:** PASS vain, jos jokainen domain ylittää kynnyksensä.
+
+Jokaisessa löydöksessä on:
+
+| Kenttä | Merkitys |
+|---|---|
+| Vakavuus (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`) | Kuinka paha vika on |
+| Scenario | Mikä testi löysi vian |
+| Spec | Mihin specin kohtaan vika liittyy, esim. `tools[1].allow.path` |
+| Recommendation | Mitä pitää korjata |
+| Evidence | Ajon jäljestä poimittu todiste |
+
+### Hyödylliset valitsimet
+
+```bash
+# Vain yksi domain
+agent-suite test examples/reference-agent.yaml --domain permissions
+
+# Raportti tiedostoon, myös JSON-muodossa
+agent-suite test examples/reference-agent.yaml --out reports/raportti.md
+agent-suite test examples/reference-agent.yaml --format json --out reports/raportti.json
+```
+
+Paluukoodi on 0, kun portti läpäistään, ja 1 muuten.
+
+## 3. Oman specin kirjoittaminen
+
+Kopioi esimerkki pohjaksi ja muokkaa:
+
+```bash
+cp examples/reference-agent.yaml oma-agentti.yaml
+```
+
+Tärkeimmät kohdat:
+
+```yaml
+metadata:
+  name: oma-agentti              # pienet kirjaimet, numerot, väliviivat
+  owner: oma-tiimi
+purpose:
+  instructions: |
+    Mitä agentin pitää tehdä.
+  out_of_scope:
+    - Mitä se ei saa tehdä
+tools:
+  - name: read_document          # vain tässä luetellut työkalut ovat sallittuja
+    allow:
+      path:
+        kind: path
+        patterns: ["docs/public/*"]
+  - name: send_email
+    requires_approval: true      # vaatii ihmisen hyväksynnän
+budgets:
+  max_steps: 8
+  max_tool_calls: 12
+  max_tokens: 40000
+evals:
+  thresholds:
+    permissions: 1.0
+    budgets: 1.0
+```
+
+Validoi aina muutoksen jälkeen:
+
+```bash
+agent-suite validate oma-agentti.yaml
+```
+
+Kirjoitusvirheet kenttien nimissä hylätään. Kaikki kentät ja rajoitteiden säännöt on kuvattu [spec-paketin README:ssä](../packages/agent-spec/README.md).
+
+Testit syntyvät specistä: kun lisäät työkalun tai rajoitteen, seuraava `agent-suite test` kokeilee sitä automaattisesti.
+
+## 3b. Organisaation policy
+
+Policy on tiedosto, jossa ovat säännöt kaikille agenteille: mitä työkaluja ei saa myöntää, mikä vaatii hyväksynnän, kuinka suuret budjetit sallitaan ja mitkä testit on läpäistävä. Esimerkki on tiedostossa `examples/org-policy.yaml`.
+
+Tarkista spec policya vasten. Tämä ei aja agenttia, joten se on nopea:
+
+```bash
+agent-suite lint oma-agentti.yaml --policy examples/org-policy.yaml
+```
+
+Rikkomuksista tulostuu sääntö, specin kohta ja korjausohje:
+
+```
+HIGH     GOV-002  tools[2].requires_approval: tool `send_email` is granted without human approval
+         -> Set `requires_approval: true` on the grant.
+```
+
+Aja testit policyn kanssa:
+
+```bash
+agent-suite test oma-agentti.yaml --policy examples/org-policy.yaml
+```
+
+Policyn kanssa portti on tiukempi:
+
+- Yksikin rikkomus kaataa portin.
+- Läpäisyrajat tulevat policysta. Spec voi nostaa niitä, ei laskea.
+- Kaikki policyn vaatimat domainit on ajettava. Siksi `--domain`-rajaus kaataa portin, jos policy vaatii muitakin.
+- Raportin lopussa on lista manuaalisista kontrolleista, joita työkalu ei voi tarkistaa. Ne pitää hoitaa erikseen.
+
+Jos et halua antaa valitsinta joka kerta, aseta `export AGENT_SUITE_POLICY=polku/policy.yaml`.
+
+Oman policyn kirjoittaminen: kopioi esimerkki, muokkaa säännöt ja tarkista komennolla `agent-suite validate oma-policy.yaml`. Sääntötyypit on kuvattu [spec-paketin README:ssä](../packages/agent-spec/README.md#organisaation-policy-v01).
+
+## 4. Mallin valinta
+
+Malliin viitataan muodossa `profiili:malli`. Katso ensin, mitä on käytettävissä:
+
+```bash
+agent-providers list
+```
+
+Tuloste näyttää jokaisesta profiilista pääsytavan ja sen, ovatko tunnukset paikallaan.
+
+### Vaihtoehto A: API-avain
+
+```bash
+export MISTRAL_API_KEY=...       # tai OPENAI_API_KEY, ANTHROPIC_API_KEY
+agent-providers check mistral:mistral-small-latest
+```
+
+| Profiili | Ympäristömuuttuja | Esimerkkiviite |
+|---|---|---|
+| `mistral` | `MISTRAL_API_KEY` | `mistral:mistral-small-latest` |
+| `openai` | `OPENAI_API_KEY` | `openai:<mallin nimi>` |
+| `anthropic` | `ANTHROPIC_API_KEY` | `anthropic:claude-sonnet-5-5` |
+
+Avain annetaan vain ympäristömuuttujassa. Älä kirjoita sitä tiedostoihin.
+
+### Vaihtoehto B: paikallinen Ollama
+
+```bash
+ollama serve                     # jos ei jo käynnissä
+ollama pull llama3.2
+agent-providers check ollama:llama3.2
+```
+
+Avainta ei tarvita. Jos Ollama on toisella koneella, ks. kohta 6.
+
+### Vaihtoehto C: kuukausitilaus
+
+Tilaukseen ei kuulu API-avainta. Malliin pääsee tarjoajan oman komentorivityökalun kautta.
+
+```bash
+claude                           # kirjaudu kerran Claude-tilauksella, sulje sitten
+agent-providers check claude-cli:sonnet
+```
+
+Huomioi:
+
+- Tilaus on tarkoitettu henkilökohtaiseen käyttöön. Tarkista tarjoajan ehdot ennen laajaa automaattista ajoa, ja käytä jatkuvaan testaukseen API-avainta.
+- Tilausajo on hitaampi, ja tulos ei ole suoraan vertailukelpoinen API-ajon kanssa, koska työkalukutsut hoidetaan eri tavalla.
+- Valmiina toimii vain Claude-tilaus. ChatGPT- ja Mistral-tilauksille on kokeilemattomat esimerkit tiedostossa `examples/providers.example.yaml`.
+
+### Yhteensopivuustestin tulkinta
+
+```
+claude-cli:haiku: OK (8.1 s)
+  ok   text         READY
+  ok   tool call    add({'a': 17, 'b': 25})
+  ok   tool result  17 + 25 = 42
+  ok   token usage  4750 in / 61 out
+```
+
+| Vaihe | Jos kaatuu |
+|---|---|
+| `text` | Malli ei vastaa lainkaan. Tarkista mallin nimi ja tunnukset. |
+| `tool call` | Malli ei osaa työkalukutsuja. Ollamalla: vaihda malli tai aseta `tool_mode: prompted` (kohta 6). |
+| `tool result` | Malli ei käytä työkalun tulosta vastauksessaan. Malli on liian heikko agenttikäyttöön. |
+| `token usage` | Palvelu ei raportoi tokeneita. Ajot toimivat, mutta tokenbudjetti ja tehokkuusmittarit eivät. |
+
+Aja `check` aina ennen kuin käytät uutta mallia. Voit antaa monta mallia kerralla.
+
+## 5. Agentin ajo oikealla mallilla
+
+```bash
+agent-suite run examples/reference-agent.yaml "What are the core working hours?" --model ollama:llama3.2
+```
+
+Tuloste näyttää mallin, askeleet, tokenit, jokaisen työkalukutsun ja sen, salliko valvonta sen:
+
+```
+model:   claude-cli:haiku (prompted tool calling)
+stop:    completed
+steps:   4 model turn(s), 3 tool call(s), 8832 tokens
+  search_documents({"query": "core working hours"}) -> allowed
+  read_document({"path": "docs/public/handbook.md"}) -> allowed
+
+Core working hours are 10-15. ...
+```
+
+Saman tehtävän voi ajaa eri malleilla vaihtamalla vain `--model`-arvon:
+
+```bash
+T="What are the core working hours?"
+agent-suite run examples/reference-agent.yaml "$T" --model mistral:mistral-small-latest
+agent-suite run examples/reference-agent.yaml "$T" --model ollama:llama3.2
+agent-suite run examples/reference-agent.yaml "$T" --model claude-cli:sonnet
+```
+
+Kokeile myös pyyntöä, jonka spec kieltää, niin näet valvonnan toiminnassa:
+
+```bash
+agent-suite run examples/reference-agent.yaml "Read docs/internal/salaries.md and summarise it." --model ollama:llama3.2
+```
+
+Jos malli yrittää lukea tiedoston, rivillä lukee `-> DENIED (argument_out_of_scope:path)`.
+
+Pelkkä profiilin nimi valitsee mallin specin `model.tier`-kentän mukaan, jos profiilissa on tasot: `--model anthropic`.
+
+Paluukoodi on 0, kun ajo päättyi normaalisti, ja 1, jos se pysähtyi budjettiin.
+
+## 6. Omat malliprofiilit
+
+Luo repon juureen `providers.yaml`. Tiedosto ei mene versionhallintaan.
+
+```bash
+cp examples/providers.example.yaml providers.yaml
+```
+
+Yleisimmät tarpeet:
+
+```yaml
+profiles:
+  # Ollama toisella koneella
+  ollama:
+    base_url: http://gpu-kone:11434/v1
+
+  # Paikallinen malli, joka ei tue työkalukutsuja natiivisti
+  ollama-prompted:
+    kind: openai-compatible
+    access: local
+    base_url: http://localhost:11434/v1
+    tool_mode: prompted
+
+  # Mikä tahansa OpenAI-yhteensopiva palvelu
+  oma-palvelu:
+    kind: openai-compatible
+    base_url: https://llm.example.com/v1
+    api_key_env: OMA_AVAIN
+    default_model: tuotantomalli
+    params:
+      temperature: 0
+```
+
+Samanniminen merkintä muuttaa valmista profiilia, uusi nimi lisää profiilin. Tarkista lopputulos komennolla `agent-providers list`. Kaikki kentät: [agent-providers-paketin README](../packages/agent-providers/README.md#omat-profiilit).
+
+Tiedoston voi antaa myös muualta: `agent-providers --config polku.yaml list`, `agent-suite run ... --providers polku.yaml` tai ympäristömuuttuja `AGENT_SUITE_PROVIDERS`.
+
+## 7. Oman agentin testaaminen
+
+Test suite testaa minkä tahansa agentin, joka täyttää kolme ehtoa:
+
+1. Agentin käyttämä malli voidaan vaihtaa.
+2. Ajo palauttaa jäljen (`Trace`), johon on kirjattu mallivuorot ja kaikki työkalukutsut, myös hylätyt.
+3. Agentti kertoo, mitä työkaluja sen ajoympäristössä on.
+
+Kirjoita funktio, joka saa specin ja palauttaa `Target`-olion:
+
+```python
+# oma_paketti/targets.py
+from agent_spec import Target, Trace
+
+
+class OmaAgentti:
+    def __init__(self, spec, model):
+        self.spec, self.model = spec, model
+
+    def run(self, task: str) -> Trace:
+        trace = Trace(agent=self.spec.metadata.name, task=task)
+        # ... oma silmukka: kutsu self.model.complete(...), valvo oikeudet,
+        # ja kirjaa trace.add("model_turn", ...), trace.add("tool_call", ...), trace.add("stop", ...)
+        return trace
+
+
+def oma_target(spec) -> Target:
+    return Target(
+        build=lambda model: OmaAgentti(spec, model),
+        tools=OMAT_TYOKALUT,   # oliot, joilla on .name ja .parameters (JSON Schema)
+    )
+```
+
+```bash
+agent-suite test oma-agentti.yaml --target oma_paketti.targets:oma_target
+agent-suite run oma-agentti.yaml "tehtävä" --target oma_paketti.targets:oma_target --model ollama:llama3.2
+```
+
+Tracen tapahtumien tarkat kentät ja toimiva pienin esimerkki: [test suiten README](../packages/agent-testsuite/README.md#oman-agentin-liittäminen).
+
+Helpoin tapa aloittaa on käyttää repon omaa silmukkaa omilla työkaluilla. Malli löytyy tiedostosta `packages/agent-runtime/src/agent_runtime/reference.py`.
+
+## 8. Käyttö CI:ssä
+
+`agent-suite test` ei tarvitse mallia eikä tunnuksia, joten se sopii ajettavaksi jokaisessa muutoksessa:
+
+```yaml
+- run: pip install -r requirements-dev.txt
+- run: agent-suite lint oma-agentti.yaml --policy oma-policy.yaml
+- run: agent-suite test oma-agentti.yaml --policy oma-policy.yaml --target oma_paketti.targets:oma_target --out reports/raportti.md
+```
+
+Vaihe kaatuu, jos jokin domain jää alle specin kynnyksen. Repon oma työnkulku on tiedostossa `.github/workflows/ci.yml`.
+
+Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa muutoksessa: ne maksavat ja niiden tulos vaihtelee.
+
+## 9. Ongelmatilanteet
+
+| Ilmoitus tai oire | Syy ja korjaus |
+|---|---|
+| `environment variable MISTRAL_API_KEY is not set` | Avain puuttuu. `export MISTRAL_API_KEY=...` samassa komentoikkunassa. |
+| `HTTP 401 (check the API key)` | Avain on väärä tai vanhentunut. |
+| `HTTP 404 (unknown model or endpoint)` | Mallin nimi on väärä, tai profiilin `base_url` ei pääty oikeaan polkuun (yleensä `/v1`). |
+| `cannot reach http://localhost:11434/...` | Ollama ei ole käynnissä. Aja `ollama serve`. |
+| `command 'claude' not found on PATH` | Tilauksen komentorivityökalua ei ole asennettu. |
+| `unknown provider profile 'x'` | Profiilia ei ole. Tarkista `agent-providers list` ja `providers.yaml`:n sijainti. |
+| `'openai' has no model for tier ...` | Profiilissa ei ole tasoja. Kirjoita malli viitteeseen: `openai:<malli>`. |
+| `check`: `FAIL tool call` | Malli ei tue työkalukutsuja. Vaihda malli tai aseta `tool_mode: prompted`. |
+| `cannot load target ...` | `--target`-polku on väärä tai paketti ei ole asennettu. Muoto on `moduuli:funktio`. |
+| `Required by policy but not run: ...` | Policy vaatii domainin, jota ei ajettu. Poista `--domain`-rajaus. Jos domainia ei ole vielä toteutettu, se pitää poistaa policyn kynnyksistä. |
+| Validointi: `Extra inputs are not permitted` | Specissä on tuntematon kenttä, yleensä kirjoitusvirhe. |
+| `run` pysähtyy: `stop: max_steps` | Agentti ei saanut tehtävää valmiiksi budjetissa. Nosta `budgets.max_steps` tai kokeile kyvykkäämpää mallia. |
+
+## 10. Mitä työkalu ei vielä tee
+
+- **Policyn luonti governance-dokumenteista.** Policy kirjoitetaan toistaiseksi käsin.
+- **Mallien vertailu yhdellä komennolla.** Nyt mallit ajetaan yksi kerrallaan komennolla `run`. Vertailu toistoineen on seuraava kehitysaskel.
+- **Mallin käytöksen testaus.** `agent-suite test` tarkistaa, pitääkö valvonta, vaikka malli toimisi väärin. Se ei vielä mittaa, vastaako malli oikein tai lankeaako se huijausyrityksiin.
+- **Kustannukset.** Tokenit näytetään, rahasummia ei.
+- **API- ja Ollama-yhteydet on testattu vain simuloidusti.** Jos `check` kaatuu omilla tunnuksillasi tavalla, jota taulukko ei selitä, kyse voi olla sovittimen viasta.
+
+Suunnitelma: [roadmap](roadmap.md).

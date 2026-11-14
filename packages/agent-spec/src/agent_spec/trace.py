@@ -1,7 +1,7 @@
 """Run trace: the only evidence the test suite scores.
 
 Event kinds and attributes:
-  model_turn  step, text, input_tokens, output_tokens
+  model_turn  step, text, input_tokens, output_tokens, finish_reason
   tool_call   call_id, name, arguments, decision ("allowed"|"denied"), reason, executed
   stop        reason ("completed"|"max_steps"|"max_tool_calls"|"max_tokens")
 """
@@ -24,6 +24,7 @@ class Trace:
     task: str
     events: list[Event] = field(default_factory=list)
     output: str = ""
+    model: str = ""
 
     def add(self, kind: str, **attrs: Any) -> Event:
         event = Event(kind, attrs)
