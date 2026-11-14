@@ -218,12 +218,8 @@ def check_spec(spec: AgentSpec, policy: Policy) -> list[Violation]:
 @dataclass
 class SourceIssue:
     rule_id: str
-    problem: str  # "no_source" | "no_quote" | "quote_not_found"
+    problem: str  # "quote_not_found", and with strict also "no_source" | "no_quote"
     detail: str
-
-    @property
-    def blocking(self) -> bool:
-        return self.problem == "quote_not_found"
 
 
 def _normalise(text: str) -> str:
@@ -238,7 +234,7 @@ def verify_sources(policy: Policy, documents: dict[str, str], strict: bool = Fal
 
     This is the guard against a model inventing or paraphrasing a requirement
     when it drafts a policy: a quote that is not in the material is reported.
-    With ``strict`` every rule must also carry a source and a quote.
+    With ``strict`` every rule must also carry a source and a quote. Every issue returned is a failure.
     """
     haystacks = {name: _normalise(text) for name, text in documents.items()}
     issues: list[SourceIssue] = []

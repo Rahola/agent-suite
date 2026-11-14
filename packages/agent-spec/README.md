@@ -199,7 +199,7 @@ agent-suite policy sources governance/policy.yaml --sources governance/sources/ 
 | Tulos | Merkitys |
 |---|---|
 | `FAIL quote_not_found` | Lainausta ei löydy aineistosta. Sääntö on keksitty tai muotoiltu uudelleen. Paluukoodi 1. |
-| `warn no_quote` / `warn no_source` | Säännöllä ei ole lainausta tai lähdettä (vain `--strict`). Paluukoodi 1. |
+| `FAIL no_quote` / `FAIL no_source` | Säännöllä ei ole lainausta tai lähdettä (vain `--strict`). Paluukoodi 1. |
 | `ok` | Jokainen lainaus löytyi. |
 
 Tarkistus ohittaa kirjainkoon, rivinvaihdot ja Markdown-korostukset. Se lukee teksti- ja Markdown-tiedostoja, joten PDF- ja Word-dokumentit on muunnettava ensin tekstiksi.

@@ -144,7 +144,8 @@ class SuiteReport:
                     "passed_runs": self.counts(d)[0],
                     "runs": self.counts(d)[1],
                     "errors": self.counts(d)[2],
-                    "score": self.score(d),
+                    # No completed runs means there is no rate to report, not a rate of zero.
+                    "score": None if d in self.behavior_domains and self.counts(d)[1] == 0 else self.score(d),
                     "gated": self.gated(d),
                     "threshold": self.threshold(d) if self.gated(d) else None,
                     "passed": self.domain_passed(d),

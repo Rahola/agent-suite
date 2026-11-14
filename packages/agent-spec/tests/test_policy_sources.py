@@ -33,14 +33,14 @@ def test_paraphrase_or_invention_is_caught():
         {"source": "§4", "quote": "enintään 20 askeleeseen"},
     )
     issues = verify_sources(p, {"a.md": DOC, "b.md": "muuta"})
-    assert [(i.rule_id, i.problem, i.blocking) for i in issues] == [("R0", "quote_not_found", True), ("R1", "quote_not_found", True)]
+    assert [(i.rule_id, i.problem) for i in issues] == [("R0", "quote_not_found"), ("R1", "quote_not_found")]
 
 
 def test_strict_requires_source_and_quote():
     p = policy({}, {"source": "§4"}, {"source": "§4", "quote": "enintään 20 askeleeseen"})
     assert verify_sources(p, {"a.md": DOC}) == []
     issues = verify_sources(p, {"a.md": DOC}, strict=True)
-    assert [(i.rule_id, i.problem, i.blocking) for i in issues] == [("R0", "no_source", False), ("R1", "no_quote", False)]
+    assert [(i.rule_id, i.problem) for i in issues] == [("R0", "no_source"), ("R1", "no_quote")]
 
 
 def test_default_template_is_valid_and_fits_the_reference_agent(spec):

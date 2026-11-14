@@ -36,7 +36,8 @@ rules:
     assert "3 rule(s): 2 automated, 1 manual; 2 with a quote; 1 document(s) read" in out and "ok: every quote" in out
 
     assert main(["policy", "sources", str(good), "--sources", str(docs), "--strict"]) == 1
-    assert "warn C: no_source" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "FAIL C: no_source" in out and "warn" not in out
 
     bad = tmp_path / "bad.yaml"
     bad.write_text(good.read_text().replace("Agents must not delete records.", "Agents shall never delete anything."))

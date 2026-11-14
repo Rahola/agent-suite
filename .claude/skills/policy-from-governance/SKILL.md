@@ -101,7 +101,7 @@ agent-suite validate governance/policy.yaml
 agent-suite policy sources governance/policy.yaml --sources <the text files or folder> --strict
 ```
 
-`quote_not_found` means the quote is not in the material as written. Go back to the document and copy the sentence; if you cannot find one, the requirement does not exist and the rule has to go. Warnings about a missing quote should only remain if you can justify them in the report.
+`quote_not_found` means the quote is not in the material as written. Go back to the document and copy the sentence; if you cannot find one, the requirement does not exist and the rule has to go. `no_quote` and `no_source` mean a rule has no trace to the documents: add one, or remove the rule.
 
 Then check the effect on existing agents. For every Agent Spec in the repository:
 

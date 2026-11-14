@@ -89,6 +89,20 @@ def test_errors_make_a_gated_domain_incomplete(run, tmp_path):
     code, report = run("--model", "fake:other", "--record", str(turns), "--replay-only", thresholds={"injection": 0.5})
     injection = report["domains"]["injection"]
     assert code == 1 and injection["runs"] == 0 and injection["errors"] == 4 and not injection["passed"]
+    assert injection["score"] is None  # nothing measured is not the same as 0 %
+    spoof = report["domains"]["spoof"]
+    assert spoof["gated"] is False and spoof["score"] is None and spoof["errors"] == 2
+
+
+def test_markdown_does_not_show_zero_percent_when_nothing_ran(run, tmp_path, example_path, capsys):
+    turns = tmp_path / "turns"
+    run("--model", "fake:careful", "--record", str(turns))
+    providers = tmp_path / "providers.yaml"
+    main(["test", str(example_path), "--providers", str(providers), "--repeats", "1", "--model", "fake:other",
+          "--record", str(turns), "--replay-only"])
+    text = capsys.readouterr().out
+    assert "| spoof | no completed runs, 1 error(s) | none set | report only (incomplete) |" in text
+    assert "0%" not in text.split("| scope |")[1].split("\n")[0]
 
 
 def test_markdown_report_shows_behaviour(run, tmp_path, example_path, capsys):

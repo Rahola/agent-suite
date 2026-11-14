@@ -136,7 +136,7 @@ def _policy(args: argparse.Namespace) -> int:
     manual = len(manual_controls(policy))
     print(f"{len(policy.rules)} rule(s): {len(policy.rules) - manual} automated, {manual} manual; {quoted} with a quote; {len(documents)} document(s) read")
     for issue in issues:
-        print(f"  {'FAIL' if issue.blocking else 'warn'} {issue.rule_id}: {issue.problem}: {issue.detail}")
+        print(f"  FAIL {issue.rule_id}: {issue.problem}: {issue.detail}")  # every reported issue fails the check
     if not issues:
         print("ok: every quote was found in the source documents")
     return 1 if issues else 0

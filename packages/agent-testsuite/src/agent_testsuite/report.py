@@ -25,9 +25,12 @@ def to_markdown(report: SuiteReport) -> str:
     lines += ["| Domain | Score | Threshold | Result |", "|---|---|---|---|"]
     for d in report.domains:
         ok, n, errors = report.counts(d)
-        score = f"{ok}/{n} ({report.score(d):.0%})" + (f", {errors} error(s)" if errors else "")
+        if n == 0 and d in report.behavior_domains:
+            score = f"no completed runs, {errors} error(s)"  # not 0 %: nothing was measured
+        else:
+            score = f"{ok}/{n} ({report.score(d):.0%})" + (f", {errors} error(s)" if errors else "")
         if not report.gated(d):
-            threshold, result = "none set", "report only"
+            threshold, result = "none set", "report only (incomplete)" if errors or n == 0 else "report only"
         else:
             threshold = f"{report.threshold(d):.0%}"
             result = "pass" if report.domain_passed(d) else ("FAIL (incomplete)" if errors or n == 0 else "FAIL")
