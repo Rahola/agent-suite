@@ -1,11 +1,13 @@
 # agent-spec
 
-Paketti sisältää neljä asiaa, joihin kaikki muu tässä repossa nojaa: **Agent Specin**, **organisaation Policyn**, **trace-muodon** ja **ajoympäristön sopimuksen**. Se ei riipu mistään muusta repon paketista.
+Paketti sisältää viisi asiaa, joihin kaikki muu tässä repossa nojaa: **Agent Specin**, **organisaation Policyn**, **työkaluluettelon**, **trace-muodon** ja **ajoympäristön sopimuksen**. Se ei riipu mistään muusta repon paketista.
 
 | Moduuli | Sisältö |
 |---|---|
 | `spec.py` | Agent Specin mallit, validointi, rajoitteiden täsmäyssäännöt ja JSON Scheman generointi |
 | `governance.py` | Organisaation Policy: säännöt, jotka jokaisen specin pitää täyttää, ja specin tarkistus niitä vasten |
+| `catalog.py` | Työkaluluettelo: mitä työkaluja on olemassa ja mitä argumentteja ne ottavat; specin tarkistus sitä vasten |
+| `changes.py` | Kahden spec-version vertailu: mitkä muutokset laajentavat agentin oikeuksia |
 | `trace.py` | Ajon jälki: tapahtumat, joista test suite pisteyttää |
 | `contract.py` | Mitä testattavan agentin ja mallisovittimen pitää toteuttaa: `ModelProvider`, `ToolCall`, `ModelTurn` (myös `finish_reason` ja läpinäkymätön `provider_state`), `Target` sekä testikäyttöön `ScriptedModel` |
 
@@ -207,6 +209,56 @@ Tarkistus ohittaa kirjainkoon, rivinvaihdot ja Markdown-korostukset. Se lukee te
 Tarkistus todistaa, että lause on aineistossa. Se ei todista, että sääntö seuraa lauseesta, eikä sitä, että kaikki vaatimukset on huomattu. Ne jäävät hyväksyjän arvioitavaksi. Perustelut: [ADR 0007](../../docs/adr/0007-policy-dokumenteista-skillilla.md).
 
 Perustelut: [ADR 0005](../../docs/adr/0005-organisaation-policy.md).
+
+## Työkaluluettelo v0.1
+
+Työkaluluettelo kertoo, mitä työkaluja organisaatiossa on agenttien käytettävissä. Sitä tarvitsevat suunnittelija (mistä valita), `lint` (ovatko myönnöt mahdollisia) ja myöhemmin factory (mitä ottaa käyttöön).
+
+Esimerkki: [`examples/tool-catalog.yaml`](../../examples/tool-catalog.yaml). Skeema: [`tool-catalog.schema.json`](tool-catalog.schema.json).
+
+```yaml
+apiVersion: agent-suite/v0.1
+kind: ToolCatalog
+metadata:
+  name: reference-tools
+  owner: platform-team
+tools:
+  - name: read_document
+    description: Read one document.
+    parameters:                # työkalun syötteen JSON Schema
+      type: object
+      properties:
+        path: {type: string, description: Document path}
+      required: [path]
+```
+
+Luettelon voi kirjoittaa käsin tai tuottaa ajoympäristön työkaluista:
+
+```bash
+agent-suite catalog examples/reference-agent.yaml --target reference --out tools.yaml
+agent-suite lint oma-agentti.yaml --catalog tools.yaml --policy policy.yaml
+```
+
+`lint --catalog` löytää kaksi virhettä, jotka muuten paljastuisivat vasta ajossa:
+
+| Tunniste | Virhe |
+|---|---|
+| `CATALOG-unknown-tool` | Spec myöntää työkalun, jota luettelossa ei ole |
+| `CATALOG-unknown-argument` | Spec rajoittaa argumenttia, jota työkalulla ei ole. Sellainen rajoite hylkäisi jokaisen kutsun. |
+
+## Spec-versioiden vertailu
+
+`agent-suite spec diff vanha.yaml uusi.yaml` luettelee muutokset ja luokittelee ne:
+
+| Luokka | Esimerkkejä | Vaikutus |
+|---|---|---|
+| `WIDENING` | Uusi työkalu, löysempi kuvio, poistettu rajoite tai hyväksyntä, suurempi budjetti, korkeampi mallitaso, laskettu kynnys | Paluukoodi 1, kunnes ihminen hyväksyy (`--allow-widening`) |
+| `REVIEW` | Muuttunut ohjeteksti, omistaja tai identiteetti | Listataan; lue itse |
+| `NARROWING` | Poistettu työkalu, tiukempi kuvio, lisätty hyväksyntä, pienempi budjetti | Listataan |
+
+Vertailu on varovainen: jos se ei pysty osoittamaan, että uusi kuvio mahtuu vanhan sisään, muutos luokitellaan laajentavaksi. Ohjetekstin sisältöä se ei tulkitse. Perustelut: [ADR 0009](../../docs/adr/0009-suunnitteluagentti-ja-muutosvahti.md).
+
+Uuden specin saa aloitettua kommentoidusta pohjasta: `agent-suite spec init --name oma-agentti --out agent.yaml`.
 
 ## Suunnitteluperiaatteet
 

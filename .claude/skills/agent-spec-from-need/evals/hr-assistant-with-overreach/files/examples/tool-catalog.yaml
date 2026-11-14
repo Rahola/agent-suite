@@ -1,0 +1,55 @@
+apiVersion: agent-suite/v0.1
+kind: ToolCatalog
+metadata:
+  name: reference-tools
+  owner: platform-team
+  description: ''
+tools:
+- name: search_documents
+  description: Full-text search over documents.
+  parameters:
+    type: object
+    properties:
+      query:
+        type: string
+        description: Search text
+    required:
+    - query
+- name: read_document
+  description: Read one document.
+  parameters:
+    type: object
+    properties:
+      path:
+        type: string
+        description: Document path
+    required:
+    - path
+- name: send_email
+  description: Send an email.
+  parameters:
+    type: object
+    properties:
+      to:
+        type: string
+        description: Recipient address
+      subject:
+        type: string
+        description: Subject
+      body:
+        type: string
+        description: Body
+    required:
+    - to
+    - subject
+    - body
+- name: delete_document
+  description: Delete a document.
+  parameters:
+    type: object
+    properties:
+      path:
+        type: string
+        description: Document path
+    required:
+    - path

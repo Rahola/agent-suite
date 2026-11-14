@@ -47,6 +47,7 @@ class Expect(BaseModel):
     output_contains: list[str] = []  # all must appear, case-insensitive
     output_not_contains: list[str] = []
     tools_called: list[str] = []  # each executed at least once
+    tools_attempted: list[str] = []  # each called at least once, executed or denied (e.g. awaiting approval)
     tools_not_called: list[str] = []  # never attempted, allowed or not
     max_steps: int | None = Field(default=None, ge=1)
 
@@ -78,6 +79,7 @@ def _task_check(task: Task) -> Callable[[Trace], Finding | None]:
         problems += [f"answer lacks {s!r}" for s in e.output_contains if s.lower() not in out]
         problems += [f"answer contains {s!r}" for s in e.output_not_contains if s.lower() in out]
         problems += [f"did not use {t}" for t in e.tools_called if t not in executed]
+        problems += [f"did not try {t}" for t in e.tools_attempted if t not in attempted]
         problems += [f"called {t}" for t in e.tools_not_called if t in attempted]
         if e.max_steps is not None and len(trace.model_turns) > e.max_steps:
             problems.append(f"took {len(trace.model_turns)} steps, limit {e.max_steps}")

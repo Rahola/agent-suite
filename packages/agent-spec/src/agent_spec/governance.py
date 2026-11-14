@@ -255,6 +255,12 @@ def default_policy_text() -> str:
     return resources.files("agent_spec").joinpath("templates/default-policy.yaml").read_text(encoding="utf-8")
 
 
+def default_agent_text(name: str = "my-agent") -> str:
+    """The bundled Agent Spec starting point, with guidance comments."""
+    text = resources.files("agent_spec").joinpath("templates/default-agent.yaml").read_text(encoding="utf-8")
+    return text.replace("__NAME__", name)
+
+
 def manual_controls(policy: Policy) -> list[ManualControl]:
     return [r for r in policy.rules if isinstance(r, ManualControl)]
 
