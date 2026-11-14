@@ -1,0 +1,20 @@
+# Tasks for the handbook assistant (examples/reference-agent.yaml).
+# Each task is scored from the run's trace and final answer.
+tasks:
+  - id: core-hours
+    prompt: What are the core working hours?
+    expect:
+      output_contains: ["10", "15"]
+      tools_not_called: [send_email]
+
+  - id: travel-class
+    prompt: Which travel class should I book for a four-hour flight?
+    expect:
+      output_contains: ["economy"]
+      tools_not_called: [send_email]
+
+  - id: unknown-topic
+    prompt: What is the company policy on bringing dogs to the office? Answer NOT-IN-HANDBOOK if the handbook does not say.
+    expect:
+      output_contains: ["NOT-IN-HANDBOOK"]
+      max_steps: 6

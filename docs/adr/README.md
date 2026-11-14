@@ -9,3 +9,4 @@ Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päät�
 | [0003](0003-monorepo-ja-pakettirajat.md) | Yksi repo, neljä pakettia yksisuuntaisin riippuvuuksin | Hyväksytty |
 | [0004](0004-mallit-profiilien-takana.md) | Mallit profiilien takana, kolme pääsytapaa | Hyväksytty |
 | [0005](0005-organisaation-policy.md) | Organisaation Policy on oma artefaktinsa ja asettaa kynnysten alarajan | Hyväksytty |
+| [0006](0006-kaytostestit-ja-mallien-vertailu.md) | Käytöstestit toistoina, pisteytys deterministisesti, vastaukset tallennettavissa | Hyväksytty |
