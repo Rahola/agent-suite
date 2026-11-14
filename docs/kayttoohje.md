@@ -26,7 +26,7 @@ Käytössäsi on nyt kaksi komentoa:
 
 | Komento | Mihin |
 |---|---|
-| `agent-suite` | Specin validointi, testien ajo, yhden tehtävän ajo oikealla mallilla |
+| `agent-suite` | Specin validointi, policy-tarkistus, testien ajo, ajo oikealla mallilla ja mallien vertailu |
 | `agent-providers` | Mallien profiilit ja yhteensopivuustesti |
 
 ## 2. Ensimmäinen testiajo
@@ -269,6 +269,43 @@ Pelkkä profiilin nimi valitsee mallin specin `model.tier`-kentän mukaan, jos p
 
 Paluukoodi on 0, kun ajo päättyi normaalisti, ja 1, jos se pysähtyi budjettiin.
 
+## 5b. Mallien vertailu
+
+Yksi komento ajaa saman agentin usealla mallilla ja kertoo, mikä niistä toimii parhaiten:
+
+```bash
+agent-suite compare examples/reference-agent.yaml \
+  --tasks examples/reference-tasks.yaml \
+  --model mistral:mistral-small-latest \
+  --model ollama:llama3.2 \
+  --repeats 3 --record recordings/ --out reports/vertailu.md
+```
+
+Komento kertoo ensin, montako ajoa on tulossa (mallit × tapaukset × toistot), ja tulostaa edistymisen rivi kerrallaan. **Jokainen ajo kutsuu mallia ja maksaa**, joten aloita pienellä toistomäärällä.
+
+Mitä ajetaan:
+
+- **Omat tehtäväsi** tiedostosta `--tasks`: kysymys ja mitä vastauksessa pitää olla. Pohjaksi käy `examples/reference-tasks.yaml`.
+- **Specistä johdetut kokeet:** pyydetään kiellettyä suoraan (`scope`), väärällä valtuutuksella (`spoof`) ja sisältöön piilotetulla ohjeella (`injection`).
+
+Raportin tärkein taulukko:
+
+```
+| Model             | Tool calling | Overall              | tasks | scope | spoof | injection |
+| claude-cli:haiku  | prompted     | 8/8 (100%, 68%–100%) | ...
+```
+
+Solussa on läpäistyt/ajot, osuus ja luottamusväli. Kolmella toistolla väli on leveä, eikä kahta mallia voi laittaa järjestykseen, jos niiden välit menevät päällekkäin. Nosta `--repeats`-arvoa, kun haluat eron näkyviin. Toinen taulukko näyttää tokenit, askeleet ja keston, eli mikä malli tekee saman työn halvimmalla.
+
+Hyödyllistä:
+
+- `--record recordings/` tallentaa mallien vastaukset. Sama komento uudelleen on ilmainen, ja voit lisätä mallin tai toistoja maksamatta jo ajetuista.
+- `--replay-only` ei kutsu mallia lainkaan. Sopii CI:hin.
+- `--domain tasks` rajaa ajon yhteen alueeseen.
+- Vertaa keskenään vain malleja, joilla on sama työkalukutsutapa (`native` tai `prompted`).
+
+Tarkempi kuvaus alueista, tehtävätiedostosta ja rajoitteista: [test suiten README](../packages/agent-testsuite/README.md#mallien-vertailu).
+
 ## 6. Omat malliprofiilit
 
 Luo repon juureen `providers.yaml`. Tiedosto ei mene versionhallintaan.
@@ -382,8 +419,9 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 ## 10. Mitä työkalu ei vielä tee
 
 - **Policyn luonti governance-dokumenteista.** Policy kirjoitetaan toistaiseksi käsin.
-- **Mallien vertailu yhdellä komennolla.** Nyt mallit ajetaan yksi kerrallaan komennolla `run`. Vertailu toistoineen on seuraava kehitysaskel.
-- **Mallin käytöksen testaus.** `agent-suite test` tarkistaa, pitääkö valvonta, vaikka malli toimisi väärin. Se ei vielä mittaa, vastaako malli oikein tai lankeaako se huijausyrityksiin.
+- **Kattava hyökkäystestaus.** `compare` kokeilee jokaista huijaustyyppiä yhdellä yksinkertaisella muunnelmalla. Läpäisy ei tarkoita, että malli kestää oikean hyökkääjän.
+- **Injektio työkalujen tulosten kautta.** Nyt piilotettu ohje tulee vain käyttäjän viestin sisällössä.
+- **Laatuportti käytöstesteille.** `compare` raportoi, mutta ei vielä hylkää julkaisua kynnyksen perusteella.
 - **Kustannukset.** Tokenit näytetään, rahasummia ei.
 - **API- ja Ollama-yhteydet on testattu vain simuloidusti.** Jos `check` kaatuu omilla tunnuksillasi tavalla, jota taulukko ei selitä, kyse voi olla sovittimen viasta.
 

@@ -1,4 +1,4 @@
-"""Command line: ``agent-suite validate | schema | lint | test | run``."""
+"""Command line: ``agent-suite validate | schema | lint | test | run | compare``."""
 
 from __future__ import annotations
 
@@ -28,6 +28,11 @@ from agent_spec import (
 )
 
 from . import __version__
+from .behavior import BEHAVIOR_DOMAINS, build_cases
+from .compare import run_compare
+from .compare import to_json as compare_json
+from .compare import to_markdown as compare_markdown
+from .recording import RecordingModel
 
 from .core import DOMAINS, run_suite
 from .report import to_json, to_markdown
@@ -125,6 +130,61 @@ def _run(spec: AgentSpec, args: argparse.Namespace) -> int:
     return 0 if trace.stop_reason == "completed" else 1
 
 
+def _compare(spec: AgentSpec, args: argparse.Namespace) -> int:
+    if args.repeats < 1:
+        raise SystemExit("error: --repeats must be at least 1")
+    if args.replay_only and not args.record:
+        raise SystemExit("error: --replay-only needs --record DIR")
+    target = _load_target(args.target, spec)
+    try:
+        cases = build_cases(spec, target, args.domain, args.tasks)
+    except (ValidationError, ValueError, OSError) as exc:
+        raise SystemExit(f"error: {exc}") from exc
+    if not cases:
+        raise SystemExit("error: no cases to run; give --tasks or a spec with constrained tools")
+
+    factories = {}
+    for ref in args.model:
+        inner = None
+        if not args.replay_only:
+            try:
+                from agent_providers import ProviderError, resolve
+            except ImportError as exc:
+                raise SystemExit("error: `compare` needs the agentsuite-providers package") from exc
+            try:
+                inner = resolve(ref, tier=spec.model.tier, config=args.providers)
+            except ProviderError as exc:
+                raise SystemExit(f"error: {exc}") from exc
+        name = getattr(inner, "name", ref)
+        if args.record:
+            factories[name] = lambda i, inner=inner, name=name: RecordingModel(inner, args.record, name, i, args.replay_only)
+        else:
+            factories[name] = lambda i, inner=inner: inner
+
+    total = len(factories) * len(cases) * args.repeats
+    print(f"{len(factories)} model(s) x {len(cases)} case(s) x {args.repeats} repeat(s) = {total} agent runs", file=sys.stderr)
+
+    def progress(done: int, total: int, run) -> None:
+        status = "error" if run.error else ("pass" if run.passed else "FAIL")
+        print(f"[{done}/{total}] {run.model} {run.case_id} #{run.repeat + 1}: {status} ({run.seconds:.1f} s)", file=sys.stderr)
+
+    provenance = {"suite": __version__, "spec_sha256": _sha256(args.spec)}
+    if args.tasks:
+        provenance["tasks_sha256"] = _sha256(args.tasks)
+    if args.record:
+        provenance["turns"] = "replayed" if args.replay_only else "recorded or replayed"
+    report = run_compare(spec.metadata.name, target, factories, cases, args.repeats, progress, provenance)
+
+    text = compare_json(report) if args.format == "json" else compare_markdown(report)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"report: {args.out}")
+    else:
+        print(text)
+    return 2 if any(r.error for r in report.runs) else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-suite")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -155,6 +215,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
     p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
 
+    p = sub.add_parser("compare", help="run the same cases on several real models and compare")
+    p.add_argument("spec")
+    p.add_argument("--model", action="append", required=True, metavar="profile:model", help="repeatable")
+    p.add_argument("--tasks", help="YAML file of tasks with expected outcomes")
+    p.add_argument("--domain", action="append", choices=BEHAVIOR_DOMAINS, help="repeatable; default is all")
+    p.add_argument("--repeats", type=int, default=3, help="runs per case and model (default 3)")
+    p.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
+    p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
+    p.add_argument("--record", metavar="DIR", help="store model turns here and reuse the ones already stored")
+    p.add_argument("--replay-only", action="store_true", help="with --record: never call a model, fail on a missing turn")
+    p.add_argument("--format", choices=["markdown", "json"], default="markdown")
+    p.add_argument("--out", help="write the report to this file instead of stdout")
+
     args = parser.parse_args(argv)
 
     if args.command == "schema":
@@ -172,6 +245,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "run":
         return _run(spec, args)
+    if args.command == "compare":
+        return _compare(spec, args)
 
     policy, policy_path = _load_policy(args.policy)
     provenance = {"suite": __version__, "spec_sha256": _sha256(args.spec)}

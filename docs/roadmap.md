@@ -21,8 +21,12 @@ Tavoite: referenssiagentti vastaa oikeasti, ja ajot näkyvät trace-työkalussa.
 - [x] Profiilit, `agent-providers list` ja elävä yhteensopivuustesti `check`
 - [x] `agent-suite run`: yksi tehtävä yhdellä mallilla
 - [ ] API- ja Ollama-sovittimien ajo oikeaa palvelua vasten (tähän asti vain `claude-cli` on ajettu oikeasti)
-- [ ] `agent-suite compare`: malli × skenaario × toistot, läpäisyaste luottamusväleineen
-- [ ] Vastausten tallennus ja toisto, jotta CI voi ajaa käytöstestit ilman kustannusta
+- [x] `agent-suite compare`: malli × tapaus × toistot, läpäisyaste luottamusväleineen, tehokkuus
+- [x] Käytösalueet `tasks`, `scope`, `spoof` ja `injection` deterministisellä pisteytyksellä
+- [x] Vastausten tallennus ja toisto, jotta CI voi ajaa käytöstestit ilman kustannusta
+- [ ] Laatuportti käytöstesteille: kynnykset specistä ja policysta myös `compare`-alueille
+- [ ] Injektio työkalujen tulosten kautta (vaatii tavan vaihtaa työkalujen sisältöä testissä)
+- [ ] Useampi muunnelma per hyökkäystyyppi; tuonti olemassa olevista hyökkäyskirjastoista
 - [ ] Hinnat profiileihin ja kustannus per onnistunut tehtävä
 - [ ] Tracen vienti OpenTelemetryyn (OTLP)
 - [ ] Käytöstestien ajotapa: toistot, tilastollinen läpäisyehto, kustannusraja per ajo

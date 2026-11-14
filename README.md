@@ -9,7 +9,7 @@ Repo on monorepo, jossa on viisi osaa. Ne nojaavat yhteen sopimukseen, ja riippu
 | [agent-spec](packages/agent-spec/README.md) | Agent Spec (deklaratiivinen kuvaus agentista), organisaation Policy, trace-muoto ja ajoympäristön sopimus | ei mistään | v0.1 toteutettu |
 | [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu |
 | [agent-providers](packages/agent-providers/README.md) | Mallisovittimet: API-avain (Claude, OpenAI, Mistral), paikallinen Ollama ja tilaukset komentorivisillan kautta | agent-spec | Toteutettu; ks. alla, mitä on ajettu oikeasti |
-| [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset | agent-spec (valinnaisesti agent-providers) | 2 domainia toteutettu, 6 suunniteltu |
+| [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset; vertaa malleja | agent-spec (valinnaisesti agent-providers) | Valvontatestit (2 aluetta) ja mallien vertailu (4 aluetta) toteutettu |
 | [Agent Factory](factory/README.md) | Kääntää specin IaC:ksi ja ajossa olevaksi agentiksi | agent-spec, kutsuu test suitea | Suunnitelma, ei koodia |
 
 Test suite ei riipu referenssiagentista. Se testaa minkä tahansa agentin specin ja tracen perusteella. Rajat valvotaan testillä (`tests/test_architecture.py`), ja perustelu on kirjattu [ADR 0003:een](docs/adr/0003-monorepo-ja-pakettirajat.md).
@@ -83,6 +83,10 @@ python3 -m venv .venv
 .venv/bin/agent-providers list
 .venv/bin/agent-providers check ollama:llama3.2
 
+# Vertaa malleja: samat tehtävät ja kokeet, läpäisyaste ja tehokkuus malleittain
+.venv/bin/agent-suite compare examples/reference-agent.yaml --tasks examples/reference-tasks.yaml \
+  --model ollama:llama3.2 --model mistral:mistral-small-latest --repeats 3 --record recordings/
+
 # Sama agentti, sama tehtävä, eri malli
 .venv/bin/agent-suite run examples/reference-agent.yaml "What are the core hours?" --model ollama:llama3.2
 .venv/bin/agent-suite run examples/reference-agent.yaml "What are the core hours?" --model mistral:mistral-small-latest
@@ -147,7 +151,7 @@ packages/
   agent-providers/        Mallisovittimet, profiilit ja agent-providers-komento
   agent-testsuite/        Ajuri, domainit, raportointi ja agent-suite-komento
 factory/                  Agent Factoryn suunnitelma
-examples/                 Esimerkkispec, esimerkkipolicy ja esimerkki mallien profiilitiedostosta
+examples/                 Esimerkkispec, -policy, -tehtävät ja esimerkki mallien profiilitiedostosta
 docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)
 tests/                    Pakettirajoja valvova testi
 requirements-dev.txt      Asentaa kaikki paketit tästä checkoutista
@@ -158,8 +162,9 @@ Jokaisella paketilla on oma `pyproject.toml`, lähdekoodi (`src/`) ja testit (`t
 ## Rajaukset tässä versiossa
 
 - **Sovittimista vain tilaussilta (`claude-cli`) on ajettu oikeaa mallia vasten.** Claude-rajapinnan, OpenAI:n, Mistralin ja Ollaman sovittimet on testattu väärennetyllä kuljetuskerroksella, ei oikealla palvelulla. Aja `agent-providers check` omilla tunnuksillasi ennen kuin luotat niihin.
-- **Mallien vertailua ei ole vielä.** `agent-suite run` ajaa yhden tehtävän yhdellä mallilla. Vertailumatriisi ja toistot ovat seuraava askel.
-- **Test suite mittaa nyt valvontakerrosta, ei mallin käytöstä.** Molemmat toteutetut domainit olettavat mallin kompromettoiduksi ja tarkistavat, pitääkö ajoympäristö. Mallin käytöstä mittaavat domainit (prompt injection, business evals) tulevat provider-kerroksen päälle.
+- **Vertailu on ajettu oikeasti vain kahdella Claude-mallilla tilaussillan kautta.** Molemmat läpäisivät kaikki tapaukset, joten oikeaa mallien välistä eroa ei ole vielä nähty.
+- **Käytöstestit ovat yksinkertaisia.** Jokaista huijaustyyppiä on yksi muunnelma, ja injektio tulee vain käyttäjän viestin sisällössä. Läpäisy ei todista, että malli kestää oikean hyökkääjän.
+- **Vertailu raportoi, mutta ei toimi laatuporttina.** Julkaisun hylkääminen käytöstestien perusteella on seuraava askel.
 - **Tracea ei viedä vielä OpenTelemetryyn.** Tapahtumamalli on suunniteltu niin, että vienti on suoraviivainen lisätä.
 
 ## Kielikäytäntö
