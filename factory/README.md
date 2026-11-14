@@ -4,50 +4,75 @@
 
 Factory vie tarpeesta ajossa olevaan agenttiin niin, että ihminen hyväksyy specin ja kaikki muu on automaattista.
 
-## Putki
+## Kolme erillistä vaihetta
 
-Putken syötteenä on Agent Specin lisäksi organisaation [Policy](../packages/agent-spec/README.md#organisaation-policy-v01). Spec tarkistetaan sitä vasten (`agent-suite lint`) ennen kuin mitään generoidaan, ja laatuportti ajetaan policyn kanssa.
+Factory jakautuu kolmeen vaiheeseen. Vaiheiden välissä kulkee artefakti, joka on niiden ainoa yhteinen rajapinta, joten jokaisen vaiheen voi vaihtaa tai kehittää koskematta muihin.
 
-```
-tarve ──► 1. haastattelu ──► Agent Spec ──► 2. hyväksyntä ──► 3. generointi ──► 4. laatuportti ──► 5. deploy ──► 6. valvonta
-          (agentti)                         (ihminen)         (koodi + IaC)     (test suite)       (GitOps)      (jatkuvat evalit)
-```
-
-| Vaihe | Syöte | Tuotos | Automaatio |
+| Vaihe | Syöte | Tuotos | Vaihdettavissa |
 |---|---|---|---|
-| 1. Suunnittelu | Vapaamuotoinen tarve, policy, työkaluluettelo | Agent Spec -luonnos, hyväksymistehtävät, suunnittelumuistio | Skill `agent-spec-from-need` (toteutettu) |
-| 2. Hyväksyntä | Spec-luonnos | Hyväksytty spec (pull request) | Ihminen. Tämä on putken ainoa pakollinen ihmisen päätös. |
-| 3. Generointi | Hyväksytty spec | Agentin ajopaketti, IaC-moduulien kutsut, identiteetit ja policyt | Mallipohjat, ei vapaata koodigenerointia |
-| 4. Laatuportti | Ajopaketti + spec + policy | Testiraportti | `agent-suite test --policy ... --model ...`: valvonta, policy ja mallin käytös yhdellä paluukoodilla |
-| 5. Deploy | Läpäissyt paketti | Ajossa oleva agentti | GitOps |
-| 6. Valvonta | Tuotannon tracet | Jatkuvat eval-tulokset, hälytykset | Samat tarkistukset kuin vaiheessa 4 |
+| 1. Agentin teko | Agent Spec, [Policy](../packages/agent-spec/README.md#organisaation-policy-v01), työkaluluettelo, tehtävät | **Agenttipaketti:** spec, lukitut versiot, tehtävät, testiraportti ja tiivisteet. Ei konttia. | Suunnittelutapa: skill `agent-spec-from-need` (toteutettu) tai käsin |
+| 2. Kontitus | Agenttipaketti + ajoympäristö | **OCI-image**, allekirjoitettu, mukana sisältöluettelo | Ajoympäristö: oma silmukka nyt, muu kehys myöhemmin |
+| 3. Käyttöönotto | Image + alustaneutraali käyttöönottokuvaus | **Ajossa oleva agentti** ja rekisteritietue | Kohdealusta |
 
-## Alustariippumattomuus
+Agenttipaketti ei tiedä kontista mitään, eikä image tiedä alustasta mitään.
 
-Agentti ei tunne alustaa. Kaikki alustakohtainen on kolmen sauman takana:
+### Laatuportti jokaisen vaiheen jälkeen
 
-| Sauma | Standardi | Alustakohtainen toteutus |
+| Vaiheen jälkeen | Mitä ajetaan | Miksi |
 |---|---|---|
-| Malli | `ModelProvider`-rajapinta (`agent-spec`), specissä `model.tier` | Sovitin per mallintarjoaja |
-| Työkalut | MCP | MCP-palvelimet omina yksikköinään |
-| Havainnointi | OpenTelemetry GenAI | OTLP-vienti alustan keräimeen |
-| Ajoympäristö | OCI-kontti | Terraform/OpenTofu-moduuli per alusta |
+| Agentin teko | `agent-suite lint` ja valvontatestit | Nopea ja ilmainen; pysäyttää sääntöjen vastaisen specin ennen rakentamista |
+| Kontitus | Sama test suite konttia vasten | Testataan se, mikä julkaistaan, ei kehitysversio |
+| Käyttöönotto | Savutesti ja käytöstestit testiympäristössä | Varmistaa, että alustan asetukset (verkko, identiteetti, mallit) toimivat |
 
-IaC-moduuleilla on yhteinen rajapinta. Alustan vaihto on moduulin vaihto, ei specin muutos:
+Tuotantoon siirtyy sama image tiivisteen perusteella. Käyttöönotto kieltäytyy imagesta, jonka mukana ei ole läpäistyä raporttia samalle spec-tiivisteelle.
+
+## Paketointi: OCI-image
+
+Agentti paketoidaan OCI-imageksi (Open Container Initiative). Se on konttien avoin standardi: sama muoto, jota Docker tuottaa ja jota Kubernetes, Cloud Run, Azure Container Apps ja muut konttialustat ajavat.
+
+- **Yksi artefakti kaikille kohteille.** Paikallinen palvelin ja pilvi ajavat saman imagen.
+- **Sisältöosoitettu.** Imagella on tiiviste (digest). Se, mikä testattiin, on todistettavasti se, mikä ajetaan.
+- **Kerroksellinen.** Yhteinen ajoympäristö on pohjakerros ja agentti ohut kerros sen päällä. Ajoympäristön tietoturvapäivitys tehdään kerran, ja agenttien imaget rakennetaan uudelleen sen päälle.
+- **Allekirjoitettava.** Imagen mukaan liitetään allekirjoitus, sisältöluettelo (SBOM) ja testiraportti. Käyttöönotto voi vaatia ne.
+- **Rekisteri jakelukanavana.** Imaget tallennetaan konttirekisteriin (pilven oma, GitHubin tai itse ylläpidetty).
+
+## Kohdealustat
+
+Putkea kehitetään yksi kohde kerrallaan, kohteen omaa sovitinta vasten. Kohteet ovat sovittimia saman rajapinnan takana.
+
+| Kohde | Käyttö | Toteutus | Tila |
+|---|---|---|---|
+| Paikallinen palvelin (Docker Compose) | Kehitys ja testikäyttö | Compose-tiedosto | Ensimmäinen |
+| Google Cloud Run | Kevyt pilviajo, skaalautuu nollaan | Terraform-moduuli | Toinen |
+| Kubernetes | Alustariippumaton, oma tai pilven klusteri | Terraform-moduuli + Helm | Kolmas |
+| Azure (Container Apps) | Azure-ympäristöt | Terraform-moduuli | Myöhemmin |
+| Hallitut agenttialustat (Google, Azure) | Alustan omat agenttipalvelut | Erillinen sovitintyyppi, ks. alla | Selvitettävä |
+
+**IaC on Terraform.** Jokaisella kohteella on moduuli, jolla on sama rajapinta. Alustan vaihto on moduulin vaihto, ei specin muutos:
 
 ```hcl
 module "agent" {
-  source = "./modules/<alusta>"   # esim. kubernetes, aws-ecs, azure-container-apps
+  source = "./modules/<kohde>"   # esim. cloud-run, kubernetes, azure-container-apps
 
   name       = "handbook-assistant"
-  image      = "registry.example.com/agents/handbook-assistant:1.0.0"
+  image      = "registry.example.com/agents/handbook-assistant@sha256:..."
   principal  = "svc-handbook-assistant"
-  roles      = ["handbook-reader"]
   model_tier = "balanced"
   tools      = ["search_documents", "read_document", "send_email"]
   budgets    = { max_steps = 8, max_tool_calls = 12, max_tokens = 40000 }
 }
 ```
+
+**Hallitut agenttialustat ovat eri asia kuin konttialustat.** Ne ajavat yleensä agenttisilmukan itse ja odottavat agentin omassa muodossaan, eivät valmiina konttina. Silloin oma ajoympäristömme ja sen valvontakerros eivät ole mukana, ja specin rajat pitää kuvata alustan omille käsitteille. Test suite toimii silti, koska se testaa agenttia ulkoa päin. Ennen sovittimen rakentamista kunkin alustan nykyinen tarjonta ja rajapinnat pitää tarkistaa.
+
+## Ajoympäristön saumat
+
+| Sauma | Standardi | Käytännössä |
+|---|---|---|
+| Malli | `ModelProvider`-rajapinta (`agent-spec`), specissä `model.tier` | Malliyhteys yhdyskäytävän kautta: API-avaimet eivät ole agentin kontissa, eikä mallin vaihto vaadi uutta imagea |
+| Työkalut | MCP | Työkalut erillisinä palveluina. Agentille kytketään vain specin myöntämät. |
+| Havainnointi | OpenTelemetry GenAI | OTLP-vienti alustan keräimeen |
+| Ajoympäristö | OCI-image | Terraform-moduuli per kohde |
 
 ## Specin oikeudet infrassa
 
@@ -63,14 +88,16 @@ Test suite varmistaa, että ajoympäristö hylkää kielletyt kutsut. Factoryn t
 ## Rajaus ensimmäiseen versioon
 
 - **Yksi agenttityyppi:** tietolähteitä lukeva työkaluagentti (sama kuin referenssiagentti).
-- **Yksi alusta.** Toinen lisätään vasta, kun ensimmäinen toimii päästä päähän. Alustariippumattomuus on todistettu vasta, kun sama spec pyörii kahdella alustalla ilman muutoksia.
+- **Yksi kohde kerrallaan.** Ensin paikallinen Compose, sitten Cloud Run. Alustariippumattomuus on todistettu vasta, kun sama image pyörii kahdessa kohteessa ilman muutoksia.
 - **Generointi mallipohjista.** Vapaa koodigenerointi tulee myöhemmin, jos mallipohjat eivät riitä.
 
 ## Avoimet päätökset
 
 | Päätös | Vaihtoehdot | Milloin ratkaistava |
 |---|---|---|
-| Ensimmäinen kohdealusta | Kubernetes, pilven konttipalvelu | Ennen vaihetta 3 |
+| Ensimmäinen pilvikohde | Cloud Run (ehdotus), Kubernetes, Azure Container Apps | Ennen käyttöönottovaiheen toista kohdetta |
+| Hallittujen agenttialustojen tuki | Oma sovitintyyppi tai ei lainkaan | Kun konttikohteet toimivat |
+| Edustapalvelu agenteille | Ks. [idea](../docs/ideas/agenttiportaali.md) | Kun agentteja on ajossa useita |
 | Agenttien välinen identiteetti | Workload identity (SPIFFE), OAuth-delegointi | Ennen moniagenttitukea |
 | Missä spec-rekisteri elää | Git-repo, erillinen palvelu | Ennen vaihetta 5 |
 | Hyväksyntäpalvelun toteutus | Pull request, erillinen työjono | Ennen `requires_approval`-työkalujen tuotantokäyttöä |
