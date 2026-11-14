@@ -12,3 +12,4 @@ Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päät�
 | [0006](0006-kaytostestit-ja-mallien-vertailu.md) | Käytöstestit toistoina, pisteytys deterministisesti, vastaukset tallennettavissa | Hyväksytty |
 | [0007](0007-policy-dokumenteista-skillilla.md) | Policy luodaan governance-dokumenteista agentin skillillä, ja lainaukset tarkistetaan koneellisesti | Hyväksytty |
 | [0008](0008-kaytostestit-laatuportissa.md) | Käytöstestit kuuluvat laatuporttiin, kun niille on asetettu kynnys | Hyväksytty |
+| [0009](0009-suunnitteluagentti-ja-muutosvahti.md) | Suunnitteluagentti on skill, ja oikeuksia laajentava muutos pysäytetään koneellisesti | Hyväksytty |

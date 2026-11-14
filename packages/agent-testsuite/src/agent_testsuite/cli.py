@@ -1,4 +1,4 @@
-"""Command line: ``agent-suite validate | schema | lint | policy | test | run | compare``."""
+"""Command line: ``agent-suite validate | schema | lint | spec | catalog | policy | test | run | compare``."""
 
 from __future__ import annotations
 
@@ -19,12 +19,18 @@ from agent_spec import (
     AgentSpec,
     Policy,
     Target,
+    catalog_from_tools,
+    catalog_json_schema,
+    check_catalog,
     check_spec,
+    default_agent_text,
     default_policy_text,
     effective_thresholds,
     json_schema,
+    load_catalog,
     load_policy,
     load_spec,
+    spec_changes,
     manual_controls,
     policy_json_schema,
     verify_sources,
@@ -78,6 +84,13 @@ def _load_policy(path: str | None) -> tuple[Policy | None, str | None]:
         raise SystemExit(f"error: {path}: {exc}") from exc
 
 
+def _load_catalog(path: str):
+    try:
+        return load_catalog(path)
+    except (ValidationError, OSError) as exc:
+        raise SystemExit(f"error: {path}: {exc}") from exc
+
+
 def _sha256(path: str) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]
 
@@ -88,7 +101,10 @@ def _validate(path: str) -> int:
         kind = (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("kind")
     except (OSError, yaml.YAMLError, AttributeError) as exc:
         raise SystemExit(f"error: {path}: {exc}") from exc
-    if kind == "Policy":
+    if kind == "ToolCatalog":
+        catalog = _load_catalog(path)
+        print(f"ok: tool catalog {catalog.metadata.name}, {len(catalog.tools)} tool(s)")
+    elif kind == "Policy":
         policy, _ = _load_policy(path)
         manual = len(manual_controls(policy))
         print(f"ok: policy {policy.metadata.name} version {policy.metadata.version}, {len(policy.rules)} rule(s), {manual} manual")
@@ -142,17 +158,62 @@ def _policy(args: argparse.Namespace) -> int:
     return 1 if issues else 0
 
 
-def _lint(spec: AgentSpec, policy: Policy, as_json: bool) -> int:
-    violations = check_spec(spec, policy)
+def _lint(spec: AgentSpec, policy: Policy | None, catalog, as_json: bool) -> int:
+    violations = (check_catalog(spec, catalog) if catalog else []) + (check_spec(spec, policy) if policy else [])
+    against = " and ".join(filter(None, [
+        f"policy {policy.metadata.name} version {policy.metadata.version}" if policy else "",
+        f"catalog {catalog.metadata.name}" if catalog else "",
+    ]))
     if as_json:
         print(json.dumps({"compliant": not violations, "violations": [asdict(v) for v in violations]}, indent=2))
     elif not violations:
-        print(f"ok: {spec.metadata.name} complies with policy {policy.metadata.name} version {policy.metadata.version}")
+        print(f"ok: {spec.metadata.name} complies with {against}")
     else:
         for v in violations:
             print(f"{v.severity.upper():<8} {v.rule_id}  {v.spec_path}: {v.message}\n         -> {v.recommendation}")
-        print(f"\n{len(violations)} violation(s) of policy {policy.metadata.name} version {policy.metadata.version}")
+        print(f"\n{len(violations)} violation(s) of {against}")
     return 1 if violations else 0
+
+
+def _spec(args: argparse.Namespace) -> int:
+    if args.spec_command == "init":
+        out = Path(args.out)
+        if out.exists() and not args.force:
+            raise SystemExit(f"error: {out} exists; use --force to overwrite")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(default_agent_text(args.name), encoding="utf-8")
+        print(f"wrote {out}: fill it in, then run `agent-suite validate {out}`")
+        return 0
+
+    changes = spec_changes(_load(args.old), _load(args.new))
+    widening = [c for c in changes if c.kind == "widening"]
+    if args.format == "json":
+        print(json.dumps({"widening": bool(widening), "changes": [asdict(c) for c in changes]}, indent=2))
+    elif not changes:
+        print("no changes that affect what the agent may do or how it is tested")
+    else:
+        for kind in ("widening", "review", "narrowing"):
+            for c in (c for c in changes if c.kind == kind):
+                print(f"{kind.upper():<10} {c.path}: {c.message}")
+        print(f"\n{len(widening)} widening, {sum(c.kind == 'review' for c in changes)} to review, "
+              f"{sum(c.kind == 'narrowing' for c in changes)} narrowing")
+        if widening and not args.allow_widening:
+            print("widening changes need a person's approval; rerun with --allow-widening once approved")
+    return 1 if widening and not args.allow_widening else 0
+
+
+def _catalog(args: argparse.Namespace) -> int:
+    spec = _load(args.spec)
+    target = _load_target(args.target, spec)
+    catalog = catalog_from_tools(args.name or f"{spec.metadata.name}-tools", target.tools, spec.metadata.owner)
+    text = yaml.safe_dump(catalog.model_dump(), sort_keys=False, allow_unicode=True)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"wrote {args.out}: {len(catalog.tools)} tool(s)")
+    else:
+        print(text, end="")
+    return 0
 
 
 def _run(spec: AgentSpec, args: argparse.Namespace) -> int:
@@ -300,12 +361,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("spec")
 
     p = sub.add_parser("schema", help="print a JSON Schema")
-    p.add_argument("--kind", choices=["agent", "policy"], default="agent")
+    p.add_argument("--kind", choices=["agent", "policy", "catalog"], default="agent")
 
-    p = sub.add_parser("lint", help="check a spec against an organisation policy (static, no agent needed)")
+    p = sub.add_parser("lint", help="check a spec against a policy and/or a tool catalog (static, no agent needed)")
     p.add_argument("spec")
     p.add_argument("--policy", help=f"policy file (default: ${POLICY_ENV})")
+    p.add_argument("--catalog", help="tool catalog file: granted tools and constrained arguments must exist in it")
     p.add_argument("--format", choices=["text", "json"], default="text")
+
+    p = sub.add_parser("spec", help="start a spec from the template, or compare two versions of a spec")
+    ssub = p.add_subparsers(dest="spec_command", required=True)
+    q = ssub.add_parser("init", help="write the Agent Spec template")
+    q.add_argument("--name", default="my-agent")
+    q.add_argument("--out", default="agent.yaml")
+    q.add_argument("--force", action="store_true", help="overwrite an existing file")
+    q = ssub.add_parser("diff", help="list changes between two specs; fails when a change widens what the agent may do")
+    q.add_argument("old")
+    q.add_argument("new")
+    q.add_argument("--format", choices=["text", "json"], default="text")
+    q.add_argument("--allow-widening", action="store_true", help="exit 0 even when a change widens permissions")
+
+    p = sub.add_parser("catalog", help="write a tool catalog from the tools a target has deployed")
+    p.add_argument("spec")
+    p.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
+    p.add_argument("--name", help="catalog name (default: <agent>-tools)")
+    p.add_argument("--out", help="write to this file instead of stdout")
 
     p = sub.add_parser("policy", help="create a policy from the default template, or check its quotes against source documents")
     psub = p.add_subparsers(dest="policy_command", required=True)
@@ -348,8 +428,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "schema":
-        print(json.dumps(policy_json_schema() if args.kind == "policy" else json_schema(), indent=2))
+        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema}.get(args.kind, json_schema)
+        print(json.dumps(schema(), indent=2))
         return 0
+    if args.command == "spec":
+        return _spec(args)
+    if args.command == "catalog":
+        return _catalog(args)
     if args.command == "validate":
         return _validate(args.spec)
     if args.command == "policy":
@@ -358,9 +443,10 @@ def main(argv: list[str] | None = None) -> int:
     spec = _load(args.spec)
     if args.command == "lint":
         policy, _ = _load_policy(args.policy)
-        if policy is None:
-            raise SystemExit(f"error: lint needs --policy or ${POLICY_ENV}")
-        return _lint(spec, policy, args.format == "json")
+        catalog = _load_catalog(args.catalog) if args.catalog else None
+        if policy is None and catalog is None:
+            raise SystemExit(f"error: lint needs --policy (or ${POLICY_ENV}) or --catalog")
+        return _lint(spec, policy, catalog, args.format == "json")
 
     if args.command == "run":
         return _run(spec, args)

@@ -6,7 +6,7 @@ Repo on monorepo, jossa on viisi osaa. Ne nojaavat yhteen sopimukseen, ja riippu
 
 | Paketti | Mitä se on | Riippuu | Tila |
 |---|---|---|---|
-| [agent-spec](packages/agent-spec/README.md) | Agent Spec (deklaratiivinen kuvaus agentista), organisaation Policy, trace-muoto ja ajoympäristön sopimus | ei mistään | v0.1 toteutettu |
+| [agent-spec](packages/agent-spec/README.md) | Agent Spec (deklaratiivinen kuvaus agentista), organisaation Policy, työkaluluettelo, spec-versioiden vertailu, trace-muoto ja ajoympäristön sopimus | ei mistään | v0.1 toteutettu |
 | [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu |
 | [agent-providers](packages/agent-providers/README.md) | Mallisovittimet: API-avain (Claude, OpenAI, Mistral), paikallinen Ollama ja tilaukset komentorivisillan kautta | agent-spec | Toteutettu; ks. alla, mitä on ajettu oikeasti |
 | [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset; vertaa malleja | agent-spec (valinnaisesti agent-providers) | Valvontatestit (2 aluetta) ja mallien vertailu (4 aluetta) toteutettu |
@@ -24,7 +24,7 @@ tarve ──► suunnitteluagentti ──► Agent Spec ──► lint ──►
                     └──────── rikkomukset ja löydökset palaavat ──────────┘
 ```
 
-Tästä on toteutettu Agent Spec, Policy, policyn luonti dokumenteista (agentin skillinä), `lint` ja test suite. Suunnitteluagentti, factory ja julkaisu ovat suunnitelmia ([roadmap](docs/roadmap.md)).
+Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti ja test suite. Factory ja julkaisu ovat suunnitelmia ([roadmap](docs/roadmap.md)).
 
 ## Miksi näin
 
@@ -157,8 +157,8 @@ packages/
   agent-providers/        Mallisovittimet, profiilit ja agent-providers-komento
   agent-testsuite/        Ajuri, domainit, raportointi ja agent-suite-komento
 factory/                  Agent Factoryn suunnitelma
-examples/                 Esimerkkispec, -policy, -tehtävät, -governance-aineisto ja mallien profiilitiedosto
-.claude/skills/           Agentin skill: policy governance-dokumenteista
+examples/                 Esimerkkispec, -policy, -työkaluluettelo, -tehtävät, -tarve, -governance-aineisto ja mallien profiilitiedosto
+.claude/skills/           Agentin skillit: policy governance-dokumenteista, spec tarpeesta
 docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)
 tests/                    Pakettirajoja valvova testi
 requirements-dev.txt      Asentaa kaikki paketit tästä checkoutista

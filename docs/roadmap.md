@@ -76,7 +76,10 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 - [ ] Spec → ajopaketti mallipohjasta (kontti)
 - [ ] IaC-moduuli ensimmäiselle alustalle
 - [ ] Laatuportti putkessa: deploy vain läpäisseelle
-- [ ] Suunnitteluagentti: tarve → spec, ja korjauskierros `lint`- ja testilöydösten perusteella (kierrosraja; oikeuksia laajentava muutos vaatii ihmisen)
+- [x] Suunnitteluagentti skillinä (`agent-spec-from-need`): tarve → spec, hyväksymistehtävät ja suunnittelumuistio
+- [x] Työkaluluettelo (`kind: ToolCatalog`), `agent-suite catalog` ja `lint --catalog`
+- [x] Muutosvahti `agent-suite spec diff`: oikeuksia laajentava muutos vaatii ihmisen
+- [ ] Työkaluluettelo suoraan MCP-palvelimilta
 - [ ] IaC-moduuli toiselle alustalle
 - [ ] Jatkuvat evalit tuotannon traceista
 

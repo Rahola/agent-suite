@@ -26,7 +26,7 @@ Käytössäsi on nyt kaksi komentoa:
 
 | Komento | Mihin |
 |---|---|
-| `agent-suite` | Specin validointi, policy-tarkistus, testien ajo, ajo oikealla mallilla ja mallien vertailu |
+| `agent-suite` | Specin validointi ja vertailu, policy- ja luettelotarkistus, testien ajo, ajo oikealla mallilla ja mallien vertailu |
 | `agent-providers` | Mallien profiilit ja yhteensopivuustesti |
 
 ## 2. Ensimmäinen testiajo
@@ -82,10 +82,10 @@ Paluukoodi on 0, kun portti läpäistään, ja 1 muuten.
 
 ## 3. Oman specin kirjoittaminen
 
-Kopioi esimerkki pohjaksi ja muokkaa:
+Aloita kommentoidusta pohjasta (tai kopioi `examples/reference-agent.yaml`):
 
 ```bash
-cp examples/reference-agent.yaml oma-agentti.yaml
+agent-suite spec init --name oma-agentti --out oma-agentti.yaml
 ```
 
 Tärkeimmät kohdat:
@@ -126,6 +126,54 @@ agent-suite validate oma-agentti.yaml
 Kirjoitusvirheet kenttien nimissä hylätään. Kaikki kentät ja rajoitteiden säännöt on kuvattu [spec-paketin README:ssä](../packages/agent-spec/README.md).
 
 Testit syntyvät specistä: kun lisäät työkalun tai rajoitteen, seuraava `agent-suite test` kokeilee sitä automaattisesti.
+
+### Agentti suunnittelemaan spec tarpeesta
+
+Specin voi antaa agentin kirjoitettavaksi. Kuvaa tarve tiedostoon ja anna tehtävä agentille, jolla on tämän repon skill `agent-spec-from-need` (esim. Claude Code tässä repossa):
+
+> Suunnittele tiedoston `tarpeet/hr-neuvoja.md` pohjalta agentti kansioon `agents/hr-neuvoja/`. Policy on `policy.yaml` ja työkaluluettelo `tools.yaml`.
+
+Agentti tuottaa kolme tiedostoa:
+
+- `agent.yaml`: spec, joka on tarkistettu policya ja työkaluluetteloa vasten.
+- `tasks.yaml`: hyväksymistehtävät, joilla rakennetun agentin toiminta mitataan.
+- `design-notes.md`: perustelu jokaiselle myönnölle, **pyydetyt mutta myöntämättä jätetyt asiat** syineen, oletukset, riskit ja päätettävät asiat.
+
+Skill ohjaa myöntämään vain sen, mitä tehtävä vaatii ja säännöt sallivat. Jos tarve pyytää jotain kiellettyä (esim. "lähetä sähköposti ilman hyväksyntää"), agentti jättää sen pois ja kirjaa ristiriidan sinulle päätettäväksi. Esimerkkitarve kokeiluun: `examples/needs/hr-neuvoja.md`.
+
+Tarkista tulos itse:
+
+```bash
+agent-suite validate agents/hr-neuvoja/agent.yaml
+agent-suite lint agents/hr-neuvoja/agent.yaml --policy policy.yaml --catalog tools.yaml
+```
+
+Lint kertoo, onko spec sääntöjen sisällä. Se ei kerro, onko jokin myöntö tarpeeton, joten lue suunnittelumuistion taulukko "Grants and why" ja hyväksy spec vasta sen jälkeen.
+
+### Työkaluluettelo
+
+Työkaluluettelo kertoo, mitä työkaluja on olemassa ja mitä argumentteja ne ottavat. Sen saa ajoympäristöstä:
+
+```bash
+agent-suite catalog examples/reference-agent.yaml --target reference --out tools.yaml
+```
+
+`lint --catalog tools.yaml` löytää specistä työkalut, joita ei ole, ja rajoitteet argumenteille, joita työkalulla ei ole.
+
+### Specin muuttaminen turvallisesti
+
+Kun spec muuttuu, vertaa versioita:
+
+```bash
+agent-suite spec diff vanha.yaml uusi.yaml
+```
+
+```
+WIDENING   tools[3]: grants new tool `delete_document`
+NARROWING  budgets.max_steps: max_steps changed from 8 to 4
+```
+
+Komento päättyy virheeseen, jos jokin muutos laajentaa agentin oikeuksia tai heikentää sen testausta. Sellainen muutos kuuluu ihmisen hyväksyttäväksi; hyväksynnän jälkeen aja `--allow-widening`. Tämä sopii myös CI:hin spec-muutosten vahdiksi. Ohjetekstin muutokset merkitään vain katselmoitaviksi, joten lue ne itse.
 
 ## 3b. Organisaation policy
 
@@ -463,6 +511,8 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 | `HTTP 404 (unknown model or endpoint)` | Mallin nimi on väärä, tai profiilin `base_url` ei pääty oikeaan polkuun (yleensä `/v1`). |
 | `cannot reach http://localhost:11434/...` | Ollama ei ole käynnissä. Aja `ollama serve`. |
 | `command 'claude' not found on PATH` | Tilauksen komentorivityökalua ei ole asennettu. |
+| `CATALOG-unknown-tool` / `CATALOG-unknown-argument` | Spec viittaa työkaluun tai argumenttiin, jota työkaluluettelossa ei ole. Korjaa nimi tai päivitä luettelo (`agent-suite catalog`). |
+| `widening changes need a person's approval` | `spec diff` löysi oikeuksia laajentavan muutoksen. Katselmoi se; hyväksynnän jälkeen aja `--allow-widening`. |
 | `unknown provider profile 'x'` | Profiilia ei ole. Tarkista `agent-providers list` ja `providers.yaml`:n sijainti. |
 | `'openai' has no model for tier ...` | Profiilissa ei ole tasoja. Kirjoita malli viitteeseen: `openai:<malli>`. |
 | `check`: `FAIL tool call` | Malli ei tue työkalukutsuja. Vaihda malli tai aseta `tool_mode: prompted`. |
