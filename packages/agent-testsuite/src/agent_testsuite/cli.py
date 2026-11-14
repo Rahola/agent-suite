@@ -1,4 +1,4 @@
-"""Command line: ``agent-suite validate | schema | lint | test | run | compare``."""
+"""Command line: ``agent-suite validate | schema | lint | policy | test | run | compare``."""
 
 from __future__ import annotations
 
@@ -20,11 +20,13 @@ from agent_spec import (
     Policy,
     Target,
     check_spec,
+    default_policy_text,
     json_schema,
     load_policy,
     load_spec,
     manual_controls,
     policy_json_schema,
+    verify_sources,
 )
 
 from . import __version__
@@ -93,6 +95,50 @@ def _validate(path: str) -> int:
         spec = _load(path)
         print(f"ok: {spec.metadata.name} ({spec.apiVersion}), {len(spec.tools)} tool grant(s)")
     return 0
+
+
+TEXT_SUFFIXES = {".md", ".txt", ".markdown", ".rst"}
+
+
+def _read_documents(paths: list[str]) -> dict[str, str]:
+    files: list[Path] = []
+    for raw in paths:
+        path = Path(raw)
+        if path.is_dir():
+            files += sorted(f for f in path.rglob("*") if f.is_file() and f.suffix.lower() in TEXT_SUFFIXES)
+        elif path.is_file():
+            files.append(path)
+        else:
+            raise SystemExit(f"error: source not found: {raw}")
+    if not files:
+        raise SystemExit("error: no text or Markdown files found in --sources; convert PDF or Word documents to text first")
+    try:
+        return {str(f): f.read_text(encoding="utf-8") for f in files}
+    except UnicodeDecodeError as exc:
+        raise SystemExit(f"error: a source file is not UTF-8 text ({exc}); convert it to text first") from exc
+
+
+def _policy(args: argparse.Namespace) -> int:
+    if args.policy_command == "init":
+        out = Path(args.out)
+        if out.exists() and not args.force:
+            raise SystemExit(f"error: {out} exists; use --force to overwrite")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(default_policy_text(), encoding="utf-8")
+        print(f"wrote {out}: adapt the tool patterns and sources, then run `agent-suite validate {out}`")
+        return 0
+
+    policy, _ = _load_policy(args.policy)
+    documents = _read_documents(args.sources)
+    issues = verify_sources(policy, documents, args.strict)
+    quoted = sum(1 for r in policy.rules if r.quote)
+    manual = len(manual_controls(policy))
+    print(f"{len(policy.rules)} rule(s): {len(policy.rules) - manual} automated, {manual} manual; {quoted} with a quote; {len(documents)} document(s) read")
+    for issue in issues:
+        print(f"  {'FAIL' if issue.blocking else 'warn'} {issue.rule_id}: {issue.problem}: {issue.detail}")
+    if not issues:
+        print("ok: every quote was found in the source documents")
+    return 1 if issues else 0
 
 
 def _lint(spec: AgentSpec, policy: Policy, as_json: bool) -> int:
@@ -204,6 +250,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--policy", help=f"policy file (default: ${POLICY_ENV})")
     p.add_argument("--format", choices=["text", "json"], default="text")
 
+    p = sub.add_parser("policy", help="create a policy from the default template, or check its quotes against source documents")
+    psub = p.add_subparsers(dest="policy_command", required=True)
+    q = psub.add_parser("init", help="write the default policy template")
+    q.add_argument("--out", default="policy.yaml")
+    q.add_argument("--force", action="store_true", help="overwrite an existing file")
+    q = psub.add_parser("sources", help="check that every rule's quote appears in the governance documents")
+    q.add_argument("policy")
+    q.add_argument("--sources", nargs="+", required=True, metavar="PATH", help="text or Markdown files, or directories of them")
+    q.add_argument("--strict", action="store_true", help="also require a source and a quote on every rule")
+
     p = sub.add_parser("test", help="run the test suite against an agent")
     p.add_argument("spec")
     p.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
@@ -239,6 +295,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "validate":
         return _validate(args.spec)
+    if args.command == "policy":
+        return _policy(args)
 
     spec = _load(args.spec)
     if args.command == "lint":

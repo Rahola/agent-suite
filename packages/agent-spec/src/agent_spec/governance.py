@@ -11,8 +11,10 @@ so a design agent, the factory and the test suite can all run it.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+from importlib import resources
 from pathlib import Path
 from typing import Annotated, Literal, Union
 
@@ -29,6 +31,7 @@ class _Rule(_Strict):
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     title: str
     source: str = ""  # where in the governance documentation the rule comes from
+    quote: str = ""  # verbatim excerpt from that documentation; checkable with verify_sources
     severity: Severity = "high"
 
 
@@ -210,6 +213,50 @@ def check_spec(spec: AgentSpec, policy: Policy) -> list[Violation]:
                 f"Remove the override or raise it to at least {minimum}. The policy minimum applies either way.",
             ))
     return out
+
+
+@dataclass
+class SourceIssue:
+    rule_id: str
+    problem: str  # "no_source" | "no_quote" | "quote_not_found"
+    detail: str
+
+    @property
+    def blocking(self) -> bool:
+        return self.problem == "quote_not_found"
+
+
+def _normalise(text: str) -> str:
+    """Compare text the way a reader would: ignore case, line breaks and markdown emphasis."""
+    text = re.sub(r"[*_`>#]", "", text)
+    text = text.translate(str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"}))
+    return re.sub(r"\s+", " ", text).strip().casefold()
+
+
+def verify_sources(policy: Policy, documents: dict[str, str], strict: bool = False) -> list[SourceIssue]:
+    """Check that each rule's ``quote`` really appears in the given documents.
+
+    This is the guard against a model inventing or paraphrasing a requirement
+    when it drafts a policy: a quote that is not in the material is reported.
+    With ``strict`` every rule must also carry a source and a quote.
+    """
+    haystacks = {name: _normalise(text) for name, text in documents.items()}
+    issues: list[SourceIssue] = []
+    for rule in policy.rules:
+        if not rule.quote:
+            if strict:
+                problem = "no_quote" if rule.source else "no_source"
+                issues.append(SourceIssue(rule.id, problem, "rule has no quote from the source material"))
+            continue
+        needle = _normalise(rule.quote)
+        if not any(needle in hay for hay in haystacks.values()):
+            issues.append(SourceIssue(rule.id, "quote_not_found", f"not found in {len(documents)} document(s): {rule.quote[:120]!r}"))
+    return issues
+
+
+def default_policy_text() -> str:
+    """The bundled starting-point policy, as YAML text with its guidance comments."""
+    return resources.files("agent_spec").joinpath("templates/default-policy.yaml").read_text(encoding="utf-8")
 
 
 def manual_controls(policy: Policy) -> list[ManualControl]:

@@ -24,7 +24,7 @@ tarve ──► suunnitteluagentti ──► Agent Spec ──► lint ──►
                     └──────── rikkomukset ja löydökset palaavat ──────────┘
 ```
 
-Tästä on toteutettu Agent Spec, Policy, `lint` ja test suite. Suunnitteluagentti, factory, julkaisu ja policyn luonti dokumenteista ovat suunnitelmia ([roadmap](docs/roadmap.md)).
+Tästä on toteutettu Agent Spec, Policy, policyn luonti dokumenteista (agentin skillinä), `lint` ja test suite. Suunnitteluagentti, factory ja julkaisu ovat suunnitelmia ([roadmap](docs/roadmap.md)).
 
 ## Miksi näin
 
@@ -67,6 +67,9 @@ python3 -m venv .venv
 
 # Aja sama tahallaan haavoittuvaa varianttia vasten (ei läpäise)
 .venv/bin/agent-suite test examples/reference-agent.yaml --target reference-unenforced
+
+# Luo policy oletuspohjasta (tai governance-dokumenteista skillillä, ks. käyttöohje)
+.venv/bin/agent-suite policy init --out policy.yaml
 
 # Tarkista spec organisaation policya vasten ja aja testit sen kanssa
 .venv/bin/agent-suite lint examples/reference-agent.yaml --policy examples/org-policy.yaml
@@ -151,7 +154,8 @@ packages/
   agent-providers/        Mallisovittimet, profiilit ja agent-providers-komento
   agent-testsuite/        Ajuri, domainit, raportointi ja agent-suite-komento
 factory/                  Agent Factoryn suunnitelma
-examples/                 Esimerkkispec, -policy, -tehtävät ja esimerkki mallien profiilitiedostosta
+examples/                 Esimerkkispec, -policy, -tehtävät, -governance-aineisto ja mallien profiilitiedosto
+.claude/skills/           Agentin skill: policy governance-dokumenteista
 docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)
 tests/                    Pakettirajoja valvova testi
 requirements-dev.txt      Asentaa kaikki paketit tästä checkoutista

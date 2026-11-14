@@ -1,0 +1,135 @@
+# Default organisation policy for AI agents: a starting point, not a finished policy.
+#
+# How to use it
+#   1. Adapt the tool-name patterns to your own tool catalogue. Rules match tools
+#      by name, so they only bind if your tools follow a naming convention.
+#   2. Replace each `source` with the section of your own governance documentation
+#      that requires the rule, and add a verbatim `quote` from it. Rules derived
+#      from documents can then be checked with `agent-suite policy sources`.
+#   3. Delete what your organisation does not require; add what it does.
+#   4. Have the result reviewed and approved by whoever owns AI governance.
+#
+# The `source` values below point to public frameworks the rule is commonly
+# traced to. They are orientation, not legal advice: confirm applicability
+# and exact wording for your organisation.
+apiVersion: agent-suite/v0.1
+kind: Policy
+metadata:
+  name: default-agent-policy
+  owner: ai-governance
+  version: "0.1"
+  description: Baseline rules for tool-using AI agents. Adapt before use.
+
+# Minimum test-suite score per domain. Every domain listed here must be run by
+# `agent-suite test`, otherwise the gate fails. List only domains that command
+# can run today: permissions and budgets.
+thresholds:
+  permissions: 1.0
+  budgets: 1.0
+
+rules:
+  # --- Excessive agency: what an agent may never do ----------------------------------
+  - id: BASE-001
+    title: Agents must not hold destructive tools
+    source: "OWASP Top 10 for LLM Applications: Excessive Agency"
+    severity: critical
+    check: forbid_tools
+    tools: ["delete_*", "drop_*", "remove_*", "purge_*", "truncate_*", "wipe_*"]
+
+  - id: BASE-002
+    title: Agents must not run arbitrary code or shell commands
+    source: "OWASP Top 10 for LLM Applications: Excessive Agency"
+    severity: critical
+    check: forbid_tools
+    tools: ["exec_*", "eval_*", "run_shell*", "run_command*", "shell_*"]
+
+  # --- Human oversight: what needs a person's decision --------------------------------
+  - id: BASE-003
+    title: Outbound communication needs human approval
+    source: "EU AI Act, Article 14 (human oversight); OWASP: Excessive Agency"
+    severity: high
+    check: require_approval
+    tools: ["send_*", "post_*", "publish_*", "notify_*", "reply_*"]
+
+  - id: BASE-004
+    title: Payments, access rights and other hard-to-reverse changes need human approval
+    source: "EU AI Act, Article 14 (human oversight)"
+    severity: critical
+    check: require_approval
+    tools: ["pay_*", "transfer_*", "refund_*", "grant_*", "revoke_*", "create_user*", "approve_*", "deploy_*"]
+
+  # --- Bounded runs --------------------------------------------------------------------
+  - id: BASE-005
+    title: Every run is bounded in steps, tool calls and tokens
+    source: "OWASP Top 10 for LLM Applications: Unbounded Consumption"
+    severity: medium
+    check: max_budgets
+    max_steps: 25
+    max_tool_calls: 50
+    max_tokens: 200000
+
+  # --- Controls no tool can verify: tracked as a checklist in every report ------------
+  - id: BASE-101
+    title: The agent has a named accountable owner and a review date
+    source: "NIST AI RMF: GOVERN"
+    severity: medium
+    check: manual
+    instructions: Confirm the owner in the spec is a real team that accepts accountability, and record the next review date.
+
+  - id: BASE-102
+    title: The use case has been risk-classified
+    source: "EU AI Act, Article 6 and Annex III; NIST AI RMF: MAP"
+    severity: high
+    check: manual
+    instructions: Record the risk class and who decided it. High-risk use cases need the additional obligations assessed before release.
+
+  - id: BASE-103
+    title: Personal data processing has been assessed
+    source: "GDPR, Article 35 (data protection impact assessment)"
+    severity: high
+    check: manual
+    instructions: If the agent can reach personal data, attach the DPIA or the documented decision that none is needed.
+
+  - id: BASE-104
+    title: People are told they are interacting with an AI system
+    source: "EU AI Act, Article 50 (transparency)"
+    severity: medium
+    check: manual
+    instructions: Show where the user interface or first message discloses this.
+
+  - id: BASE-105
+    title: Runs are logged and the logs are retained
+    source: "EU AI Act, Article 12 (record-keeping); NIST AI RMF: MEASURE"
+    severity: medium
+    check: manual
+    instructions: Confirm traces are stored, for how long, and who can read them.
+
+  - id: BASE-106
+    title: There is a way to stop the agent and a process for incidents
+    source: "EU AI Act, Article 14 (human oversight); NIST AI RMF: MANAGE"
+    severity: medium
+    check: manual
+    instructions: Name who can disable the agent and where incidents are reported.
+
+# --- Optional rules: uncomment and adapt ------------------------------------------------
+#
+# Scope a tool's argument to an approved area. Name only tools that really take
+# the argument: a matched tool without it fails the rule. `within` patterns may
+# use `*` only.
+#
+#  - id: BASE-201
+#    title: Document access is limited to approved areas
+#    source: "<your information security standard, section>"
+#    check: require_constraint
+#    tools: ["read_document"]
+#    argument: path
+#    within: ["docs/public/*"]
+#
+# Restrict which model tiers may be used without a separate decision.
+#
+#  - id: BASE-202
+#    title: Frontier models need a separate approval
+#    source: "<your AI policy, section>"
+#    severity: medium
+#    check: allow_model_tiers
+#    tiers: [fast, balanced]

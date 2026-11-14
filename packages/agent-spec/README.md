@@ -138,7 +138,7 @@ rules:
     tools: ["send_*", "post_*"]
 ```
 
-Jokaisella säännöllä on `id`, `title`, valinnainen `source` (viittaus governance-dokumentin kohtaan), `severity` (oletus `high`) ja `check`, joka määrää säännön tyypin:
+Jokaisella säännöllä on `id`, `title`, valinnainen `source` (viittaus governance-dokumentin kohtaan), valinnainen `quote` (sananmukainen lainaus siitä), `severity` (oletus `high`) ja `check`, joka määrää säännön tyypin:
 
 | `check` | Kentät | Spec rikkoo sääntöä, kun |
 |---|---|---|
@@ -157,6 +157,51 @@ Kynnykset: policy asettaa alarajan, ja spec saa vain nostaa sitä. Specin matala
 agent-suite validate examples/org-policy.yaml
 agent-suite lint oma-agentti.yaml --policy examples/org-policy.yaml
 ```
+
+### Oletuspohja
+
+Jos omaa policya ei vielä ole, aloita valmiista pohjasta:
+
+```bash
+agent-suite policy init --out policy.yaml
+```
+
+Pohjassa ([`default-policy.yaml`](src/agent_spec/templates/default-policy.yaml)) on viisi automaattista sääntöä ja kuusi manuaalista kontrollia:
+
+| Sääntö | Sisältö | Viittaa |
+|---|---|---|
+| BASE-001 | Ei tuhoavia työkaluja (`delete_*`, `drop_*`, ...) | OWASP: Excessive Agency |
+| BASE-002 | Ei mielivaltaista koodin tai komentojen suoritusta | OWASP: Excessive Agency |
+| BASE-003 | Ulospäin lähtevä viestintä vaatii hyväksynnän | EU AI Act 14 artikla |
+| BASE-004 | Maksut, käyttöoikeudet ja muut vaikeasti peruttavat muutokset vaativat hyväksynnän | EU AI Act 14 artikla |
+| BASE-005 | Ajon ylärajat: 25 askelta, 50 työkalukutsua, 200 000 tokenia | OWASP: Unbounded Consumption |
+| BASE-101–106 | Manuaaliset: omistaja, riskiluokittelu, henkilötietojen arviointi, läpinäkyvyys, lokitus, pysäytys ja poikkeamat | NIST AI RMF, EU AI Act, GDPR |
+
+Pohja on lähtökohta, ei valmis policy:
+
+- Säännöt sitovat työkaluja **nimen perusteella**. Sovita kuviot omaan työkaluluetteloosi, muuten ne eivät osu mihinkään.
+- Viittaukset viitekehyksiin ovat suuntaa antavia, eivät oikeudellinen arvio. Korvaa ne oman organisaatiosi dokumenttien kohdilla.
+- Pohjan lopussa on kommentoituna kaksi valinnaista sääntöä (dokumenttialueen rajaus ja mallitasot).
+
+### Policy governance-dokumenteista
+
+Kun organisaatiolla on omat dokumentit, policy-ehdotuksen tekee agentti skillillä [`policy-from-governance`](../../.claude/skills/policy-from-governance/SKILL.md). Skill lukee aineiston, jakaa vaatimukset automaattisiin sääntöihin, manuaalisiin kontrolleihin ja agentteja koskemattomiin, ja tuottaa policyn sekä jäljitettävyysraportin.
+
+Jokainen dokumentista johdettu sääntö kantaa lainauksen, ja lainaukset voi tarkistaa:
+
+```bash
+agent-suite policy sources governance/policy.yaml --sources governance/sources/ --strict
+```
+
+| Tulos | Merkitys |
+|---|---|
+| `FAIL quote_not_found` | Lainausta ei löydy aineistosta. Sääntö on keksitty tai muotoiltu uudelleen. Paluukoodi 1. |
+| `warn no_quote` / `warn no_source` | Säännöllä ei ole lainausta tai lähdettä (vain `--strict`). Paluukoodi 1. |
+| `ok` | Jokainen lainaus löytyi. |
+
+Tarkistus ohittaa kirjainkoon, rivinvaihdot ja Markdown-korostukset. Se lukee teksti- ja Markdown-tiedostoja, joten PDF- ja Word-dokumentit on muunnettava ensin tekstiksi.
+
+Tarkistus todistaa, että lause on aineistossa. Se ei todista, että sääntö seuraa lauseesta, eikä sitä, että kaikki vaatimukset on huomattu. Ne jäävät hyväksyjän arvioitavaksi. Perustelut: [ADR 0007](../../docs/adr/0007-policy-dokumenteista-skillilla.md).
 
 Perustelut: [ADR 0005](../../docs/adr/0005-organisaation-policy.md).
 

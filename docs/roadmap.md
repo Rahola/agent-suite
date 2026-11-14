@@ -41,7 +41,11 @@ Tavoite: organisaation säännöt ohjaavat sitä, mitä specissä saa olla ja mi
 - [x] Kynnysten alaraja policysta; policyn vaatimat domainit on ajettava
 - [x] Manuaaliset kontrollit ja alkuperätiedot raportissa
 - [ ] Löydösten kytkentä policyn sääntöihin (mikä sääntö jäi täyttymättä ajon aikana)
-- [ ] Konffausvaihe: malli ehdottaa Policy-tiedoston governance-dokumenteista lähdeviittein, ihminen hyväksyy
+- [x] Oletuspohja (`agent-suite policy init`) viittauksin yleisiin viitekehyksiin
+- [x] Skill `policy-from-governance`: agentti ehdottaa Policy-tiedoston dokumenteista ja tuottaa jäljitettävyysraportin
+- [x] Lainausten koneellinen tarkistus (`agent-suite policy sources`)
+- [ ] Kattavuuden tarkistus: jäikö dokumentista vaatimuksia huomaamatta
+- [ ] PDF- ja Word-dokumenttien muunnos osaksi työkalua
 - [ ] Poikkeusluvat: nimetty agentti saa poiketa säännöstä määräajan
 - [ ] Allekirjoitettu todistepaketti julkaisua varten
 
