@@ -7,6 +7,7 @@ about where it will be deployed.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -32,6 +33,28 @@ LABEL org.opencontainers.image.title="{name}" \\
 """
 
 
+IMAGE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]*$")
+
+
+def label_value(value: object) -> str:
+    """Make free text safe inside a quoted Dockerfile LABEL value.
+
+    Spec and policy fields such as the owner are free text. Unescaped, a quote
+    would break the line and a line break would let the text add its own
+    Dockerfile instructions, so control characters are refused outright.
+    """
+    text = "" if value is None else str(value)
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
+        raise FactoryError("the bundle cannot be packaged", [f"control character in a value used as an image label: {text!r}"])
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+
+
+def image_ref(value: str, what: str) -> str:
+    if not IMAGE_REF.match(value):
+        raise FactoryError(f"{what} {value!r} is not a valid image reference")
+    return value
+
+
 def default_tag(manifest: dict[str, Any]) -> str:
     return f"{manifest['name']}:{manifest['version']}"
 
@@ -42,15 +65,21 @@ def write_image_context(bundle: str | Path, out: str | Path, runtime_image: str 
     if problems:
         raise FactoryError("the bundle cannot be packaged", problems)
     manifest = load_manifest(bundle)
+    image_ref(runtime_image, "runtime image")
+    for key in ("name", "version", "owner"):
+        label_value(manifest[key])  # refuse before touching the output directory
+    label_value(manifest["gate"]["policy"])
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(bundle, out / "bundle")
-    (out / "Dockerfile").write_text(DOCKERFILE.format(
-        runtime_image=runtime_image,
-        name=manifest["name"], version=manifest["version"], owner=manifest["owner"],
-        digest=manifest["digest"], spec_sha256=manifest["gate"]["spec_sha256"],
-        policy=manifest["gate"]["policy"] or "", runtime=manifest["runtime"]["adapter"],
-    ), encoding="utf-8")
+    # Everything interpolated here comes from files or flags a person wrote: escape or validate all of it.
+    dockerfile = DOCKERFILE.format(
+        runtime_image=image_ref(runtime_image, "runtime image"),
+        name=label_value(manifest["name"]), version=label_value(manifest["version"]), owner=label_value(manifest["owner"]),
+        digest=label_value(manifest["digest"]), spec_sha256=label_value(manifest["gate"]["spec_sha256"]),
+        policy=label_value(manifest["gate"]["policy"]), runtime=label_value(manifest["runtime"]["adapter"]),
+    )
+    (out / "Dockerfile").write_text(dockerfile, encoding="utf-8")
     assert (out / "bundle" / MANIFEST).is_file()
     return manifest
 
@@ -62,6 +91,6 @@ def runtime_dockerfile(adapter_name: str) -> str:
 def docker_build(context: str | Path, tag: str, run=subprocess.run) -> None:
     if shutil.which("docker") is None:
         raise FactoryError("docker is not installed; build the image yourself from the written context")
-    done = run(["docker", "build", "-t", tag, str(context)], capture_output=True, text=True)
+    done = run(["docker", "build", "-t", image_ref(tag, "image tag"), str(context)], capture_output=True, text=True)
     if done.returncode != 0:
         raise FactoryError("docker build failed", (done.stderr or done.stdout).strip().splitlines()[-8:])

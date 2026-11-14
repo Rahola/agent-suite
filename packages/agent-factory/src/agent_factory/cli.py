@@ -8,7 +8,7 @@ import sys
 from agent_spec import load_manifest, verify_bundle
 
 from .build import DEFAULT_ADAPTER, FactoryError, build_bundle, describe
-from .image import default_tag, docker_build, runtime_dockerfile, write_image_context
+from .image import default_tag, docker_build, image_ref, runtime_dockerfile, write_image_context
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         manifest = write_image_context(args.bundle, args.out, args.runtime_image)
-        tag = args.tag or default_tag(manifest)
+        tag = image_ref(args.tag or default_tag(manifest), "image tag")
         print(f"wrote build context: {args.out}")
         if args.build:
             docker_build(args.out, tag)

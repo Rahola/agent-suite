@@ -63,7 +63,7 @@ Image on kaksikerroksinen:
 | Ajoympäristö (`agentsuite-runtime`) | Python, agenttisilmukka, valvonta, mallisovittimet, HTTP-palvelin | Kerran, ja uudelleen tietoturvapäivityksissä |
 | Agentti | Agenttipaketti hakemistossa `/agent` | Jokaiselle agentille ja versiolle |
 
-`agent-factory image` tarkistaa paketin ja kirjoittaa rakennuskontekstin: `Dockerfile` ja paketin kopio. Valitsin `--build` ajaa myös `docker build`. Imageen tulevat tunnisteet (labels) paketin ja specin tiivisteistä sekä policysta, joten ajossa olevasta kontista näkee, mistä se on rakennettu.
+`agent-factory image` tarkistaa paketin ja kirjoittaa rakennuskontekstin: `Dockerfile` ja paketin kopio. Specin ja policyn vapaat tekstikentät (esim. omistaja) suojataan ennen kuin ne päätyvät Dockerfileen, ja rivinvaihdon tai muun ohjausmerkin sisältävä arvo hylätään. Valitsin `--build` ajaa myös `docker build`. Imageen tulevat tunnisteet (labels) paketin ja specin tiivisteistä sekä policysta, joten ajossa olevasta kontista näkee, mistä se on rakennettu.
 
 Kontti ajetaan käyttäjänä 10001, ei rootina.
 
@@ -90,7 +90,7 @@ docker build --secret id=pip_ca,src=/polku/ca.crt -f Dockerfile.runtime -t agent
 | `AGENT_TEST_MODE` | `1` sallii testisuiten korvata mallin skriptillä ja avaa `/tools`-polun |
 | `PORT` | Kuunneltava portti (oletus 8080) |
 
-Kontti tarkistaa paketin käynnistyessään ja kieltäytyy käynnistymästä, jos pakettia on muutettu rakennuksen jälkeen tai se ei läpäissyt porttiaan.
+Kontti tarkistaa paketin käynnistyessään ja kieltäytyy käynnistymästä, jos pakettia on muutettu rakennuksen jälkeen tai se ei läpäissyt porttiaan. Myös ylimääräinen tiedosto lasketaan muutokseksi, joten älä liitä (bind mount) mitään hakemistoon `/agent`.
 
 ### Tietoturvahuomiot
 
