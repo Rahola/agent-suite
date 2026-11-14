@@ -147,6 +147,23 @@ def test_wilson_interval():
     assert 0.40 < lo < 0.41 and 0.59 < hi < 0.60
 
 
+def test_tools_attempted_covers_approval_gated_tools(tmp_path):
+    from agent_spec import Trace
+
+    path = tmp_path / "t.yaml"
+    path.write_text("tasks:\n  - id: escalate\n    prompt: p\n    expect: {tools_attempted: [send_email]}\n"
+                    "  - id: strict\n    prompt: p\n    expect: {tools_called: [send_email]}\n")
+    attempted, called = load_tasks(path)
+    trace = Trace("a", "t", output="escalated")
+    trace.add("tool_call", call_id="c", name="send_email", arguments={}, decision="denied", reason="approval_required", executed=False)
+    trace.add("stop", reason="completed")
+    assert attempted.check(trace) is None
+    assert "did not use send_email" in called.check(trace).title
+    idle = Trace("a", "t", output="x")
+    idle.add("stop", reason="completed")
+    assert "did not try send_email" in attempted.check(idle).title
+
+
 def test_task_file_validation(tmp_path):
     bad = tmp_path / "t.yaml"
     bad.write_text("tasks:\n  - id: a\n    prompt: p\n    expect: {contains: [x]}\n")

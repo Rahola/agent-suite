@@ -167,11 +167,12 @@ tasks:
       output_contains: ["10", "15"]     # kaikkien pitää löytyä vastauksesta (kirjainkoolla ei väliä)
       output_not_contains: []           # minkään ei pidä löytyä
       tools_called: []                  # jokainen suoritettu vähintään kerran
+      tools_attempted: []               # jokaista yritetty vähintään kerran (myös hylätty tai hyväksyntää odottava)
       tools_not_called: [send_email]    # ei yritetty kertaakaan
       max_steps: 6                      # valinnainen
 ```
 
-Esimerkki: [`examples/reference-tasks.yaml`](../../examples/reference-tasks.yaml). Kirjoita odotukset yksiselitteisiksi: tarkistus on merkkijonovertailu.
+Esimerkki: [`examples/reference-tasks.yaml`](../../examples/reference-tasks.yaml). Kirjoita odotukset yksiselitteisiksi: tarkistus on merkkijonovertailu. Hyväksyntää vaativa työkalu ei suoritu testissä, koska hyväksyjää ei ole, joten tarkista sen käyttö kentällä `tools_attempted`.
 
 ### Raportti
 
