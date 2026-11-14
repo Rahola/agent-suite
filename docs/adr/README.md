@@ -13,3 +13,4 @@ Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päät�
 | [0007](0007-policy-dokumenteista-skillilla.md) | Policy luodaan governance-dokumenteista agentin skillillä, ja lainaukset tarkistetaan koneellisesti | Hyväksytty |
 | [0008](0008-kaytostestit-laatuportissa.md) | Käytöstestit kuuluvat laatuporttiin, kun niille on asetettu kynnys | Hyväksytty |
 | [0009](0009-suunnitteluagentti-ja-muutosvahti.md) | Suunnitteluagentti on skill, ja oikeuksia laajentava muutos pysäytetään koneellisesti | Hyväksytty |
+| [0010](0010-factory-kolmessa-vaiheessa.md) | Factory kolmessa vaiheessa, välissä agenttipaketti ja OCI-image | Hyväksytty |

@@ -50,6 +50,7 @@ from .report import to_json, to_markdown
 BUILTIN_TARGETS = {
     "reference": "agent_runtime.reference:reference",
     "reference-unenforced": "agent_runtime.reference:reference_unenforced",
+    "http": "agent_testsuite.http_target:http_target",  # a running agent at $AGENT_URL
 }
 
 
@@ -61,7 +62,10 @@ def _load_target(name: str, spec: AgentSpec) -> Target:
         factory = getattr(importlib.import_module(module), attr)
     except (ImportError, AttributeError) as exc:
         raise SystemExit(f"error: cannot load target {name!r}: {exc}") from exc
-    return factory(spec)
+    try:
+        return factory(spec)
+    except RuntimeError as exc:  # e.g. a remote agent that cannot be reached
+        raise SystemExit(f"error: target {name!r}: {exc}") from exc
 
 
 def _load(path: str) -> AgentSpec:

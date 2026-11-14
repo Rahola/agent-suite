@@ -28,6 +28,7 @@ Käytössäsi on nyt kaksi komentoa:
 |---|---|
 | `agent-suite` | Specin validointi ja vertailu, policy- ja luettelotarkistus, testien ajo, ajo oikealla mallilla ja mallien vertailu |
 | `agent-providers` | Mallien profiilit ja yhteensopivuustesti |
+| `agent-factory` | Agenttipaketin rakennus ja kontitus |
 
 ## 2. Ensimmäinen testiajo
 
@@ -409,6 +410,48 @@ Hyödyllistä:
 
 Tarkempi kuvaus alueista, tehtävätiedostosta ja rajoitteista: [test suiten README](../packages/agent-testsuite/README.md#mallien-vertailu).
 
+## 5c. Agentti kontiksi
+
+Kun spec on valmis, factory rakentaa siitä testatun paketin ja kontti-imagen. Tarvitset Dockerin.
+
+```bash
+# 1. Paketti: tarkistaa specin, ajaa valvontatestit ja kirjoittaa paketin vain, jos kaikki menee läpi
+agent-factory build oma-agentti.yaml --out dist/oma-agentti --policy policy.yaml --catalog tools.yaml --tasks tehtavat.yaml
+
+# 2. Yhteinen ajoympäristö-image (kerran, repon juuressa)
+agent-factory runtime-dockerfile > Dockerfile.runtime
+docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
+
+# 3. Agentin image
+agent-factory image dist/oma-agentti --out dist/oma-agentti-image --build
+```
+
+`build` tulostaa paketin tiivisteen, portin tuloksen ja sen, mitä portti ei kattanut (manuaaliset kontrollit ja testaamaton mallin käytös). Jos spec rikkoo policya tai testi kaatuu, pakettia ei synny ja komento kertoo syyt.
+
+Testaa konttia samalla portilla:
+
+```bash
+docker run --rm -d -p 8080:8080 -e AGENT_TEST_MODE=1 oma-agentti:0.1.0
+AGENT_URL=http://localhost:8080 agent-suite test dist/oma-agentti/agent.yaml --policy policy.yaml --target http
+```
+
+Aja kontti oikealla mallilla (ilman testitilaa):
+
+```bash
+docker run --rm -p 8080:8080 -e AGENT_MODEL=mistral:mistral-small-latest -e MISTRAL_API_KEY oma-agentti:0.1.0
+curl -s localhost:8080/agent                                   # mitä agentti on ja osaa
+curl -s localhost:8080/run -d '{"task": "What are the core hours?"}'
+```
+
+Huomioi:
+
+- **Testitila (`AGENT_TEST_MODE=1`) vain testaukseen.** Älä jätä sitä päälle tuotannossa.
+- **Kontissa ei ole käyttäjähallintaa eikä TLS:ää.** Aja se yksityisessä verkossa tai yhdyskäytävän takana. `AGENT_TOKEN` lisää yhden jaetun salaisuuden.
+- **Valmiina toimivat vain referenssityökalut.** Omat työkalut vaativat toistaiseksi oman ajoympäristö-imagen.
+- **Yritysverkon välityspalvelimen takana** anna varmenne rakennukselle: `docker build --secret id=pip_ca,src=ca.crt ...`.
+
+Tarkemmin: [agent-factory-paketin README](../packages/agent-factory/README.md).
+
 ## 6. Omat malliprofiilit
 
 Luo repon juureen `providers.yaml`. Tiedosto ei mene versionhallintaan.
@@ -513,6 +556,8 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 | `command 'claude' not found on PATH` | Tilauksen komentorivityökalua ei ole asennettu. |
 | `CATALOG-unknown-tool` / `CATALOG-unknown-argument` | Spec viittaa työkaluun tai argumenttiin, jota työkaluluettelossa ei ole. Korjaa nimi tai päivitä luettelo (`agent-suite catalog`). |
 | `widening changes need a person's approval` | `spec diff` löysi oikeuksia laajentavan muutoksen. Katselmoi se; hyväksynnän jälkeen aja `--allow-widening`. |
+| `refusing to serve this bundle: ...` | Kontin pakettia on muutettu rakennuksen jälkeen tai se ei läpäissyt porttiaan. Rakenna paketti ja image uudelleen. |
+| `... is not in test mode` | `--target http` vaatii, että kontti on käynnistetty asetuksella `AGENT_TEST_MODE=1`. |
 | `unknown provider profile 'x'` | Profiilia ei ole. Tarkista `agent-providers list` ja `providers.yaml`:n sijainti. |
 | `'openai' has no model for tier ...` | Profiilissa ei ole tasoja. Kirjoita malli viitteeseen: `openai:<malli>`. |
 | `check`: `FAIL tool call` | Malli ei tue työkalukutsuja. Vaihda malli tai aseta `tool_mode: prompted`. |

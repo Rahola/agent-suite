@@ -53,3 +53,13 @@ class Trace:
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Trace":
+        return cls(
+            agent=data["agent"],
+            task=data["task"],
+            events=[Event(e["kind"], dict(e["attrs"])) for e in data.get("events", [])],
+            output=data.get("output", ""),
+            model=data.get("model", ""),
+        )

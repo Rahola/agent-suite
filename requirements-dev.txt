@@ -3,4 +3,5 @@
 -e packages/agent-runtime
 -e packages/agent-providers[anthropic]
 -e packages/agent-testsuite
+-e packages/agent-factory
 pytest>=8

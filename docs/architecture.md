@@ -27,6 +27,8 @@
 
 `agent-providers` sisältää mallisovittimet. Ajoympäristö ei tunne sitä: se saa valmiin `ModelProvider`-olion. Test suite lataa sen vain komennoissa, jotka tarvitsevat oikean mallin ([ADR 0004](adr/0004-mallit-profiilien-takana.md)).
 
+`agent-factory` rakentaa specistä agenttipaketin ja kontti-imagen. Se riippuu spec-paketista ja test suitesta ja lataa ajoympäristön sovittimen nimellä. Ajoympäristön HTTP-palvelin (`server.py`) tuo mallisovittimet käynnistyessään, kun malli on määritetty ([ADR 0010](adr/0010-factory-kolmessa-vaiheessa.md)).
+
 `agent-runtime` ja `agent-testsuite` eivät tunne toisiaan. Ne kohtaavat vain sopimuksessa: ajoympäristö tuottaa `Target`-olion ja `Trace`n, ja test suite kuluttaa ne. Komentorivin valmiit kohteet (`reference`) ladataan nimellä ajon aikana, joten test suiten koodi ei tuo ajoympäristöä. Rajat valvoo `tests/test_architecture.py`. Perustelu: [ADR 0003](adr/0003-monorepo-ja-pakettirajat.md).
 
 ## Komponentit
