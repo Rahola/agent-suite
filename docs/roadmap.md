@@ -73,17 +73,24 @@ Lisäksi:
 
 Suunnitelma: [factory/README.md](../factory/README.md).
 
-- [ ] Spec → ajopaketti mallipohjasta (kontti)
-- [ ] IaC-moduuli ensimmäiselle alustalle
+- [ ] Vaihe 1, agentin teko: spec → agenttipaketti (lukitut versiot, tehtävät, testiraportti, tiivisteet)
+- [ ] Vaihe 2, kontitus: agenttipaketti → allekirjoitettu OCI-image yhteisen ajoympäristön päälle
+- [ ] Test suiten kohde, joka testaa konttia HTTP:n yli
+- [ ] Vaihe 3, käyttöönotto: paikallinen Docker Compose
+- [ ] Terraform-moduuli: Google Cloud Run
+- [ ] Terraform-moduuli: Kubernetes
 - [ ] Laatuportti putkessa: deploy vain läpäisseelle
 - [x] Suunnitteluagentti skillinä (`agent-spec-from-need`): tarve → spec, hyväksymistehtävät ja suunnittelumuistio
 - [x] Työkaluluettelo (`kind: ToolCatalog`), `agent-suite catalog` ja `lint --catalog`
 - [x] Muutosvahti `agent-suite spec diff`: oikeuksia laajentava muutos vaatii ihmisen
 - [ ] Työkaluluettelo suoraan MCP-palvelimilta
-- [ ] IaC-moduuli toiselle alustalle
+- [ ] Terraform-moduuli: Azure Container Apps
+- [ ] Selvitys: hallitut agenttialustat (Google, Azure) omana sovitintyyppinään
 - [ ] Jatkuvat evalit tuotannon traceista
 
 ## Vaihe 4: hallinta ja moniagenttisuus
+
+- [ ] Agenttien edustapalvelu: rekisteri, portaali ja yhdyskäytävä ([idea](ideas/agenttiportaali.md))
 
 - [ ] Agenttirekisteri: omistaja, versio, tila, viimeisin testitulos
 - [ ] Agenttien välinen identiteetti ja delegoidut oikeudet
