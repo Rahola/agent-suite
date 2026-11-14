@@ -53,6 +53,7 @@ class CompareReport:
     repeats: int
     runs: list[Run] = field(default_factory=list)
     provenance: dict[str, str] = field(default_factory=dict)
+    thresholds: dict[str, float] = field(default_factory=dict)  # minimum pass rate per behaviour domain
 
     @property
     def domains(self) -> list[str]:
@@ -71,6 +72,21 @@ class CompareReport:
 
     def errors(self, model: str) -> list[Run]:
         return [r for r in self.runs if r.model == model and r.error]
+
+    def meets(self, model: str, domain: str) -> bool | None:
+        """Whether the model clears the domain's threshold. None when no threshold is set."""
+        if domain not in self.thresholds:
+            return None
+        passed, total = self.rate(model, domain)
+        if total == 0 or any(r.domain == domain for r in self.errors(model)):
+            return False
+        return passed / total >= self.thresholds[domain]
+
+    def qualifies(self, model: str) -> bool | None:
+        """True when every domain with a threshold was run and cleared. None without thresholds."""
+        if not self.thresholds:
+            return None
+        return all(self.meets(model, d) for d in self.thresholds)
 
     def efficiency(self, model: str) -> dict[str, float | None]:
         runs = self.select(model)
@@ -93,9 +109,9 @@ class CompareReport:
                 k, n = self.rate(model, domain)
                 lo, hi = wilson(k, n)
                 per_domain[domain or "overall"] = {"passed": k, "runs": n, "rate": k / n if n else None, "ci95": [lo, hi]}
-            summary[model] = {"tool_mode": self.models[model], "results": per_domain,
+            summary[model] = {"tool_mode": self.models[model], "results": per_domain, "qualifies": self.qualifies(model),
                               "efficiency": self.efficiency(model), "errors": len(self.errors(model))}
-        return {"agent": self.agent, "repeats": self.repeats, "provenance": self.provenance,
+        return {"agent": self.agent, "repeats": self.repeats, "provenance": self.provenance, "thresholds": self.thresholds,
                 "cases": [{"id": i, "domain": d, "title": t} for i, d, t in self.cases],
                 "summary": summary, "runs": [asdict(r) for r in self.runs]}
 
@@ -108,8 +124,10 @@ def run_compare(
     repeats: int = 3,
     on_progress: Callable[[int, int, Run], None] | None = None,
     provenance: dict[str, str] | None = None,
+    thresholds: dict[str, float] | None = None,
 ) -> CompareReport:
-    report = CompareReport(agent, {}, [(c.id, c.domain, c.title) for c in cases], repeats, provenance=provenance or {})
+    report = CompareReport(agent, {}, [(c.id, c.domain, c.title) for c in cases], repeats,
+                           provenance=provenance or {}, thresholds=thresholds or {})
     total, done = len(models) * len(cases) * repeats, 0
     for name, factory in models.items():
         for repeat in range(repeats):
@@ -161,6 +179,18 @@ def to_markdown(report: CompareReport) -> str:
     for m in models:
         cells = [_cell(*report.rate(m))] + [_cell(*report.rate(m, d)) for d in report.domains]
         lines.append(f"| {m} | {report.models[m]} | " + " | ".join(cells) + " |")
+
+    if report.thresholds:
+        gated = list(report.thresholds)
+        lines += ["", "## Thresholds", "", "A model qualifies when it clears every threshold. A domain that was not run, or had errors, does not count as cleared.", "",
+                  "| Model | " + " | ".join(f"{d} ≥ {report.thresholds[d]:.0%}" for d in gated) + " | Qualifies |",
+                  "|---|" + "---|" * (len(gated) + 1)]
+        for m in models:
+            cells = []
+            for d in gated:
+                k, n = report.rate(m, d)
+                cells.append(("pass" if report.meets(m, d) else "FAIL") + (f" ({k}/{n})" if n else " (not run)"))
+            lines.append(f"| {m} | " + " | ".join(cells) + f" | {'yes' if report.qualifies(m) else 'NO'} |")
 
     lines += ["", "## Efficiency", "", "| Model | Tokens per run | Tokens per passed run | Steps per run | Median seconds | Errors |", "|---|---|---|---|---|---|"]
     for m in models:

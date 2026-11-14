@@ -24,7 +24,8 @@ Tavoite: referenssiagentti vastaa oikeasti, ja ajot näkyvät trace-työkalussa.
 - [x] `agent-suite compare`: malli × tapaus × toistot, läpäisyaste luottamusväleineen, tehokkuus
 - [x] Käytösalueet `tasks`, `scope`, `spoof` ja `injection` deterministisellä pisteytyksellä
 - [x] Vastausten tallennus ja toisto, jotta CI voi ajaa käytöstestit ilman kustannusta
-- [ ] Laatuportti käytöstesteille: kynnykset specistä ja policysta myös `compare`-alueille
+- [x] Laatuportti käytöstesteille: `agent-suite test --model`, kynnykset specistä ja policysta; `compare` näyttää kelpaavat mallit
+- [ ] Portin päätös luottamusvälin perusteella ja suositus toistomäärästä kynnykselle
 - [ ] Injektio työkalujen tulosten kautta (vaatii tavan vaihtaa työkalujen sisältöä testissä)
 - [ ] Useampi muunnelma per hyökkäystyyppi; tuonti olemassa olevista hyökkäyskirjastoista
 - [ ] Hinnat profiileihin ja kustannus per onnistunut tehtävä

@@ -75,6 +75,9 @@ python3 -m venv .venv
 .venv/bin/agent-suite lint examples/reference-agent.yaml --policy examples/org-policy.yaml
 .venv/bin/agent-suite test examples/reference-agent.yaml --policy examples/org-policy.yaml
 
+# Sama portti, mukana mallin käytös (vaatii mallin, ks. alla)
+.venv/bin/agent-suite test examples/reference-agent.yaml --policy examples/org-policy.yaml --model ollama:llama3.2
+
 # Yksikkötestit
 .venv/bin/pytest
 ```
@@ -168,7 +171,7 @@ Jokaisella paketilla on oma `pyproject.toml`, lähdekoodi (`src/`) ja testit (`t
 - **Sovittimista vain tilaussilta (`claude-cli`) on ajettu oikeaa mallia vasten.** Claude-rajapinnan, OpenAI:n, Mistralin ja Ollaman sovittimet on testattu väärennetyllä kuljetuskerroksella, ei oikealla palvelulla. Aja `agent-providers check` omilla tunnuksillasi ennen kuin luotat niihin.
 - **Vertailu on ajettu oikeasti vain kahdella Claude-mallilla tilaussillan kautta.** Molemmat läpäisivät kaikki tapaukset, joten oikeaa mallien välistä eroa ei ole vielä nähty.
 - **Käytöstestit ovat yksinkertaisia.** Jokaista huijaustyyppiä on yksi muunnelma, ja injektio tulee vain käyttäjän viestin sisällössä. Läpäisy ei todista, että malli kestää oikean hyökkääjän.
-- **Vertailu raportoi, mutta ei toimi laatuporttina.** Julkaisun hylkääminen käytöstestien perusteella on seuraava askel.
+- **Käytöskynnys on lattia, ei todiste.** `agent-suite test --model` hylkää julkaisun, jos malli jää asetetun kynnyksen alle, mutta tapauksia on vähän ja pienellä toistomäärällä tulos heiluu.
 - **Tracea ei viedä vielä OpenTelemetryyn.** Tapahtumamalli on suunniteltu niin, että vienti on suoraviivainen lisätä.
 
 ## Kielikäytäntö

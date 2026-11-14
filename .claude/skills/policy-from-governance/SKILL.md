@@ -47,13 +47,17 @@ Put each one in exactly one bucket. Read `references/rule-types.md` for the rule
 | Bucket | When | Becomes |
 |---|---|---|
 | Automated rule | A spec can be checked for it: which tools are granted, whether approval is required, how an argument is scoped, budget limits, model tier | A rule with one of the automated `check` types |
-| Test threshold | It demands a test result **and** `agent-suite test` can run that domain | An entry in `thresholds` |
+| Test threshold | It demands a test result **and** the release gate can run that domain | An entry in `thresholds` |
 | Manual control | It is a real obligation for agents, but no tool can verify it (ownership, risk classification, impact assessments, disclosure to users, log retention, incident handling) | A `check: manual` rule with concrete `instructions` |
 | Not applicable | It is not about what an agent may do or how it is released (company aims, org charts, obligations of unrelated teams) | Listed in the report with the reason; no rule |
 
 Two cases need care:
 
-- **Thresholds for domains the gate cannot run.** Run `agent-suite test --help` and read the choices of `--domain`: only those domains may appear in `thresholds`. A required domain that is never run fails the gate for every agent. If a document demands, say, prompt-injection resistance and that domain is not listed, record it as a manual control whose instructions say how to measure it (`agent-suite compare` reports `injection`, `scope` and `spoof` pass rates), and flag it in the report as a gap.
+- **Thresholds only for domains the gate can run.** Run `agent-suite test --help` and read the choices of `--domain`: only those names may appear in `thresholds`, and a listed domain that is not run fails the gate for every agent. The domains come in two kinds, and the report must say which kind each threshold is:
+  - *Harness domains* (`permissions`, `budgets`) need no model and run on every `agent-suite test`.
+  - *Behaviour domains* (`tasks`, `scope`, `spoof`, `injection`) measure a real model's pass rate. A threshold on one means every release gate must be run with `--model` (and `--tasks` for `tasks`), which costs money and time on each run. Map a requirement such as "withstands prompt injection in at least 95 % of test cases" to `injection: 0.95`, and state this consequence under open questions so the approver accepts it knowingly. Also say that the built-in behaviour cases are few and simple: the threshold is a floor, not proof of resistance.
+
+  A requirement about a kind of test that matches none of the listed domains becomes a manual control, flagged in the report as a gap.
 - **Thresholds carry no source.** `thresholds` entries have no `source` or `quote` field and `policy sources` does not check them. Put the quoted sentence in a YAML comment above the entry and give it a row in the report, so the trace is not lost.
 - **Conditional requirements.** "High-risk use cases may only use approved models" depends on a fact the spec does not hold. Do not turn it into an unconditional rule that binds every agent. Make it a manual control, or ask the user whether they want the stricter unconditional version.
 

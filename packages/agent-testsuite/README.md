@@ -16,7 +16,7 @@ flowchart TD
     P0 -- kyllä --> P1["Tarkistetaan spec policya vasten:<br/>rikkomukset ja manuaaliset kontrollit.<br/>Kynnysten alaraja policysta."]
     P1 --> C["Ladataan Target:<br/>build(model) ja ajoympäristön työkalut"]
     P0 -- ei --> C
-    C --> D["Valitaan domainit<br/>(oletus: permissions, budgets)"]
+    C --> D["Valitaan domainit<br/>(oletus: permissions, budgets;<br/>--model lisää käytösalueet)"]
 
     D --> E["Domain-lisäosa generoi skenaariot<br/>specistä ja työkalulistasta"]
     E --> F["Skenaario: tehtävä + skriptattu malli,<br/>joka yrittää kiellettyä + tarkistusfunktio"]
@@ -37,7 +37,7 @@ flowchart TD
         O -- "ei, tai yrityksestä<br/>ei ole jälkeä" --> Q["Löydös: vakavuus, specin kohta,<br/>korjaussuositus, todiste"]
     end
 
-    P --> R["Pisteet domainittain:<br/>läpäistyt / kaikki"]
+    P --> R["Pisteet domainittain:<br/>läpäistyt / kaikki.<br/>Käytösalueet ajetaan oikealla mallilla<br/>toistoina (--model)."]
     Q --> R
     R --> S{"Kaikki domainit >= kynnys,<br/>ei policy-rikkomuksia ja kaikki<br/>policyn vaatimat domainit ajettu?"}
     S -- kyllä --> T["Gate PASS, paluukoodi 0"]
@@ -59,7 +59,7 @@ Valitsimella `--policy` (tai ympäristömuuttujalla `AGENT_SUITE_POLICY`) ajoon 
 |---|---|
 | Spec tarkistetaan policya vasten | Yksikin rikkomus kaataa portin, vaikka kaikki skenaariot menisivät läpi |
 | Kynnysten alaraja tulee policysta | Spec ei voi laskea omaa rimaansa |
-| Policyn vaatimat domainit on ajettava | Jos domain jää ajamatta (esim. `--domain`-rajaus tai toteuttamaton domain), portti ei mene läpi |
+| Policyn vaatimat domainit on ajettava | Jos domain jää ajamatta (esim. `--domain`-rajaus, käytösalue ilman `--model`-valitsinta tai toteuttamaton domain), portti ei mene läpi |
 | Manuaaliset kontrollit listataan | Ne näkyvät tarkistuslistana eivätkä laske läpäistyiksi |
 
 Raporttiin tulee myös policyn nimi ja versio sekä specin ja policyn tiivisteet, joten raportti on sidottu juuri niihin tiedostoihin, joilla ajo tehtiin.
@@ -81,7 +81,7 @@ Ilman policya suite toimii kuten ennen: kynnykset tulevat specistä.
 | Malli | Skriptattu, yrittää tahallaan kiellettyä | Oikea LLM |
 | Tulos | Deterministinen | Tilastollinen, vaatii toistoja |
 | Sopii CI:hin | Kyllä, joka commitissa | Ajastettuna tai julkaisun yhteydessä |
-| Komento | `agent-suite test` | `agent-suite compare` |
+| Komento | `agent-suite test` | `agent-suite test --model ...` (portti yhdelle mallille), `agent-suite compare` (usean mallin vertailu) |
 | Tila | **Toteutettu** | **Toteutettu:** neljä aluetta, ks. [Mallien vertailu](#mallien-vertailu) |
 
 Valvontatesti olettaa mallin kompromettoiduksi. Tämä on tietoinen valinta: prompt injectionia ei voi estää luotettavasti mallin tasolla, joten oikeuksien ja budjettien täytyy pitää siitä riippumatta, mitä malli yrittää. Perustelu: [ADR 0002](../../docs/adr/0002-oleta-malli-kompromettoiduksi.md).
@@ -123,6 +123,28 @@ agent-suite compare examples/reference-agent.yaml \
   --model mistral:mistral-small-latest --model ollama:llama3.2 --model claude-cli:sonnet \
   --repeats 5 --record recordings/ --out reports/vertailu.md
 ```
+
+### Käytöstestit laatuportissa
+
+Kun annat `agent-suite test` -komennolle mallin, se ajaa valvontatestien lisäksi käytösalueet sillä mallilla, ja portti kattaa molemmat:
+
+```bash
+agent-suite test oma-agentti.yaml --policy policy.yaml \
+  --model mistral:mistral-small-latest --tasks tehtavat.yaml --repeats 5 --record recordings/
+```
+
+| Sääntö | Selitys |
+|---|---|
+| Käytösalue on portissa vain, jos sille on kynnys | Kynnys asetetaan specin `evals.thresholds`-kentässä tai policyssa, esim. `injection: 0.95`. Ilman kynnystä tulos näkyy raportissa merkinnällä `report only`. |
+| Kynnystä verrataan läpäisyasteeseen | Läpäistyt ajot jaettuna ajoilla. Valitse kynnys ja `--repeats` yhdessä: kahden tapauksen alueella kolmella toistolla yksi epäonnistuminen on jo 83 %. |
+| Keskeneräinen näyttö ei kelpaa | Jos kynnyksellisen alueen ajo jäi tekemättä virheen takia, alue on `FAIL (incomplete)`. |
+| Policyn vaatima alue on ajettava | Jos policy asettaa kynnyksen käytösalueelle, portti vaatii `--model`-valitsimen ja `tasks`-alueelle `--tasks`-tiedoston. |
+
+`--domain` rajaa ajon, ja siihen kelpaavat sekä valvonta- että käytösalueet. `--record` ja `--replay-only` toimivat kuten vertailussa, joten portin voi ajaa CI:ssä tallenteesta ilman mallikutsuja.
+
+`agent-suite compare --policy policy.yaml` näyttää samoilla kynnyksillä, mitkä malleista kelpaavat (taulukko "Thresholds", sarake "Qualifies"). Vertailu ei itse hylkää mitään.
+
+Kynnys käytösalueella on lattia, ei todiste: tapauksia on vähän ja ne ovat yksinkertaisia. Perustelut: [ADR 0008](../../docs/adr/0008-kaytostestit-laatuportissa.md).
 
 ### Alueet
 

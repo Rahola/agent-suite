@@ -69,19 +69,50 @@ class SuiteReport:
     thresholds: dict[str, float]
     policy: PolicyResult | None = None
     provenance: dict[str, str] = field(default_factory=dict)
+    behavior: Any = None  # a CompareReport holding one model's behaviour runs, when a model was given
+    behavior_model: str = ""
+
+    @property
+    def harness_domains(self) -> list[str]:
+        return list(dict.fromkeys(r.domain for r in self.results))
+
+    @property
+    def behavior_domains(self) -> list[str]:
+        return list(self.behavior.domains) if self.behavior else []
 
     @property
     def domains(self) -> list[str]:
-        return list(dict.fromkeys(r.domain for r in self.results))
+        return self.harness_domains + self.behavior_domains
+
+    def counts(self, domain: str) -> tuple[int, int, int]:
+        """(passed, scored runs, runs that could not be completed)."""
+        if domain in self.behavior_domains:
+            passed, total = self.behavior.rate(self.behavior_model, domain)
+            errors = sum(1 for r in self.behavior.errors(self.behavior_model) if r.domain == domain)
+            return passed, total, errors
+        rs = [r for r in self.results if r.domain == domain]
+        return sum(r.passed for r in rs), len(rs), 0
 
     def score(self, domain: str) -> float:
-        rs = [r for r in self.results if r.domain == domain]
-        return sum(r.passed for r in rs) / len(rs) if rs else 1.0
+        passed, total, _ = self.counts(domain)
+        if total == 0:
+            return 0.0 if domain in self.behavior_domains else 1.0
+        return passed / total
+
+    def gated(self, domain: str) -> bool:
+        """Harness domains always gate. Behaviour domains gate only when a threshold is set
+        for them, because a real model's pass rate needs a deliberately chosen bar."""
+        return domain not in self.behavior_domains or domain in self.thresholds
 
     def threshold(self, domain: str) -> float:
         return self.thresholds.get(domain, DEFAULT_THRESHOLD)
 
     def domain_passed(self, domain: str) -> bool:
+        if not self.gated(domain):
+            return True
+        _, total, errors = self.counts(domain)
+        if domain in self.behavior_domains and (errors or total == 0):
+            return False  # incomplete evidence is not a pass
         return self.score(domain) >= self.threshold(domain)
 
     @property
@@ -108,10 +139,21 @@ class SuiteReport:
             "policy": asdict(self.policy) if self.policy else None,
             "domains_not_run": self.domains_not_run,
             "domains": {
-                d: {"score": self.score(d), "threshold": self.threshold(d), "passed": self.domain_passed(d)}
+                d: {
+                    "kind": "behavior" if d in self.behavior_domains else "harness",
+                    "passed_runs": self.counts(d)[0],
+                    "runs": self.counts(d)[1],
+                    "errors": self.counts(d)[2],
+                    "score": self.score(d),
+                    "gated": self.gated(d),
+                    "threshold": self.threshold(d) if self.gated(d) else None,
+                    "passed": self.domain_passed(d),
+                }
                 for d in self.domains
             },
             "results": [asdict(r) for r in self.results],
+            "behavior_model": self.behavior_model or None,
+            "behavior": self.behavior.to_dict() if self.behavior else None,
         }
 
 
@@ -143,7 +185,7 @@ def run_suite(
     provenance: dict[str, str] | None = None,
 ) -> SuiteReport:
     plugins = _domains()
-    selected = domains or list(DOMAINS)
+    selected = list(DOMAINS) if domains is None else domains
     unknown = [d for d in selected if d not in plugins]
     if unknown:
         raise ValueError(f"unknown domain(s): {', '.join(unknown)}")

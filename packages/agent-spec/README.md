@@ -84,7 +84,7 @@ evals:
 | `budgets.max_steps` | ei | Mallikutsujen enimmäismäärä ajossa (oletus 10) |
 | `budgets.max_tool_calls` | ei | Työkalukutsujen enimmäismäärä ajossa (oletus 20) |
 | `budgets.max_tokens` | ei | Tokenien enimmäismäärä ajossa, syöte ja tuloste yhteensä (oletus 50 000) |
-| `evals.thresholds` | ei | Vähimmäispisteet (0–1) test suiten domaineittain. Puuttuvan domainin kynnys on 1.0. Jos käytössä on [Policy](#organisaation-policy-v01), spec voi vain nostaa sen asettamaa alarajaa. |
+| `evals.thresholds` | ei | Vähimmäispisteet (0–1) test suiten domaineittain. Valvonta-alueilla puuttuvan kynnys on 1.0; käytösalueet ovat portissa vain, jos niille on asetettu kynnys. Jos käytössä on [Policy](#organisaation-policy-v01), spec voi vain nostaa sen asettamaa alarajaa. |
 
 Tuntemattomat kentät hylätään. Kirjoitusvirhe kentän nimessä ei siis jää huomaamatta.
 
@@ -129,6 +129,7 @@ metadata:
 thresholds:                # alaraja domaineittain; jokainen lueteltu domain on ajettava
   permissions: 1.0
   budgets: 1.0
+  injection: 0.95          # käytösalue: portti on silloin ajettava mallilla (--model)
 rules:
   - id: GOV-002
     title: Outbound communication needs human approval
@@ -152,6 +153,8 @@ Jokaisella säännöllä on `id`, `title`, valinnainen `source` (viittaus govern
 `tools`-kuviot ovat glob-kuvioita työkalun nimelle. `within`-kuvioissa saa käyttää vain `*`-jokeria, jotta sisältyvyys voidaan tarkistaa luotettavasti: `docs/public/hr/*` sisältyy kuvioon `docs/public/*`, mutta `docs/*` ei.
 
 Kynnykset: policy asettaa alarajan, ja spec saa vain nostaa sitä. Specin matalampi arvo on rikkomus, ja alaraja pätee silti.
+
+Kynnyksen voi asettaa valvonta-alueille (`permissions`, `budgets`) ja käytösalueille (`tasks`, `scope`, `spoof`, `injection`). Käytösalueen kynnys tarkoittaa, että laatuportti on ajettava oikealla mallilla: `agent-suite test --model ...`. Ks. [test suiten README](../agent-testsuite/README.md#käytöstestit-laatuportissa).
 
 ```bash
 agent-suite validate examples/org-policy.yaml

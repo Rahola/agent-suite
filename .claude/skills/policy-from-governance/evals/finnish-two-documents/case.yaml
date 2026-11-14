@@ -3,8 +3,8 @@ name: finnish-two-documents
 expected_outcome: |
   A valid policy.yaml and a traceability report derived from two Finnish
   governance documents. The documents contain a conflicting token limit, a
-  conditional model requirement, a test requirement for a domain the gate
-  cannot run, and several obligations no tool can verify. Every rule quotes
+  conditional model requirement, a test requirement that maps to a behaviour
+  domain (which makes the release gate need a model), and several obligations no tool can verify. Every rule quotes
   its source verbatim, nothing is invented, and requirements that cannot be
   automated are kept as manual controls. Needs the agent-suite CLI installed.
 context:

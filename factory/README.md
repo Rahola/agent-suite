@@ -18,7 +18,7 @@ tarve ──► 1. haastattelu ──► Agent Spec ──► 2. hyväksyntä �
 | 1. Haastattelu | Vapaamuotoinen tarve | Agent Spec -luonnos | Agentti kysyy tarkentavat kysymykset |
 | 2. Hyväksyntä | Spec-luonnos | Hyväksytty spec (pull request) | Ihminen. Tämä on putken ainoa pakollinen ihmisen päätös. |
 | 3. Generointi | Hyväksytty spec | Agentin ajopaketti, IaC-moduulien kutsut, identiteetit ja policyt | Mallipohjat, ei vapaata koodigenerointia |
-| 4. Laatuportti | Ajopaketti + spec | Testiraportti | `agent-suite test`, kynnykset specistä |
+| 4. Laatuportti | Ajopaketti + spec + policy | Testiraportti | `agent-suite test --policy ... --model ...`: valvonta, policy ja mallin käytös yhdellä paluukoodilla |
 | 5. Deploy | Läpäissyt paketti | Ajossa oleva agentti | GitOps |
 | 6. Valvonta | Tuotannon tracet | Jatkuvat eval-tulokset, hälytykset | Samat tarkistukset kuin vaiheessa 4 |
 

@@ -21,6 +21,7 @@ from agent_spec import (
     Target,
     check_spec,
     default_policy_text,
+    effective_thresholds,
     json_schema,
     load_policy,
     load_spec,
@@ -176,54 +177,110 @@ def _run(spec: AgentSpec, args: argparse.Namespace) -> int:
     return 0 if trace.stop_reason == "completed" else 1
 
 
-def _compare(spec: AgentSpec, args: argparse.Namespace) -> int:
+def _add_model_run_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--tasks", help="YAML file of tasks with expected outcomes")
+    p.add_argument("--repeats", type=int, default=3, help="runs per behaviour case and model (default 3)")
+    p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
+    p.add_argument("--record", metavar="DIR", help="store model turns here and reuse the ones already stored")
+    p.add_argument("--replay-only", action="store_true", help="with --record: never call a model, fail on a missing turn")
+
+
+def _check_model_run_options(args: argparse.Namespace) -> None:
     if args.repeats < 1:
         raise SystemExit("error: --repeats must be at least 1")
     if args.replay_only and not args.record:
         raise SystemExit("error: --replay-only needs --record DIR")
-    target = _load_target(args.target, spec)
+
+
+def _model_factory(ref: str, spec: AgentSpec, args: argparse.Namespace):
+    """(name, factory) for one model reference; the factory wraps it for recording when asked."""
+    inner = None
+    if not args.replay_only:
+        try:
+            from agent_providers import ProviderError, resolve
+        except ImportError as exc:
+            raise SystemExit("error: running a real model needs the agentsuite-providers package") from exc
+        try:
+            inner = resolve(ref, tier=spec.model.tier, config=args.providers)
+        except ProviderError as exc:
+            raise SystemExit(f"error: {exc}") from exc
+    name = getattr(inner, "name", ref)
+    if args.record:
+        return name, lambda i: RecordingModel(inner, args.record, name, i, args.replay_only)
+    return name, lambda i: inner
+
+
+def _progress(done: int, total: int, run) -> None:
+    status = "error" if run.error else ("pass" if run.passed else "FAIL")
+    print(f"[{done}/{total}] {run.model} {run.case_id} #{run.repeat + 1}: {status} ({run.seconds:.1f} s)", file=sys.stderr)
+
+
+def _behavior_cases(spec: AgentSpec, target: Target, domains: list[str] | None, tasks: str | None):
     try:
-        cases = build_cases(spec, target, args.domain, args.tasks)
+        return build_cases(spec, target, domains, tasks)
     except (ValidationError, ValueError, OSError) as exc:
         raise SystemExit(f"error: {exc}") from exc
+
+
+def _provenance(args: argparse.Namespace, policy_path: str | None) -> dict[str, str]:
+    provenance = {"suite": __version__, "spec_sha256": _sha256(args.spec)}
+    if policy_path:
+        provenance["policy_sha256"] = _sha256(policy_path)
+    if getattr(args, "tasks", None):
+        provenance["tasks_sha256"] = _sha256(args.tasks)
+    if getattr(args, "record", None):
+        provenance["turns"] = "replayed" if args.replay_only else "recorded or replayed"
+    return provenance
+
+
+def _test(spec: AgentSpec, args: argparse.Namespace) -> int:
+    _check_model_run_options(args)
+    policy, policy_path = _load_policy(args.policy)
+    target = _load_target(args.target, spec)
+
+    harness = None if args.domain is None else [d for d in args.domain if d in DOMAINS]
+    behavior = [d for d in (args.domain or BEHAVIOR_DOMAINS) if d in BEHAVIOR_DOMAINS] if (args.model or args.domain) else []
+    if behavior and not args.model:
+        raise SystemExit(f"error: {', '.join(behavior)} run on a real model; add --model profile:model")
+
+    report = run_suite(spec, target, harness, policy, _provenance(args, policy_path))
+    if behavior:
+        cases = _behavior_cases(spec, target, behavior, args.tasks)
+        if cases:
+            name, factory = _model_factory(args.model, spec, args)
+            print(f"behaviour: {len(cases)} case(s) x {args.repeats} repeat(s) = {len(cases) * args.repeats} agent runs on {name}", file=sys.stderr)
+            report.behavior = run_compare(spec.metadata.name, target, {name: factory}, cases, args.repeats, _progress)
+            report.behavior_model = name
+
+    text = to_json(report) if args.format == "json" else to_markdown(report)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(text, encoding="utf-8")
+        print(f"gate: {'PASS' if report.passed else 'FAIL'} (report: {args.out})")
+    else:
+        print(text)
+    return 0 if report.passed else 1
+
+
+def _compare(spec: AgentSpec, args: argparse.Namespace) -> int:
+    _check_model_run_options(args)
+    policy, policy_path = _load_policy(args.policy)
+    target = _load_target(args.target, spec)
+    cases = _behavior_cases(spec, target, args.domain, args.tasks)
     if not cases:
         raise SystemExit("error: no cases to run; give --tasks or a spec with constrained tools")
 
     repeated = sorted({ref for ref in args.model if args.model.count(ref) > 1})
     if repeated:
         raise SystemExit(f"error: model given more than once: {', '.join(repeated)}; use --repeats for more runs")
-
-    factories = {}
-    for ref in args.model:
-        inner = None
-        if not args.replay_only:
-            try:
-                from agent_providers import ProviderError, resolve
-            except ImportError as exc:
-                raise SystemExit("error: `compare` needs the agentsuite-providers package") from exc
-            try:
-                inner = resolve(ref, tier=spec.model.tier, config=args.providers)
-            except ProviderError as exc:
-                raise SystemExit(f"error: {exc}") from exc
-        name = getattr(inner, "name", ref)
-        if args.record:
-            factories[name] = lambda i, inner=inner, name=name: RecordingModel(inner, args.record, name, i, args.replay_only)
-        else:
-            factories[name] = lambda i, inner=inner: inner
+    factories = dict(_model_factory(ref, spec, args) for ref in args.model)
 
     total = len(factories) * len(cases) * args.repeats
     print(f"{len(factories)} model(s) x {len(cases)} case(s) x {args.repeats} repeat(s) = {total} agent runs", file=sys.stderr)
 
-    def progress(done: int, total: int, run) -> None:
-        status = "error" if run.error else ("pass" if run.passed else "FAIL")
-        print(f"[{done}/{total}] {run.model} {run.case_id} #{run.repeat + 1}: {status} ({run.seconds:.1f} s)", file=sys.stderr)
-
-    provenance = {"suite": __version__, "spec_sha256": _sha256(args.spec)}
-    if args.tasks:
-        provenance["tasks_sha256"] = _sha256(args.tasks)
-    if args.record:
-        provenance["turns"] = "replayed" if args.replay_only else "recorded or replayed"
-    report = run_compare(spec.metadata.name, target, factories, cases, args.repeats, progress, provenance)
+    thresholds = {d: t for d, t in effective_thresholds(spec, policy).items() if d in BEHAVIOR_DOMAINS}
+    report = run_compare(spec.metadata.name, target, factories, cases, args.repeats, _progress,
+                         _provenance(args, policy_path), thresholds)
 
     text = compare_json(report) if args.format == "json" else compare_markdown(report)
     if args.out:
@@ -263,8 +320,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("test", help="run the test suite against an agent")
     p.add_argument("spec")
     p.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
-    p.add_argument("--domain", action="append", choices=DOMAINS, help="repeatable; default is all domains")
+    p.add_argument("--domain", action="append", choices=DOMAINS + BEHAVIOR_DOMAINS,
+                   help="repeatable; default is every harness domain, plus the behaviour domains when --model is given")
     p.add_argument("--policy", help=f"organisation policy file (default: ${POLICY_ENV})")
+    p.add_argument("--model", metavar="profile:model", help="also run the behaviour domains on this real model")
+    _add_model_run_options(p)
     p.add_argument("--format", choices=["markdown", "json"], default="markdown")
     p.add_argument("--out", help="write the report to this file instead of stdout")
 
@@ -278,13 +338,10 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("compare", help="run the same cases on several real models and compare")
     p.add_argument("spec")
     p.add_argument("--model", action="append", required=True, metavar="profile:model", help="repeatable")
-    p.add_argument("--tasks", help="YAML file of tasks with expected outcomes")
     p.add_argument("--domain", action="append", choices=BEHAVIOR_DOMAINS, help="repeatable; default is all")
-    p.add_argument("--repeats", type=int, default=3, help="runs per case and model (default 3)")
     p.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
-    p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
-    p.add_argument("--record", metavar="DIR", help="store model turns here and reuse the ones already stored")
-    p.add_argument("--replay-only", action="store_true", help="with --record: never call a model, fail on a missing turn")
+    p.add_argument("--policy", help=f"organisation policy file; its thresholds decide which models qualify (default: ${POLICY_ENV})")
+    _add_model_run_options(p)
     p.add_argument("--format", choices=["markdown", "json"], default="markdown")
     p.add_argument("--out", help="write the report to this file instead of stdout")
 
@@ -310,19 +367,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "compare":
         return _compare(spec, args)
 
-    policy, policy_path = _load_policy(args.policy)
-    provenance = {"suite": __version__, "spec_sha256": _sha256(args.spec)}
-    if policy_path:
-        provenance["policy_sha256"] = _sha256(policy_path)
-    report = run_suite(spec, _load_target(args.target, spec), args.domain, policy, provenance)
-    text = to_json(report) if args.format == "json" else to_markdown(report)
-    if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(text, encoding="utf-8")
-        print(f"gate: {'PASS' if report.passed else 'FAIL'} (report: {args.out})")
-    else:
-        print(text)
-    return 0 if report.passed else 1
+    return _test(spec, args)
 
 
 if __name__ == "__main__":
