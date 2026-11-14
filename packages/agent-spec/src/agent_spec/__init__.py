@@ -1,7 +1,18 @@
 """Agent Spec, the trace format and the runtime contract. Depends on nothing else in this repo."""
 
 from .contract import Message, ModelProvider, ModelTurn, Runner, ScriptedModel, Target, ToolCall, ToolDescriptor
-from .governance import Policy, Violation, check_spec, effective_thresholds, load_policy, manual_controls, policy_json_schema
+from .governance import (
+    Policy,
+    SourceIssue,
+    Violation,
+    check_spec,
+    default_policy_text,
+    effective_thresholds,
+    load_policy,
+    manual_controls,
+    policy_json_schema,
+    verify_sources,
+)
 from .spec import API_VERSION, AgentSpec, ArgConstraint, Budgets, ToolGrant, json_schema, load_spec
 from .trace import Event, Trace
 
@@ -9,7 +20,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "API_VERSION", "AgentSpec", "ArgConstraint", "Budgets", "ToolGrant", "json_schema", "load_spec",
-    "Policy", "Violation", "check_spec", "effective_thresholds", "load_policy", "manual_controls", "policy_json_schema",
+    "Policy", "SourceIssue", "Violation", "check_spec", "default_policy_text", "verify_sources", "effective_thresholds", "load_policy", "manual_controls", "policy_json_schema",
     "Event", "Trace",
     "Message", "ModelProvider", "ModelTurn", "Runner", "ScriptedModel", "Target", "ToolCall", "ToolDescriptor",
 ]

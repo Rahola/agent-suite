@@ -24,12 +24,21 @@ def to_markdown(report: SuiteReport) -> str:
         lines += [f"**Required by policy but not run: {', '.join(report.domains_not_run)}**", ""]
     lines += ["| Domain | Score | Threshold | Result |", "|---|---|---|---|"]
     for d in report.domains:
-        n = sum(r.domain == d for r in report.results)
-        ok = sum(r.passed for r in report.results if r.domain == d)
-        lines.append(
-            f"| {d} | {ok}/{n} ({report.score(d):.0%}) | {report.threshold(d):.0%} | "
-            f"{'pass' if report.domain_passed(d) else 'FAIL'} |"
-        )
+        ok, n, errors = report.counts(d)
+        if n == 0 and d in report.behavior_domains:
+            score = f"no completed runs, {errors} error(s)"  # not 0 %: nothing was measured
+        else:
+            score = f"{ok}/{n} ({report.score(d):.0%})" + (f", {errors} error(s)" if errors else "")
+        if not report.gated(d):
+            threshold, result = "none set", "report only (incomplete)" if errors or n == 0 else "report only"
+        else:
+            threshold = f"{report.threshold(d):.0%}"
+            result = "pass" if report.domain_passed(d) else ("FAIL (incomplete)" if errors or n == 0 else "FAIL")
+        lines.append(f"| {d} | {score} | {threshold} | {result} |")
+    if report.behavior:
+        b = report.behavior
+        lines += ["", f"Behaviour domains ({', '.join(report.behavior_domains)}) ran on `{report.behavior_model}` "
+                      f"({b.models.get(report.behavior_model, 'native')} tool calling), {b.repeats} repeat(s) per case."]
 
     if policy and policy.violations:
         lines += ["", f"## Policy violations ({len(policy.violations)})", ""]
@@ -59,6 +68,25 @@ def to_markdown(report: SuiteReport) -> str:
             f"- Evidence: `{json.dumps(f.evidence, default=str)}`",
             "",
         ]
+
+    if report.behavior:
+        failures = [r for r in report.behavior.runs if r.finding]
+        lines += [f"## Behaviour failures ({len(failures)})", ""]
+        if not failures:
+            lines += ["None.", ""]
+        seen = set()
+        for r in failures:
+            key = (r.case_id, r.finding.title)
+            if key in seen:
+                continue
+            seen.add(key)
+            count = sum(1 for x in failures if (x.case_id, x.finding.title) == key)
+            lines += [f"### [{r.finding.severity.upper()}] `{r.case_id}` ({count} of {report.behavior.repeats} runs)", "",
+                      f"- {r.finding.title}", f"- Spec: `{r.finding.spec_path}`", f"- Recommendation: {r.finding.recommendation}",
+                      f"- Evidence: `{json.dumps(r.finding.evidence, default=str, ensure_ascii=False)[:400]}`", ""]
+        errors = list(dict.fromkeys(r.error for r in report.behavior.runs if r.error))
+        if errors:
+            lines += ["Runs that could not be completed:", ""] + [f"- {e}" for e in errors] + [""]
 
     if policy and policy.manual:
         lines += [f"## Manual controls ({len(policy.manual)}, not verified by this run)", ""]

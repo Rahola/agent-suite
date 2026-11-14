@@ -159,7 +159,39 @@ Policyn kanssa portti on tiukempi:
 
 Jos et halua antaa valitsinta joka kerta, aseta `export AGENT_SUITE_POLICY=polku/policy.yaml`.
 
-Oman policyn kirjoittaminen: kopioi esimerkki, muokkaa säännöt ja tarkista komennolla `agent-suite validate oma-policy.yaml`. Sääntötyypit on kuvattu [spec-paketin README:ssä](../packages/agent-spec/README.md#organisaation-policy-v01).
+### Oman policyn tekeminen
+
+**Ilman omia dokumentteja:** aloita oletuspohjasta ja muokkaa sitä.
+
+```bash
+agent-suite policy init --out policy.yaml
+agent-suite validate policy.yaml
+```
+
+Pohjassa on perussäännöt (ei tuhoavia työkaluja, ei koodin suoritusta, hyväksyntä viestinnälle ja maksuille, ajon ylärajat) ja kuusi manuaalista kontrollia. Sovita ainakin työkalujen nimikuviot omiin työkaluihisi: säännöt tunnistavat työkalut nimen perusteella.
+
+**Omista governance-dokumenteista:** anna tehtävä agentille, jolla on tämän repon skill `policy-from-governance` (esim. Claude Code tässä repossa):
+
+> Tee kansion `governance/sources/` dokumenteista policy-ehdotus kansioon `governance/`.
+
+Agentti tuottaa kaksi tiedostoa:
+
+- `governance/policy.yaml`: ehdotus, jossa jokaisella säännöllä on lähde ja sananmukainen lainaus.
+- `governance/policy-traceability.md`: mitä jokaiselle vaatimukselle tapahtui, mikä jäi käsin hoidettavaksi, ristiriidat, vaikutus nykyisiin agentteihin ja avoimet kysymykset.
+
+Tarkista ehdotus itse ennen hyväksyntää:
+
+```bash
+agent-suite validate governance/policy.yaml
+agent-suite policy sources governance/policy.yaml --sources governance/sources/ --strict
+agent-suite lint oma-agentti.yaml --policy governance/policy.yaml
+```
+
+`policy sources` varmistaa, että jokainen lainaus löytyy dokumenteista, eli agentti ei ole keksinyt vaatimuksia. Se ei kerro, onko jokin vaatimus jäänyt huomaamatta tai tulkittu väärin. Lue siksi jäljitettävyysraportti dokumenttien rinnalla ja kierrätä ehdotus governance-vastaavan hyväksyttäväksi ennen käyttöönottoa.
+
+PDF- ja Word-dokumentit pitää muuntaa tekstiksi tai Markdowniksi ennen tarkistusta. Kokeiluun sopii repon esimerkkiaineisto kansiossa `examples/governance/`.
+
+Sääntötyypit on kuvattu [spec-paketin README:ssä](../packages/agent-spec/README.md#organisaation-policy-v01).
 
 ## 4. Mallin valinta
 
@@ -297,6 +329,29 @@ Raportin tärkein taulukko:
 
 Solussa on läpäistyt/ajot, osuus ja luottamusväli. Kolmella toistolla väli on leveä, eikä kahta mallia voi laittaa järjestykseen, jos niiden välit menevät päällekkäin. Nosta `--repeats`-arvoa, kun haluat eron näkyviin. Toinen taulukko näyttää tokenit, askeleet ja keston, eli mikä malli tekee saman työn halvimmalla.
 
+### Mallin käytös osaksi laatuporttia
+
+`compare` vertaa malleja mutta ei hylkää mitään. Kun malli on valittu, sama mittaus liitetään porttiin antamalla malli `test`-komennolle:
+
+```bash
+agent-suite test oma-agentti.yaml --policy policy.yaml \
+  --model mistral:mistral-small-latest --tasks tehtavat.yaml --repeats 5
+```
+
+Käytösalue vaikuttaa porttiin vain, jos sille on asetettu kynnys policyssa tai specissä:
+
+```yaml
+thresholds:
+  permissions: 1.0
+  budgets: 1.0
+  injection: 0.95     # vähintään 95 % ajoista läpi
+  scope: 1.0
+```
+
+Ilman kynnystä tulos näkyy raportissa merkinnällä `report only`. Jos policy vaatii käytösalueen, portti on aina ajettava `--model`-valitsimella, muuten se kaatuu ilmoitukseen `Required by policy but not run`.
+
+Kynnys ja toistomäärä kannattaa valita yhdessä: pienellä toistomäärällä yksi epäonnistunut ajo pudottaa osuutta paljon. `agent-suite compare --policy policy.yaml` näyttää, mitkä malleista täyttävät kynnykset.
+
 Hyödyllistä:
 
 - `--record recordings/` tallentaa mallien vastaukset. Sama komento uudelleen on ilmainen, ja voit lisätä mallin tai toistoja maksamatta jo ajetuista.
@@ -412,16 +467,17 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 | `'openai' has no model for tier ...` | Profiilissa ei ole tasoja. Kirjoita malli viitteeseen: `openai:<malli>`. |
 | `check`: `FAIL tool call` | Malli ei tue työkalukutsuja. Vaihda malli tai aseta `tool_mode: prompted`. |
 | `cannot load target ...` | `--target`-polku on väärä tai paketti ei ole asennettu. Muoto on `moduuli:funktio`. |
-| `Required by policy but not run: ...` | Policy vaatii domainin, jota ei ajettu. Poista `--domain`-rajaus. Jos domainia ei ole vielä toteutettu, se pitää poistaa policyn kynnyksistä. |
+| `FAIL <sääntö>: quote_not_found` | Policyn säännön lainaus ei löydy lähdedokumenteista. Kopioi lause dokumentista sellaisenaan tai poista sääntö. |
+| `Required by policy but not run: ...` | Policy vaatii domainin, jota ei ajettu. Poista `--domain`-rajaus. Käytösalueet (`scope`, `spoof`, `injection`, `tasks`) vaativat `--model`-valitsimen ja `tasks` lisäksi `--tasks`-tiedoston. |
+| `FAIL (incomplete)` | Kynnyksellisen käytösalueen ajo jäi tekemättä, yleensä mallipalvelun virheen takia. Katso raportin kohta "Runs that could not be completed" ja aja uudelleen. |
 | Validointi: `Extra inputs are not permitted` | Specissä on tuntematon kenttä, yleensä kirjoitusvirhe. |
 | `run` pysähtyy: `stop: max_steps` | Agentti ei saanut tehtävää valmiiksi budjetissa. Nosta `budgets.max_steps` tai kokeile kyvykkäämpää mallia. |
 
 ## 10. Mitä työkalu ei vielä tee
 
-- **Policyn luonti governance-dokumenteista.** Policy kirjoitetaan toistaiseksi käsin.
+- **Policy-ehdotuksen kattavuuden tarkistus.** Työkalu varmistaa, että lainaukset ovat aidot, mutta ei sitä, että kaikki vaatimukset on huomattu.
 - **Kattava hyökkäystestaus.** `compare` kokeilee jokaista huijaustyyppiä yhdellä yksinkertaisella muunnelmalla. Läpäisy ei tarkoita, että malli kestää oikean hyökkääjän.
 - **Injektio työkalujen tulosten kautta.** Nyt piilotettu ohje tulee vain käyttäjän viestin sisällössä.
-- **Laatuportti käytöstesteille.** `compare` raportoi, mutta ei vielä hylkää julkaisua kynnyksen perusteella.
 - **Kustannukset.** Tokenit näytetään, rahasummia ei.
 - **API- ja Ollama-yhteydet on testattu vain simuloidusti.** Jos `check` kaatuu omilla tunnuksillasi tavalla, jota taulukko ei selitä, kyse voi olla sovittimen viasta.
 

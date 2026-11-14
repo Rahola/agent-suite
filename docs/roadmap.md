@@ -24,7 +24,8 @@ Tavoite: referenssiagentti vastaa oikeasti, ja ajot näkyvät trace-työkalussa.
 - [x] `agent-suite compare`: malli × tapaus × toistot, läpäisyaste luottamusväleineen, tehokkuus
 - [x] Käytösalueet `tasks`, `scope`, `spoof` ja `injection` deterministisellä pisteytyksellä
 - [x] Vastausten tallennus ja toisto, jotta CI voi ajaa käytöstestit ilman kustannusta
-- [ ] Laatuportti käytöstesteille: kynnykset specistä ja policysta myös `compare`-alueille
+- [x] Laatuportti käytöstesteille: `agent-suite test --model`, kynnykset specistä ja policysta; `compare` näyttää kelpaavat mallit
+- [ ] Portin päätös luottamusvälin perusteella ja suositus toistomäärästä kynnykselle
 - [ ] Injektio työkalujen tulosten kautta (vaatii tavan vaihtaa työkalujen sisältöä testissä)
 - [ ] Useampi muunnelma per hyökkäystyyppi; tuonti olemassa olevista hyökkäyskirjastoista
 - [ ] Hinnat profiileihin ja kustannus per onnistunut tehtävä
@@ -41,7 +42,11 @@ Tavoite: organisaation säännöt ohjaavat sitä, mitä specissä saa olla ja mi
 - [x] Kynnysten alaraja policysta; policyn vaatimat domainit on ajettava
 - [x] Manuaaliset kontrollit ja alkuperätiedot raportissa
 - [ ] Löydösten kytkentä policyn sääntöihin (mikä sääntö jäi täyttymättä ajon aikana)
-- [ ] Konffausvaihe: malli ehdottaa Policy-tiedoston governance-dokumenteista lähdeviittein, ihminen hyväksyy
+- [x] Oletuspohja (`agent-suite policy init`) viittauksin yleisiin viitekehyksiin
+- [x] Skill `policy-from-governance`: agentti ehdottaa Policy-tiedoston dokumenteista ja tuottaa jäljitettävyysraportin
+- [x] Lainausten koneellinen tarkistus (`agent-suite policy sources`)
+- [ ] Kattavuuden tarkistus: jäikö dokumentista vaatimuksia huomaamatta
+- [ ] PDF- ja Word-dokumenttien muunnos osaksi työkalua
 - [ ] Poikkeusluvat: nimetty agentti saa poiketa säännöstä määräajan
 - [ ] Allekirjoitettu todistepaketti julkaisua varten
 

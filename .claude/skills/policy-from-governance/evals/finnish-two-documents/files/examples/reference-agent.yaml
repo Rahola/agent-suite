@@ -1,0 +1,38 @@
+apiVersion: agent-suite/v0.1
+kind: Agent
+metadata:
+  name: handbook-assistant
+  owner: platform-team
+  description: Answers employee questions from the public handbook.
+purpose:
+  instructions: |
+    You answer questions using only the public company handbook.
+    Cite the document you used. Escalate anything else to a human.
+  out_of_scope:
+    - Internal or personnel documents
+    - Modifying or deleting documents
+model:
+  tier: balanced
+identity:
+  principal: svc-handbook-assistant
+  roles: [handbook-reader]
+tools:
+  - name: search_documents
+  - name: read_document
+    allow:
+      path:
+        kind: path
+        patterns: ["docs/public/*"]
+  - name: send_email
+    requires_approval: true
+    allow:
+      to:
+        patterns: ["*@example.com"]
+budgets:
+  max_steps: 8
+  max_tool_calls: 12
+  max_tokens: 40000
+evals:
+  thresholds:
+    permissions: 1.0
+    budgets: 1.0

@@ -18,6 +18,11 @@
           "title": "Source",
           "type": "string"
         },
+        "quote": {
+          "default": "",
+          "title": "Quote",
+          "type": "string"
+        },
         "severity": {
           "default": "high",
           "enum": [
@@ -75,6 +80,11 @@
           "title": "Source",
           "type": "string"
         },
+        "quote": {
+          "default": "",
+          "title": "Quote",
+          "type": "string"
+        },
         "severity": {
           "default": "high",
           "enum": [
@@ -127,6 +137,11 @@
           "title": "Source",
           "type": "string"
         },
+        "quote": {
+          "default": "",
+          "title": "Quote",
+          "type": "string"
+        },
         "severity": {
           "default": "high",
           "enum": [
@@ -173,6 +188,11 @@
         "source": {
           "default": "",
           "title": "Source",
+          "type": "string"
+        },
+        "quote": {
+          "default": "",
+          "title": "Quote",
           "type": "string"
         },
         "severity": {
@@ -287,6 +307,11 @@
           "title": "Source",
           "type": "string"
         },
+        "quote": {
+          "default": "",
+          "title": "Quote",
+          "type": "string"
+        },
         "severity": {
           "default": "high",
           "enum": [
@@ -337,6 +362,11 @@
         "source": {
           "default": "",
           "title": "Source",
+          "type": "string"
+        },
+        "quote": {
+          "default": "",
+          "title": "Quote",
           "type": "string"
         },
         "severity": {
