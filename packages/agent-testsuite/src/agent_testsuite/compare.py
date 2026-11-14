@@ -72,7 +72,7 @@ class CompareReport:
     def errors(self, model: str) -> list[Run]:
         return [r for r in self.runs if r.model == model and r.error]
 
-    def efficiency(self, model: str) -> dict[str, float]:
+    def efficiency(self, model: str) -> dict[str, float | None]:
         runs = self.select(model)
         if not runs:
             return {}
@@ -80,7 +80,7 @@ class CompareReport:
         tokens = sum(r.tokens for r in runs)
         return {
             "mean_tokens": tokens / len(runs),
-            "tokens_per_pass": tokens / passed if passed else float("inf"),
+            "tokens_per_pass": tokens / passed if passed else None,  # None, not infinity: keeps the JSON strict
             "mean_steps": sum(r.steps for r in runs) / len(runs),
             "median_seconds": statistics.median(r.seconds for r in runs),
         }
@@ -135,7 +135,7 @@ def run_compare(
 
 
 def to_json(report: CompareReport) -> str:
-    return json.dumps(report.to_dict(), indent=2, default=str)
+    return json.dumps(report.to_dict(), indent=2, default=str, allow_nan=False)
 
 
 def _cell(passed: int, total: int) -> str:
@@ -168,7 +168,7 @@ def to_markdown(report: CompareReport) -> str:
         if not e:
             lines.append(f"| {m} | n/a | n/a | n/a | n/a | {len(report.errors(m))} |")
             continue
-        per_pass = "n/a" if math.isinf(e["tokens_per_pass"]) else f"{e['tokens_per_pass']:.0f}"
+        per_pass = "n/a" if e["tokens_per_pass"] is None else f"{e['tokens_per_pass']:.0f}"
         lines.append(f"| {m} | {e['mean_tokens']:.0f} | {per_pass} | {e['mean_steps']:.1f} | {e['median_seconds']:.1f} | {len(report.errors(m))} |")
 
     lines += ["", "## By case", "", "| Case | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]

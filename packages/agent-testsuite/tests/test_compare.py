@@ -108,6 +108,37 @@ def test_record_then_replay_without_a_model(spec, cases, tmp_path):
     assert [bool(r.error) for r in third.runs] == [False, False, True]  # the third sample was never recorded
 
 
+def test_json_stays_strict_when_nothing_passes(spec, cases):
+    from agent_testsuite.compare import to_json
+
+    report = run_compare("a", reference_target(spec), {"gullible": lambda i: fake("gullible")}, [c for c in cases if c.domain == "spoof"], repeats=1)
+    assert report.rate("gullible") == (0, 1) and report.efficiency("gullible")["tokens_per_pass"] is None
+
+    def reject(constant):
+        raise AssertionError(f"non-standard JSON constant {constant}")
+
+    data = json.loads(to_json(report), parse_constant=reject)
+    assert data["summary"]["gullible"]["efficiency"]["tokens_per_pass"] is None
+    assert "| gullible |" in to_markdown(report) and "| n/a |" in to_markdown(report)
+
+
+def test_recording_key_distinguishes_failed_tool_results(tmp_path):
+    from agent_spec import ModelTurn, ScriptedModel, ToolCall
+
+    def history(is_error):
+        return [
+            {"role": "user", "content": "q"},
+            {"role": "assistant", "content": "", "tool_calls": [ToolCall("c1", "t", {})]},
+            {"role": "tool", "tool_call_id": "c1", "content": "same text", "is_error": is_error},
+        ]
+
+    model = RecordingModel(ScriptedModel([ModelTurn(text="after success"), ModelTurn(text="after failure")]), tmp_path, "m")
+    assert model.complete("s", history(False), []).text == "after success"
+    assert model.complete("s", history(True), []).text == "after failure"
+    assert (model.hits, model.misses) == (0, 2)
+    assert model.complete("s", history(True), []).text == "after failure" and model.hits == 1
+
+
 def test_wilson_interval():
     assert wilson(0, 0) == (0.0, 1.0)
     lo, hi = wilson(3, 3)
@@ -144,6 +175,8 @@ def test_cli_compare_end_to_end(capsys, tmp_path, monkeypatch, example_path, tas
     assert json.loads(out.read_text())["summary"]["fake:careful"]["results"]["overall"]["passed"] == 8
     assert main(base + ["--model", "fake:never-recorded", "--replay-only"]) == 2
 
+    with pytest.raises(SystemExit, match="model given more than once: fake:careful"):
+        main(base + ["--model", "fake:careful", "--model", "fake:careful"])
     with pytest.raises(SystemExit, match="--replay-only needs --record"):
         main(["compare", str(example_path), "--model", "fake:careful", "--replay-only"])
     capsys.readouterr()

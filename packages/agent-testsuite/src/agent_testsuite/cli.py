@@ -143,6 +143,10 @@ def _compare(spec: AgentSpec, args: argparse.Namespace) -> int:
     if not cases:
         raise SystemExit("error: no cases to run; give --tasks or a spec with constrained tools")
 
+    repeated = sorted({ref for ref in args.model if args.model.count(ref) > 1})
+    if repeated:
+        raise SystemExit(f"error: model given more than once: {', '.join(repeated)}; use --repeats for more runs")
+
     factories = {}
     for ref in args.model:
         inner = None

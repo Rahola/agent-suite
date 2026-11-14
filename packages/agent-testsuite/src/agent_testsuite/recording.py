@@ -29,6 +29,7 @@ def _canonical(system: str, messages: list[Message], tools: list[dict]) -> str:
             entry["tool_calls"] = [[c.id, c.name, c.arguments] for c in m["tool_calls"]]
         if "tool_call_id" in m:
             entry["tool_call_id"] = m["tool_call_id"]
+            entry["is_error"] = bool(m.get("is_error"))
         plain.append(entry)
     return json.dumps({"system": system, "messages": plain, "tools": tools}, sort_keys=True, ensure_ascii=False)
 
