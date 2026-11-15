@@ -1,8 +1,12 @@
 """Test an agent that runs somewhere else, over HTTP: a container, a server, a deployment.
 
-The agent must serve the runtime HTTP interface (GET /agent, GET /tools,
-POST /run) with test mode on, because the harness domains replace the model
-with a script. Use it as ``--target http`` with AGENT_URL set.
+Use it as ``--target http`` with AGENT_URL set.
+
+Harness domains replace the model with a script, which the agent only accepts
+in test mode (AGENT_TEST_MODE=1); scripted runs use stub tools there.
+Behaviour domains use the model the agent was deployed with: pass
+``--model deployed``. Those runs call the agent's real tools, so point them
+at a test or staging deployment.
 """
 
 from __future__ import annotations
@@ -17,6 +21,20 @@ from typing import Any
 from agent_spec import AgentSpec, ModelProvider, Target, Trace
 
 URL_ENV, TOKEN_ENV = "AGENT_URL", "AGENT_TOKEN"
+DEPLOYED = "deployed"
+
+
+class DeployedModel:
+    """Stands for "whatever model the remote agent is configured with"."""
+
+    deployed = True
+    tool_mode = "unknown"
+
+    def __init__(self, name: str = DEPLOYED):
+        self.name = name
+
+    def complete(self, system, messages, tools):  # never called: the remote agent runs its own model
+        raise HttpAgentError("the deployed model can only be used through --target http")
 
 
 class HttpAgentError(RuntimeError):
@@ -39,20 +57,23 @@ def _call(url: str, payload: dict[str, Any] | None = None, token: str = "", time
 
 
 class HttpRunner:
-    def __init__(self, base: str, model: ModelProvider, token: str = ""):
-        self.base, self.model, self.token = base, model, token
+    def __init__(self, base: str, model: ModelProvider, token: str = "", test_mode: bool = True):
+        self.base, self.model, self.token, self.test_mode = base, model, token, test_mode
 
     def run(self, task: str) -> Trace:
         payload: dict[str, Any] = {"task": task}
         turns = getattr(self.model, "turns", None)
         if turns is not None:
+            if not self.test_mode:
+                raise HttpAgentError(f"{self.base} is not in test mode; start it with AGENT_TEST_MODE=1 to run the "
+                                     "harness domains, or run only behaviour domains with --model deployed")
             payload["scripted_turns"] = [
                 {"text": t.text, "input_tokens": t.input_tokens, "output_tokens": t.output_tokens,
                  "tool_calls": [{"id": c.id, "name": c.name, "arguments": c.arguments} for c in t.tool_calls]}
                 for t in turns
             ]
         elif self.model is not None and not getattr(self.model, "deployed", False):
-            raise HttpAgentError("a remote agent uses the model it was deployed with; only scripted models can be sent to it")
+            raise HttpAgentError("a remote agent uses the model it was deployed with: pass --model deployed")
         return Trace.from_dict(_call(self.base + "/run", payload, self.token)["trace"])
 
 
@@ -62,7 +83,11 @@ def http_target(spec: AgentSpec, url: str | None = None, token: str | None = Non
     card = _call(base + "/agent", token=token)
     if card.get("name") != spec.metadata.name:
         raise HttpAgentError(f"{base} serves agent {card.get('name')!r}, not {spec.metadata.name!r}")
-    if not card.get("test_mode"):
-        raise HttpAgentError(f"{base} is not in test mode; start it with AGENT_TEST_MODE=1 to run the test suite against it")
-    tools = [SimpleNamespace(name=t["name"], parameters=t.get("parameters", {})) for t in _call(base + "/tools", token=token)]
-    return Target(build=lambda model: HttpRunner(base, model, token), tools=tools)
+    test_mode = bool(card.get("test_mode"))
+    if test_mode:
+        tools = [SimpleNamespace(name=t["name"], parameters=t.get("parameters", {})) for t in _call(base + "/tools", token=token)]
+    else:  # outside test mode only the granted tools are visible, and without their schemas
+        tools = [SimpleNamespace(name=t["name"], parameters={}) for t in card.get("tools", [])]
+    target = Target(build=lambda model: HttpRunner(base, model, token, test_mode), tools=tools)
+    target.deployed_model = card.get("model")  # shown in reports as the model that actually answered
+    return target

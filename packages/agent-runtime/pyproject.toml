@@ -10,5 +10,8 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["agentsuite-spec"]
 
+[project.optional-dependencies]
+mcp = ["mcp>=2.0"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_runtime"]

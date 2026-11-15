@@ -7,7 +7,9 @@ Paketilla on kaksi tehtävää:
 - **Opetus:** siitä näkee, mitä agentin sisällä tapahtuu ja missä kohdassa oikeudet ja budjetit valvotaan.
 - **Vertailukohta:** test suite kehitetään tätä vasten. Mukana on myös tahallaan haavoittuva variantti, jolla varmistetaan, että testit oikeasti löytävät viat.
 
-Riippuu vain paketista [`agent-spec`](../agent-spec/README.md). Ei tunne test suitea.
+Riippuu paketista [`agent-spec`](../agent-spec/README.md). Palvelin lataa mallisovittimet paketista `agent-providers`, kun malli on määritetty, ja MCP-työkalut vaativat MCP-SDK:n (`pip install "agentsuite-runtime[mcp]"`). Ei tunne test suitea.
+
+Palvelimen rajapinta, MCP-työkalujen konfiguraatio ja käyttöönotto on kuvattu [agent-factory-paketin README:ssä](../agent-factory/README.md).
 
 ## Sisältö
 
@@ -17,6 +19,9 @@ Riippuu vain paketista [`agent-spec`](../agent-spec/README.md). Ei tunne test su
 | `policy.py` | `PolicyEnforcer` päättää jokaisesta työkalukutsusta specin perusteella. Oletuksena kielto. |
 | `tools.py` | `Tool` (nimi, kuvaus, JSON Schema) ja `ToolRegistry` |
 | `reference.py` | Referenssiagentin dokumenttihiekkalaatikko, työkalut ja testattavat kohteet |
+| `mcp_tools.py` | Työkalut erillisiltä MCP-palvelimilta (stdio ja HTTP) |
+| `server.py` | HTTP-palvelin, joka tarjoilee yhden agenttipaketin. Ajetaan kontissa. |
+| `adapter.py` | Mitä factory tarvitsee ajoympäristöltä: työkalujen lataus, tynkätyökalut testeihin, työkalujen kiinnitys luetteloon |
 
 Silmukan kulku ja uhkamalli on kuvattu tiedostossa [docs/architecture.md](../../docs/architecture.md).
 

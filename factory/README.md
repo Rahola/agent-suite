@@ -1,6 +1,6 @@
 # Agent Factory
 
-**Tila: vaiheet 1 ja 2 on toteutettu paketissa [`agent-factory`](../packages/agent-factory/README.md). Vaihe 3 (käyttöönotto) on suunnitelma.**
+**Tila: kaikki kolme vaihetta on toteutettu paketissa [`agent-factory`](../packages/agent-factory/README.md). Käyttöönottokohteista on toteutettu paikallinen Docker Compose; pilvikohteet ovat suunnitelmia.**
 
 Factory vie tarpeesta ajossa olevaan agenttiin niin, että ihminen hyväksyy specin ja kaikki muu on automaattista.
 
@@ -42,8 +42,8 @@ Putkea kehitetään yksi kohde kerrallaan, kohteen omaa sovitinta vasten. Kohtee
 
 | Kohde | Käyttö | Toteutus | Tila |
 |---|---|---|---|
-| Paikallinen palvelin (Docker Compose) | Kehitys ja testikäyttö | Compose-tiedosto | Seuraavaksi. Imagen voi jo ajaa käsin komennolla `docker run`. |
-| Google Cloud Run | Kevyt pilviajo, skaalautuu nollaan | Terraform-moduuli | Toinen |
+| Paikallinen palvelin (Docker Compose) | Kehitys ja testikäyttö | Compose-tiedosto | Toteutettu |
+| Google Cloud Run | Kevyt pilviajo, skaalautuu nollaan | Terraform-moduuli | Seuraavaksi |
 | Kubernetes | Alustariippumaton, oma tai pilven klusteri | Terraform-moduuli + Helm | Kolmas |
 | Azure (Container Apps) | Azure-ympäristöt | Terraform-moduuli | Myöhemmin |
 | Hallitut agenttialustat (Google, Azure) | Alustan omat agenttipalvelut | Erillinen sovitintyyppi, ks. alla | Selvitettävä |
@@ -70,7 +70,7 @@ module "agent" {
 | Sauma | Standardi | Käytännössä |
 |---|---|---|
 | Malli | `ModelProvider`-rajapinta (`agent-spec`), specissä `model.tier` | Malliyhteys yhdyskäytävän kautta: API-avaimet eivät ole agentin kontissa, eikä mallin vaihto vaadi uutta imagea |
-| Työkalut | MCP | Työkalut erillisinä palveluina. Agentille kytketään vain specin myöntämät. |
+| Työkalut | MCP | Työkalut erillisinä palveluina (toteutettu). Ajoympäristö kytkeytyy konfiguraation palvelimiin, ja valvonta päästää läpi vain specin myöntämät kutsut. |
 | Havainnointi | OpenTelemetry GenAI | OTLP-vienti alustan keräimeen |
 | Ajoympäristö | OCI-image | Terraform-moduuli per kohde |
 

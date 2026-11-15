@@ -190,7 +190,7 @@ Pohja on lähtökohta, ei valmis policy:
 
 ### Policy governance-dokumenteista
 
-Kun organisaatiolla on omat dokumentit, policy-ehdotuksen tekee agentti skillillä [`policy-from-governance`](../../.claude/skills/policy-from-governance/SKILL.md). Skill lukee aineiston, jakaa vaatimukset automaattisiin sääntöihin, manuaalisiin kontrolleihin ja agentteja koskemattomiin, ja tuottaa policyn sekä jäljitettävyysraportin.
+Kun organisaatiolla on omat dokumentit, policy-ehdotuksen tekee agentti skillillä [`policy-from-governance`](../../skills/governance/policy-from-governance/SKILL.md). Skill lukee aineiston, jakaa vaatimukset automaattisiin sääntöihin, manuaalisiin kontrolleihin ja agentteja koskemattomiin, ja tuottaa policyn sekä jäljitettävyysraportin.
 
 Jokainen dokumentista johdettu sääntö kantaa lainauksen, ja lainaukset voi tarkistaa:
 

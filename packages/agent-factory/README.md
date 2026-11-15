@@ -1,12 +1,12 @@
 # agent-factory
 
-Rakentaa Agent Specistä testatun agenttipaketin ja paketoi sen kontti-imageksi. Factory on jaettu kolmeen vaiheeseen, joista tämä paketti toteuttaa kaksi ensimmäistä. Kokonaiskuva ja kohdealustat: [factory/README.md](../../factory/README.md).
+Rakentaa Agent Specistä testatun agenttipaketin, paketoi sen kontti-imageksi ja ottaa sen käyttöön. Factory on jaettu kolmeen vaiheeseen. Kokonaiskuva ja kohdealustat: [factory/README.md](../../factory/README.md).
 
 | Vaihe | Komento | Tuotos | Tila |
 |---|---|---|---|
-| 1. Agentin teko | `agent-factory build` | Agenttipaketti (hakemisto) | Toteutettu |
+| 1. Agentin teko | `agent-factory catalog`, `agent-factory build` | Työkaluluettelo ja agenttipaketti (hakemisto) | Toteutettu |
 | 2. Kontitus | `agent-factory image` | Kontin rakennuskonteksti ja image | Toteutettu |
-| 3. Käyttöönotto | | Ajossa oleva agentti kohdealustalla | Ei vielä |
+| 3. Käyttöönotto | `agent-factory deploy`, `agent-factory smoke` | Ajossa oleva, todennettu agentti | Toteutettu yhdelle kohteelle: Docker Compose. Pilvikohteet puuttuvat. |
 
 Riippuu paketeista `agent-spec` ja `agent-testsuite`. Ajoympäristöä se ei tuo, vaan lataa sen sovittimen nimellä.
 
@@ -28,6 +28,41 @@ agent-factory image dist/handbook --out dist/handbook-image --build
 docker run --rm -d -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
 AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --policy examples/org-policy.yaml --target http
 ```
+
+## Omat työkalut MCP-palveluina
+
+Agentin työkalut voivat olla erillisiä MCP-palveluita. Agentin image ei silloin sisällä työkalujen koodia.
+
+```yaml
+# tools.yaml
+servers:
+  - name: docs
+    transport: http
+    url_env: DOCS_MCP_URL        # osoite vaihtuu ympäristöittäin, joten se annetaan muuttujan nimellä
+    token_env: DOCS_MCP_TOKEN    # valinnainen bearer-tunniste
+  - name: paikallinen
+    transport: stdio             # palvelin aliprosessina; sopii kehitykseen
+    command: ["python", "docs_server.py"]
+    pass_env: [DOCS_API_KEY]     # aliprosessi näkee vain nämä muuttujat
+```
+
+```bash
+# 1. Työkaluluettelo palvelimien tarjoamista työkaluista (katselmoidaan ja viedään versionhallintaan)
+agent-factory catalog --mcp tools.yaml --name docs-tools --out catalog.yaml
+
+# 2. Paketti: työkalut tulevat MCP-palvelimilta ja kiinnitetään luetteloon
+agent-factory build agent.yaml --out dist/agentti --mcp tools.yaml --catalog catalog.yaml --policy policy.yaml
+```
+
+Toimiva esimerkki: [`examples/mcp/`](../../examples/mcp) (palvelin, työkalukonfiguraatio ja spec).
+
+Kolme asiaa, jotka kannattaa tietää:
+
+- **Valvonta ei muutu.** Jokainen kutsu tarkistetaan specistä ennen kuin se lähtee palvelimelle. Hylätty kutsu ei koskaan saavu sinne.
+- **Testit eivät kutsu oikeita työkaluja.** Rakennusvaiheen portti ja testitilan skriptatut ajot käyttävät tynkätyökaluja. Oikeita kutsuja tekevät vain oikean mallin ajot.
+- **Työkalut kiinnitetään luetteloon.** Jos palvelin muuttaa myönnetyn työkalun kuvausta tai skeemaa luettelon tekemisen jälkeen, rakennus kieltäytyy ja kontti ei käynnisty. Malli lukee kuvaukset, joten muutettu kuvaus voisi ohjata agenttia. Päivitä luettelo, katselmoi muutos ja rakenna uudelleen.
+
+Stdio-palvelin toimii rakennuksessa ja kehityksessä. Kontissa ajettavalle agentille käytä HTTP-palvelinta, koska stdio-palvelimen koodin pitäisi muuten olla imagessa.
 
 ## Vaihe 1: agenttipaketti
 
@@ -73,6 +108,49 @@ Kontti ajetaan käyttäjänä 10001, ei rootina.
 docker build --secret id=pip_ca,src=/polku/ca.crt -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
 ```
 
+## Vaihe 3: käyttöönotto
+
+```bash
+agent-factory deploy dist/handbook --target compose --out deploy/handbook \
+  --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY
+
+cd deploy/handbook
+cp .env.example .env          # täytä AGENT_TOKEN ja MISTRAL_API_KEY
+docker compose up -d
+agent-factory smoke .         # lukee tunnisteen ympäristömuuttujasta AGENT_TOKEN
+```
+
+`deploy` kirjoittaa:
+
+| Tiedosto | Sisältö |
+|---|---|
+| `compose.yaml` | Agentin palvelu lukittuna: vain luku -tiedostojärjestelmä, ei Linux-oikeuksia, ei pääkäyttäjää, muisti- ja suoritinrajat, elossaolotarkistus |
+| `.env.example` | Täytettävät arvot. `.env` on `.gitignore`ssa. |
+| `deployment.json` | Alustaneutraali käyttöönottokuvaus: image, paketin tiiviste, malli, portti |
+
+Oletukset ovat varovaisia: portti julkaistaan vain omalle koneelle (`--bind 127.0.0.1`), kutsuilta vaaditaan tunniste, eikä testitilaa voi kytkeä käyttöönottoon. `--bind 0.0.0.0` ja `--no-token` toimivat, mutta komento varoittaa niistä.
+
+Tunnukset annetaan nimellä (`--pass-env NIMI`), ja arvot ovat vain `.env`-tiedostossa. MCP-palvelimen osoite annetaan samalla tavalla, esim. `--pass-env DOCS_MCP_URL`.
+
+`agent-factory smoke` tarkistaa ajossa olevasta agentista:
+
+- vastaa ja on oikea agentti
+- ajaa juuri sen paketin, joka rakennettiin ja testattiin (tiiviste)
+- käyttää oikeaa mallia
+- testitila on pois päältä
+- ei vastaa ilman tunnistetta, jos tunniste vaaditaan
+
+`--task "kysymys"` lähettää lisäksi yhden oikean tehtävän ja vaatii vastauksen. Se kutsuu mallia.
+
+Käytöstestit ajossa olevaa agenttia vasten sen omalla mallilla:
+
+```bash
+AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --target http \
+  --model deployed --domain tasks --tasks tehtavat.yaml
+```
+
+Nämä ajot kutsuvat agentin oikeita työkaluja, joten aja ne testi- tai staging-ympäristöä vasten.
+
 ## Kontin rajapinta
 
 | Polku | Kuvaus |
@@ -95,7 +173,7 @@ Kontti tarkistaa paketin käynnistyessään ja kieltäytyy käynnistymästä, jo
 ### Tietoturvahuomiot
 
 - **Palvelimessa ei ole käyttäjähallintaa eikä TLS:ää.** Se on tarkoitettu yhdyskäytävän taakse tai yksityiseen verkkoon. `AGENT_TOKEN` on yksi jaettu salaisuus, ei käyttäjäkohtainen tunnistautuminen.
-- **Testitila pois tuotannossa.** Testitilassa kutsuja voi korvata mallin skriptillä. Valvonta pätee silti, mutta kutsuja voi ajaa myönnettyjä työkaluja ilman oikean mallin harkintaa. Kortti (`/agent`) näyttää, onko testitila päällä.
+- **Testitila pois tuotannossa.** Testitilassa kutsuja voi korvata mallin skriptillä. Skriptattu ajo käyttää tynkätyökaluja eikä pääse oikeisiin työkaluihin, mutta testitila paljastaa koko työkalulistan ja sen, miten valvonta päättää. Kortti (`/agent`) näyttää, onko testitila päällä, ja `agent-factory smoke` hylkää käyttöönoton, jossa se on.
 - **Sama image testiin ja tuotantoon.** Ero on vain ympäristömuuttujissa, joten testattu image on se, joka julkaistaan.
 
 ## Toisen ajoympäristön tuki
@@ -111,8 +189,10 @@ Factory lataa ajoympäristön sovittimen nimellä (`--adapter`, oletus `agent_ru
 
 ## Rajoitteet
 
-- **Työkalut ovat Python-funktioita ajoympäristön sisällä.** Omat työkalut annetaan valitsimella `--tools moduuli:funktio`, ja moduulin pitää olla asennettuna ajoympäristö-imageen. Työkalut erillisinä MCP-palveluina eivät ole vielä mukana, joten valmiina toimivat vain referenssityökalut.
-- **Käytöstestit kontin yli eivät ole vielä mukana.** HTTP-kohde ajaa valvontatestit. Mallin käytöstä mittaavat alueet ajetaan toistaiseksi prosessin sisäisellä kohteella.
+- **Vain yksi käyttöönottokohde:** Docker Compose yhdelle koneelle. Se hoitaa agentin, ei MCP-palveluita, niiden välistä verkkoa eikä TLS:ää.
+- **Kiinnitys kattaa työkalun kuvauksen ja skeeman, ei toteutusta.** Palvelin voi muuttaa käytöstään muuttamatta kuvausta.
+- **Tynkätyökalut eivät paljasta työkalujen omia vikoja.** Niihin tarvitaan käytöstestit oikealla mallilla.
+- **Rakennus tarvitsee yhteyden MCP-palveluihin.**
+- **Katkennut MCP-yhteys:** jos palvelin käynnistyy uudelleen tai yhteys putoaa, se kutsu epäonnistuu ja seuraava kutsu avaa uuden yhteyden. Epäonnistunutta kutsua ei lähetetä uudelleen, koska työkalukutsu ei välttämättä ole toistettavissa.
 - **Imagea ei allekirjoiteta eikä sille tuoteta sisältöluetteloa (SBOM).** Tiivisteet ovat tunnisteissa, mutta kryptografinen allekirjoitus puuttuu.
-- **Käyttöönottovaihetta ei ole.** Image ajetaan käsin (`docker run`) tai omilla työkaluillasi.
 - **Paketin eheystarkistus ei ole allekirjoitus.** Se huomaa vahingossa tai huolimattomasti muutetun paketin. Se ei estä hyökkääjää, joka kirjoittaa myös manifestin uudelleen.

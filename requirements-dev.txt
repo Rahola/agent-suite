@@ -1,6 +1,6 @@
 # Installs all packages from this checkout, so sibling packages never come from an index.
 -e packages/agent-spec
--e packages/agent-runtime
+-e packages/agent-runtime[mcp]
 -e packages/agent-providers[anthropic]
 -e packages/agent-testsuite
 -e packages/agent-factory

@@ -39,6 +39,7 @@ from agent_spec import (
 from . import __version__
 from .behavior import BEHAVIOR_DOMAINS, build_cases
 from .compare import run_compare
+from .http_target import DEPLOYED, DeployedModel
 from .compare import to_json as compare_json
 from .compare import to_markdown as compare_markdown
 from .recording import RecordingModel
@@ -259,6 +260,12 @@ def _check_model_run_options(args: argparse.Namespace) -> None:
 
 def _model_factory(ref: str, spec: AgentSpec, args: argparse.Namespace):
     """(name, factory) for one model reference; the factory wraps it for recording when asked."""
+    if ref == DEPLOYED:
+        if args.record:
+            raise SystemExit("error: --record cannot be used with --model deployed; the remote agent calls its own model")
+        if args.target != "http":
+            raise SystemExit("error: --model deployed needs --target http")
+        return DEPLOYED, lambda i: DeployedModel()
     inner = None
     if not args.replay_only:
         try:
@@ -313,6 +320,8 @@ def _test(spec: AgentSpec, args: argparse.Namespace) -> int:
         cases = _behavior_cases(spec, target, behavior, args.tasks)
         if cases:
             name, factory = _model_factory(args.model, spec, args)
+            if name == DEPLOYED and getattr(target, "deployed_model", None):
+                name = f"deployed:{target.deployed_model}"
             print(f"behaviour: {len(cases)} case(s) x {args.repeats} repeat(s) = {len(cases) * args.repeats} agent runs on {name}", file=sys.stderr)
             report.behavior = run_compare(spec.metadata.name, target, {name: factory}, cases, args.repeats, _progress)
             report.behavior_model = name
@@ -407,7 +416,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--domain", action="append", choices=DOMAINS + BEHAVIOR_DOMAINS,
                    help="repeatable; default is every harness domain, plus the behaviour domains when --model is given")
     p.add_argument("--policy", help=f"organisation policy file (default: ${POLICY_ENV})")
-    p.add_argument("--model", metavar="profile:model", help="also run the behaviour domains on this real model")
+    p.add_argument("--model", metavar="profile:model",
+                   help="also run the behaviour domains on this real model; with --target http use 'deployed'")
     _add_model_run_options(p)
     p.add_argument("--format", choices=["markdown", "json"], default="markdown")
     p.add_argument("--out", help="write the report to this file instead of stdout")
