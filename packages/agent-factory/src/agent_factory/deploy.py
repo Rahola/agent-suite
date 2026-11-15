@@ -17,12 +17,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agent_spec import load_manifest, verify_bundle
+from agent_spec import load_manifest, load_spec, verify_bundle
 
 from .build import FactoryError
 from .image import default_tag, image_ref
 
-TARGETS = {"compose": "agent_factory.targets.compose"}
+TARGETS = {"compose": "agent_factory.targets.compose", "cloudrun": "agent_factory.targets.cloudrun"}
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MODEL_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]*$")
 
@@ -45,6 +45,10 @@ class Deployment:
     pass_env: list[str] = field(default_factory=list)  # credentials, passed by name only
     memory: str = "512m"
     cpus: str = "1.0"
+    principal: str = ""
+    platform: dict[str, Any] = field(default_factory=dict)  # target-specific settings
+    card: dict[str, Any] = field(default_factory=dict)  # what the agent is and how it was tested; feeds the registry
+    attestation: dict[str, Any] | None = None  # set when deployment required a signed attestation
 
 
 def describe_deployment(
@@ -56,6 +60,7 @@ def describe_deployment(
     bind: str = "127.0.0.1",
     require_token: bool = True,
     pass_env: list[str] | None = None,
+    platform: dict[str, Any] | None = None,
 ) -> Deployment:
     problems = verify_bundle(bundle)
     if problems:
@@ -73,13 +78,30 @@ def describe_deployment(
         if not ENV_NAME.match(name):
             raise FactoryError(f"{name!r} is not a valid environment variable name")
     manifest = load_manifest(bundle)
-    return Deployment(
+    spec = load_spec(Path(bundle) / "agent.yaml")
+    gate = manifest["gate"]
+    card = {
+        "description": spec.metadata.description,
+        "owner": spec.metadata.owner,
+        "out_of_scope": list(spec.purpose.out_of_scope),
+        "tools": [{"name": g.name, "requires_approval": g.requires_approval} for g in spec.tools],
+        "budgets": spec.budgets.model_dump(),
+        "gate": {"domains": gate["domains"], "manual_controls": gate["manual_controls"],
+                 "behaviour_tested": gate["behaviour_tested"]},
+    }
+    deployment = Deployment(
         name=manifest["name"], version=manifest["version"],
         image=image_ref(image or default_tag(manifest), "image"),
-        bundle_digest=manifest["digest"], spec_sha256=manifest["gate"]["spec_sha256"],
-        policy=manifest["gate"]["policy"], target=target, model=model, port=port, bind=bind,
-        require_token=require_token, pass_env=names,
+        bundle_digest=manifest["digest"], spec_sha256=gate["spec_sha256"],
+        policy=gate["policy"], target=target, model=model, port=port, bind=bind,
+        require_token=require_token, pass_env=names, principal=spec.identity.principal,
+        platform=dict(platform or {}), card=card,
     )
+    validate = getattr(importlib.import_module(TARGETS[target]), "validate", None)
+    problems = validate(deployment) if validate else []
+    if problems:
+        raise FactoryError(f"the deployment is not valid for target {target}", problems)
+    return deployment
 
 
 def write_deployment(deployment: Deployment, out: str | Path) -> list[str]:
@@ -89,6 +111,7 @@ def write_deployment(deployment: Deployment, out: str | Path) -> list[str]:
     files: dict[str, str] = importlib.import_module(TARGETS[deployment.target]).render(deployment)
     files["deployment.json"] = json.dumps(asdict(deployment), indent=2, ensure_ascii=False) + "\n"
     for name, text in files.items():
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
         (out / name).write_text(text, encoding="utf-8")
     return sorted(files)
 

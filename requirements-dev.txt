@@ -3,5 +3,5 @@
 -e packages/agent-runtime[mcp]
 -e packages/agent-providers[anthropic]
 -e packages/agent-testsuite
--e packages/agent-factory
+-e packages/agent-factory[sign]
 pytest>=8

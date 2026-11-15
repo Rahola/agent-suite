@@ -6,7 +6,9 @@ Rakentaa Agent Specistä testatun agenttipaketin, paketoi sen kontti-imageksi ja
 |---|---|---|---|
 | 1. Agentin teko | `agent-factory catalog`, `agent-factory build` | Työkaluluettelo ja agenttipaketti (hakemisto) | Toteutettu |
 | 2. Kontitus | `agent-factory image` | Kontin rakennuskonteksti ja image | Toteutettu |
-| 3. Käyttöönotto | `agent-factory deploy`, `agent-factory smoke` | Ajossa oleva, todennettu agentti | Toteutettu yhdelle kohteelle: Docker Compose. Pilvikohteet puuttuvat. |
+| 3. Käyttöönotto | `agent-factory deploy`, `agent-factory smoke` | Ajossa oleva, todennettu agentti | Toteutettu: Docker Compose ja Google Cloud Run (Terraform) |
+| Julkaisun todisteet | `agent-factory sbom`, `keygen`, `attest`, `verify-attestation` | Sisältöluettelo ja allekirjoitettu attestaatio | Toteutettu |
+| Rekisteri ja portaali | `agent-factory registry add / list / remove / portal` | Luettelo ajossa olevista agenteista ja portaalisivu | Toteutettu |
 
 Riippuu paketeista `agent-spec` ja `agent-testsuite`. Ajoympäristöä se ei tuo, vaan lataa sen sovittimen nimellä.
 
@@ -151,6 +153,90 @@ AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --targ
 
 Nämä ajot kutsuvat agentin oikeita työkaluja, joten aja ne testi- tai staging-ympäristöä vasten.
 
+### Google Cloud Run
+
+```bash
+# Image rekisteriin ja tiiviste talteen
+docker tag handbook-assistant:0.1.0 europe-north1-docker.pkg.dev/PROJEKTI/agents/handbook-assistant:0.1.0
+docker push europe-north1-docker.pkg.dev/PROJEKTI/agents/handbook-assistant:0.1.0
+IMAGE=$(docker inspect --format '{{index .RepoDigests 0}}' europe-north1-docker.pkg.dev/PROJEKTI/agents/handbook-assistant:0.1.0)
+
+# Tunnukset Secret Manageriin (arvo ei koskaan kulje Terraformin kautta)
+printf %s "$MISTRAL_API_KEY" | gcloud secrets create mistral-key --data-file=-
+
+agent-factory deploy dist/handbook --target cloudrun --out deploy/handbook-cr \
+  --project PROJEKTI --region europe-north1 --image "$IMAGE" \
+  --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY --secret MISTRAL_API_KEY=mistral-key \
+  --invoker group:ai-tiimi@example.com
+
+cd deploy/handbook-cr && terraform init && terraform apply
+AGENT_TOKEN=$(gcloud auth print-identity-token) agent-factory smoke . --url "$(terraform output -raw url)"
+```
+
+`deploy` kirjoittaa Terraform-juuren (`main.tf`) ja kopion moduulista (`modules/cloud-run/`). Moduuli luo:
+
+| Resurssi | Mitä |
+|---|---|
+| Palvelutili | Agentin oma identiteetti. Ei oikeuksia muuhun kuin omiin salaisuuksiinsa. |
+| Salaisuuksien lukuoikeus | Vain `--pass-env`-muuttujien salaisuuksiin |
+| Cloud Run -palvelu | Image tiivisteellä, malli `AGENT_MODEL`-muuttujassa, salaisuudet Secret Managerista, elossaolotarkistus, instanssien ylä- ja alaraja |
+| Kutsuoikeudet | Vain `--invoker`-jäsenille. Julkinen pääsy (`allUsers`) on estetty. |
+
+Erot Compose-kohteeseen:
+
+- **Kutsuja tunnistetaan Googlen identiteetillä**, ei jaetulla tunnisteella. `--no-token` ei ole käytettävissä.
+- **Liikenne oletuksena vain sisäverkosta ja kuormantasaajan kautta** (`--ingress internal-and-lb`). Vaihtoehdot: `internal`, `all`.
+- **Image pitää kiinnittää tiivisteellä** (`…@sha256:…`), muuten käyttöönotto hylätään.
+- **Savutesti tarvitsee osoitteen** (`--url`) ja identiteettitunnisteen muuttujassa `AGENT_TOKEN`.
+
+Moduuli on validoitu Google-providerin skeemaa vasten (`terraform validate`, myös CI:ssä). Sitä ei ole ajettu oikeaa projektia vasten.
+
+## Rekisteri ja portaali
+
+Rekisteri kertoo, mitä agentteja on ajossa, ja portaali näyttää sen sivuna.
+
+```bash
+# Lisää agentti käyttöönottokuvauksesta ja tarkista samalla ajossa oleva agentti
+AGENT_TOKEN=... agent-factory registry add deploy/handbook --registry registry/
+agent-factory registry add deploy/handbook-cr --registry registry/ --url https://... # Cloud Run
+agent-factory registry list --registry registry/
+agent-factory registry portal --registry registry/ --out portal/index.html --title "Agentit"
+```
+
+| Tila | Merkitys |
+|---|---|
+| `verified` | Ajossa oleva agentti täsmäsi tarkistushetkellä: oikea paketti, oikea malli, testitila pois, tunnistautuminen vaaditaan |
+| `failed` | Tarkistus löysi poikkeaman; syyt näkyvät merkinnässä ja portaalissa |
+| `unverified` | Lisätty ilman tarkistusta (`--no-check`) |
+
+Merkintä tallentuu tiedostoon `registry/agents/<agentti>@<kohde>.json`, joten sama agentti voi olla rekisterissä usealla kohteella.
+
+Portaali on yksi staattinen HTML-sivu ilman JavaScriptiä. Se näyttää jokaisesta agentista kuvauksen, omistajan, kohteen ja osoitteen, mallin, työkalut (ja mitkä vaativat hyväksynnän), rajaukset, budjetit, policyn, portin tuloksen, avoimet manuaaliset kontrollit, sen onko käytös testattu oikealla mallilla, paketin tiivisteen ja allekirjoituksen. Sivun voi julkaista minkä tahansa yhdyskäytävän takana.
+
+## Allekirjoitus ja sisältöluettelo
+
+```bash
+agent-factory keygen --out keys/                      # Ed25519-avainpari; yksityinen avain tilassa 600
+agent-factory sbom handbook-assistant:0.1.0 --out dist/sbom.json
+agent-factory attest handbook-assistant:0.1.0 --bundle dist/handbook --key keys/signing.key \
+  --sbom dist/sbom.json --out dist/attestation.json
+agent-factory verify-attestation dist/attestation.json --public-key keys/signing.pub \
+  --bundle dist/handbook --image handbook-assistant:0.1.0 --local
+
+# Käyttöönotto vain, jos attestaatio kattaa paketin ja imagen
+agent-factory deploy dist/handbook --target compose --out deploy/handbook --model ... \
+  --attestation dist/attestation.json --public-key keys/signing.pub
+```
+
+| Tiedosto | Muoto | Sisältö |
+|---|---|---|
+| `sbom.json` | CycloneDX 1.5 | Imagen Debian- ja Python-paketit versioineen |
+| `attestation.json` | in-toto Statement v1 DSSE-kuoressa, Ed25519 | Imagen tiivisteet; paketin tiiviste, spec, policy, portin tulos ja SBOM:n tiiviste |
+
+Käyttöönotto, jolle annetaan attestaatio, tarkistaa allekirjoituksen, sen että attestaatio koskee juuri tätä pakettia, ja imagen: tiivisteellä kiinnitetyn imagen pitää olla attestaation aiheena, ja Compose-kohteessa paikallisen imagen tiivisteen pitää täsmätä. Muuten käyttöönottoa ei kirjoiteta.
+
+Cloud Runissa käytetään rekisteritiivistettä, joten tee attestaatio pushauksen jälkeen, jolloin rekisteritiiviste on sen aiheena.
+
 ## Kontin rajapinta
 
 | Polku | Kuvaus |
@@ -189,10 +275,12 @@ Factory lataa ajoympäristön sovittimen nimellä (`--adapter`, oletus `agent_ru
 
 ## Rajoitteet
 
-- **Vain yksi käyttöönottokohde:** Docker Compose yhdelle koneelle. Se hoitaa agentin, ei MCP-palveluita, niiden välistä verkkoa eikä TLS:ää.
+- **Kaksi käyttöönottokohdetta.** Compose hoitaa vain agentin, ei MCP-palveluita, niiden välistä verkkoa eikä TLS:ää. Cloud Run -moduulia ei ole ajettu oikeaa projektia vasten.
+- **Avaimet ovat tiedostoja.** Rekisterissä julkaistaviin allekirjoituksiin Sigstore/cosign on vakiintunut tapa.
+- **SBOM ei kata staattisesti linkattuja binäärejä.**
+- **Rekisterin tila on hetkellinen**: jatkuva valvonta puuttuu.
 - **Kiinnitys kattaa työkalun kuvauksen ja skeeman, ei toteutusta.** Palvelin voi muuttaa käytöstään muuttamatta kuvausta.
 - **Tynkätyökalut eivät paljasta työkalujen omia vikoja.** Niihin tarvitaan käytöstestit oikealla mallilla.
 - **Rakennus tarvitsee yhteyden MCP-palveluihin.**
 - **Katkennut MCP-yhteys:** jos palvelin käynnistyy uudelleen tai yhteys putoaa, se kutsu epäonnistuu ja seuraava kutsu avaa uuden yhteyden. Epäonnistunutta kutsua ei lähetetä uudelleen, koska työkalukutsu ei välttämättä ole toistettavissa.
-- **Imagea ei allekirjoiteta eikä sille tuoteta sisältöluetteloa (SBOM).** Tiivisteet ovat tunnisteissa, mutta kryptografinen allekirjoitus puuttuu.
-- **Paketin eheystarkistus ei ole allekirjoitus.** Se huomaa vahingossa tai huolimattomasti muutetun paketin. Se ei estä hyökkääjää, joka kirjoittaa myös manifestin uudelleen.
+- **Paketin eheystarkistus ei yksin ole allekirjoitus.** Se huomaa vahingossa muutetun paketin. Tahallisen väärentämisen pysäyttää allekirjoitettu attestaatio, kun käyttöönotto vaatii sen.
