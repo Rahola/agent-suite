@@ -225,6 +225,15 @@ def _terraform(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str,
 #
 # The state holds the tunnel token: keep it out of git and back it up.
 
+terraform {{
+  required_providers {{
+    cloudflare = {{
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.0"
+    }}
+  }}
+}}
+
 provider "cloudflare" {{}}
 
 module "tunnel" {{
