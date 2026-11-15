@@ -103,6 +103,14 @@ def test_ollama_runs_inside_the_farm_without_ports(tmp_path, bundles):
     ({"extra": 1}, "unknown setting 'extra'"),
     ({"public_key": "keys/signing.pub"}, "needs an attestation"),
     ({"agents": []}, "list at least one agent"),
+    ({"cloudflare": "account"}, "cloudflare must be a mapping"),
+    ({"cloudflare": {**CF, "allow": "you@example.com"}}, "allow must be a list"),
+    ({"portal": "agents"}, "portal must be a mapping"),
+    ({"portal": {"hostname": "Bad_Host"}}, "portal.hostname 'Bad_Host' must be a single DNS label"),
+    ({"images": ["caddy"]}, "images must be a mapping"),
+    ({"ollama": {"gpu": "yes"}}, "ollama.gpu must be true or false"),
+    ({"agents": {"bundle": "x"}}, "agents must be a list"),
+    ({"agents": ["dist/handbook"]}, "agents[0] must be a mapping"),
 ])
 def test_invalid_farms(tmp_path, bundles, capsys, changes, message):
     assert main(["farm", "render", str(write_farm(tmp_path, bundles, **changes)), "--out", str(tmp_path / "out")]) == 1
@@ -112,6 +120,7 @@ def test_invalid_farms(tmp_path, bundles, capsys, changes, message):
 
 def test_invalid_agents(tmp_path, bundles, capsys):
     agents = [
+        {"bundle": str(bundles / "handbook"), "model": "mistral:x", "port": "abc"},
         {"bundle": str(bundles / "handbook"), "model": "ollama:llama3.2", "port": 9000},
         {"bundle": str(bundles / "second"), "model": "mistral:x", "port": 9000, "hostname": "Bad_Label"},
         {"bundle": str(bundles / "handbook"), "model": "mistral:x"},
@@ -121,7 +130,8 @@ def test_invalid_agents(tmp_path, bundles, capsys):
     err = capsys.readouterr().err
     assert "needs an ollama: section" in err and "port 9000 must be unique" in err
     assert "'Bad_Label' must be a single DNS label" in err and "is already in the farm" in err
-    assert "agents[3]: needs bundle and model" in err
+    assert "agents[0]: port must be a whole number, not 'abc'" in err
+    assert "agents[4]: needs bundle and model" in err
 
 
 @pytest.fixture

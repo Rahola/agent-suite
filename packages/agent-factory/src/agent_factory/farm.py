@@ -65,6 +65,18 @@ def _path(base: Path, value: str | None) -> Path | None:
     return None if value is None else (base / value if not Path(value).is_absolute() else Path(value))
 
 
+def _typed(raw: dict[str, Any], key: str, kind: type, default: Any, problems: list[str]) -> Any:
+    """raw[key] if it has the right YAML type; otherwise a problem and the default."""
+    value = raw.get(key)
+    if value is None:
+        return default
+    if not isinstance(value, kind) or (kind is int and isinstance(value, bool)):
+        names = {dict: "a mapping", list: "a list", str: "a string", int: "a whole number", bool: "true or false"}
+        problems.append(f"{key} must be {names[kind]}, not {value!r}")
+        return default
+    return value
+
+
 def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     """Read and check a farm file. Returns the farm settings and one deployment per agent."""
     path = Path(path)
@@ -84,27 +96,39 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         problems.append("name must be 2-32 lowercase letters, digits or hyphens, starting with a letter")
     if not DOMAIN.match(domain):
         problems.append(f"domain {domain!r} is not a domain name")
-    cf = raw.get("cloudflare") or {}
+    cf = _typed(raw, "cloudflare", dict, {}, problems)
     for key in ("account_id", "zone_id"):
         if not CF_ID.match(str(cf.get(key, ""))):
             problems.append(f"cloudflare.{key} must be the 32-character id from the Cloudflare dashboard")
     if not LABEL.match(str(cf.get("team_name", ""))):
         problems.append("cloudflare.team_name must be the Zero Trust team name (<team>.cloudflareaccess.com)")
-    allow = cf.get("allow") or []
+    allow = _typed(cf, "allow", list, [], problems)
     if not allow:
         problems.append("cloudflare.allow must list at least one e-mail address; nobody else can reach the farm")
     problems += [f"cloudflare.allow: {e!r} is not an e-mail address" for e in allow if not EMAIL.match(str(e))]
-    portal = {"hostname": "agents", "title": "Agents", **(raw.get("portal") or {})}
-    images = {**IMAGES, **(raw.get("images") or {})}
+    portal = {"hostname": "agents", "title": "Agents", **_typed(raw, "portal", dict, {}, problems)}
+    problems += [f"portal: unknown setting {key!r}" for key in portal if key not in ("hostname", "title")]
+    if not LABEL.match(str(portal["hostname"])):
+        problems.append(f"portal.hostname {portal['hostname']!r} must be a single DNS label (lowercase letters, digits, hyphens)")
+    if not isinstance(portal["title"], str):
+        problems.append("portal.title must be a string")
+    images = {**IMAGES, **_typed(raw, "images", dict, {}, problems)}
     problems += [f"images: unknown image {key!r}" for key in images if key not in IMAGES]
-    ollama = raw.get("ollama")
-    if ollama is not None:
-        ollama = {"gpu": False, **(ollama or {})}
-    public_key = _path(base, raw.get("public_key"))
+    problems += [f"images.{key} must be an image reference" for key, ref in images.items() if not isinstance(ref, str)]
+    ollama = None
+    if "ollama" in raw:
+        ollama = {"gpu": False, **_typed(raw, "ollama", dict, {}, problems)}
+        problems += [f"ollama: unknown setting {key!r}" for key in ollama if key not in ("gpu", "url")]
+        if not isinstance(ollama["gpu"], bool):
+            problems.append("ollama.gpu must be true or false")
+        if "url" in ollama and not isinstance(ollama["url"], str):
+            problems.append("ollama.url must be a string")
+    public_key = _path(base, _typed(raw, "public_key", str, None, problems))
 
-    agents = raw.get("agents") or []
+    agents = _typed(raw, "agents", list, [], problems)
     if not agents:
         problems.append("agents: list at least one agent")
+    problems += [f"agents[{i}] must be a mapping" for i, a in enumerate(agents) if not isinstance(a, dict)]
     if problems:
         raise FactoryError(f"{path}: the farm is not valid", problems)
 
@@ -116,10 +140,17 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         if unknown or not a.get("bundle") or not a.get("model"):
             problems.append(f"{where}: needs bundle and model" + (f"; unknown {', '.join(unknown)}" if unknown else ""))
             continue
-        port = int(a.get("port", FIRST_PORT + i))
+        typed: list[str] = []
+        port = _typed(a, "port", int, FIRST_PORT + i, typed)
+        pass_env = _typed(a, "pass_env", list, [], typed)
+        for key in ("bundle", "model", "image", "hostname", "attestation"):
+            _typed(a, key, str, None, typed)
+        if typed:
+            problems += [f"{where}: {problem}" for problem in typed]
+            continue
         try:
             d = describe_deployment(_path(base, a["bundle"]), FARM, a["model"], a.get("image"), port, "127.0.0.1",
-                                    True, list(a.get("pass_env") or []))
+                                    True, [str(name) for name in pass_env])
         except FactoryError as exc:
             problems.append(f"{where}: {exc}" + "".join(f"; {p}" for p in exc.details))
             continue
