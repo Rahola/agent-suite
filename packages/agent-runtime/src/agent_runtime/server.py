@@ -16,10 +16,10 @@ The server has no user accounts and no TLS: put it behind a gateway or on a
 private network. The bundle is verified at start-up, and a bundle that was
 changed after its build or did not pass its gate is refused.
 
-Test mode lets a test suite replace the model with a script. A script can only
-attempt what a compromised model could attempt, and enforcement still applies,
-but it also lets a caller run tools without a real model's judgement: keep it
-off in production.
+Test mode lets a test suite replace the model with a script. A scripted run
+uses stub tools, so it never reaches a real tool, and enforcement still
+applies. It does reveal the full tool list and how enforcement decides, so
+keep it off in production.
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from agent_spec import ModelProvider, ModelTurn, ScriptedModel, ToolCall, load_manifest, load_spec, verify_bundle
+from agent_spec import ModelProvider, ModelTurn, ScriptedModel, ToolCall, load_catalog, load_manifest, load_spec, verify_bundle
 
-from .adapter import DEFAULT_TOOLS, PORT, load_registry
+from .adapter import DEFAULT_TOOLS, PORT, load_registry, pin_problems, stub_registry
 from .agent import Agent
 
 MAX_BODY = 1_000_000
@@ -49,7 +49,15 @@ class AgentService:
         self.spec = load_spec(Path(bundle) / "agent.yaml")
         self.tools_ref = (self.manifest.get("runtime") or {}).get("tools") or DEFAULT_TOOLS
         self.model, self.test_mode, self.token = model, test_mode, token
-        load_registry(self.tools_ref)  # fail at start-up, not on the first request
+        self.bundle = Path(bundle)
+        registry = self._registry()  # fail at start-up, not on the first request
+        if (self.bundle / "catalog.yaml").is_file():
+            changed = pin_problems(self.spec, load_catalog(self.bundle / "catalog.yaml"), registry)
+            if changed:
+                raise RuntimeError("refusing to serve: the tools are not the ones that were reviewed: " + "; ".join(changed))
+
+    def _registry(self):
+        return load_registry(self.tools_ref, self.bundle)
 
     def card(self) -> dict[str, Any]:
         return {
@@ -67,13 +75,13 @@ class AgentService:
         }
 
     def tools(self) -> list[dict[str, Any]]:
-        return [{"name": t.name, "description": t.description, "parameters": t.parameters} for t in load_registry(self.tools_ref).all()]
+        return [{"name": t.name, "description": t.description, "parameters": t.parameters} for t in self._registry().all()]
 
     def run(self, body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         task = body.get("task")
         if not isinstance(task, str) or not task.strip():
             return 400, {"error": "task must be a non-empty string"}
-        model = self.model
+        model, registry = self.model, self._registry()
         if "scripted_turns" in body:
             if not self.test_mode:
                 return 403, {"error": "scripted turns are only accepted in test mode"}
@@ -85,10 +93,11 @@ class AgentService:
                 ])
             except (TypeError, ValueError, AttributeError) as exc:
                 return 400, {"error": f"invalid scripted_turns: {exc}"}
+            registry = stub_registry(registry)  # a script never reaches a real tool
         if model is None:
             return 503, {"error": "no model configured; set AGENT_MODEL"}
         try:
-            trace = Agent(self.spec, model, load_registry(self.tools_ref)).run(task)
+            trace = Agent(self.spec, model, registry).run(task)
         except Exception as exc:  # a provider failure must not take the server down
             return 502, {"error": f"{type(exc).__name__}: {exc}"[:500]}
         return 200, {"output": trace.output, "trace": trace.to_dict()}

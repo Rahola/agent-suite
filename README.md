@@ -10,7 +10,7 @@ Repo on monorepo, jossa on kuusi osaa. Ne nojaavat yhteen sopimukseen, ja riippu
 | [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu |
 | [agent-providers](packages/agent-providers/README.md) | Mallisovittimet: API-avain (Claude, OpenAI, Mistral), paikallinen Ollama ja tilaukset komentorivisillan kautta | agent-spec | Toteutettu; ks. alla, mitä on ajettu oikeasti |
 | [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset; vertaa malleja | agent-spec (valinnaisesti agent-providers) | Valvontatestit (2 aluetta) ja mallien vertailu (4 aluetta) toteutettu |
-| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Vaiheet 1 ja 2 toteutettu; käyttöönotto kohdealustalle on suunnitelma |
+| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen ja ottaa sen käyttöön ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Kaikki kolme vaihetta toteutettu; käyttöönottokohteena paikallinen Docker Compose, pilvikohteet suunnitelmia |
 
 Test suite ei riipu referenssiagentista. Se testaa minkä tahansa agentin specin ja tracen perusteella. Rajat valvotaan testillä (`tests/test_architecture.py`), ja perustelu on kirjattu [ADR 0003:een](docs/adr/0003-monorepo-ja-pakettirajat.md).
 
@@ -24,7 +24,7 @@ tarve ──► suunnitteluagentti ──► Agent Spec ──► lint ──►
                     └──────── rikkomukset ja löydökset palaavat ──────────┘
 ```
 
-Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factoryn kaksi ensimmäistä vaihetta (agenttipaketti ja kontti-image). Käyttöönotto kohdealustalle ja julkaisu ovat suunnitelmia ([roadmap](docs/roadmap.md)).
+Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factory (agenttipaketti, kontti-image ja käyttöönotto paikalliselle palvelimelle). Agentin työkalut voivat olla erillisiä MCP-palveluita. Pilvikohteet ja agenttien rekisteri ovat suunnitelmia ([roadmap](docs/roadmap.md)).
 
 ## Miksi näin
 
@@ -97,6 +97,13 @@ docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
 # Aja kontti testitilassa ja sama laatuportti sitä vasten
 docker run --rm -d -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
 AGENT_URL=http://localhost:8080 .venv/bin/agent-suite test dist/handbook/agent.yaml --target http
+
+# Ota käyttöön paikallisella palvelimella ja todenna
+.venv/bin/agent-factory deploy dist/handbook --target compose --out deploy/handbook \
+  --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY
+(cd deploy/handbook && cp .env.example .env)   # täytä arvot
+(cd deploy/handbook && docker compose up -d)
+.venv/bin/agent-factory smoke deploy/handbook
 ```
 
 Tarkemmin: [agent-factory-paketin README](packages/agent-factory/README.md).
@@ -177,7 +184,7 @@ packages/
   agent-testsuite/        Ajuri, domainit, raportointi ja agent-suite-komento
   agent-factory/          Agenttipaketin rakennus ja kontitus, agent-factory-komento
 factory/                  Agent Factoryn kokonaissuunnitelma ja kohdealustat
-examples/                 Esimerkkispec, -policy, -työkaluluettelo, -tehtävät, -tarve, -governance-aineisto ja mallien profiilitiedosto
+examples/                 Esimerkkispec, -policy, -työkaluluettelo, -tehtävät, -tarve, -governance-aineisto, MCP-esimerkki ja mallien profiilitiedosto
 .claude/skills/           Agentin skillit: policy governance-dokumenteista, spec tarpeesta
 docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)
 tests/                    Pakettirajoja valvova testi

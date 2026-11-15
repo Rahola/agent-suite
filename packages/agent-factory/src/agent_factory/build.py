@@ -47,6 +47,7 @@ def build_bundle(
     catalog_path: str | Path | None = None,
     tasks_path: str | Path | None = None,
     tools_ref: str | None = None,
+    mcp_config: str | Path | None = None,
     adapter_name: str = DEFAULT_ADAPTER,
     version: str = "0.1.0",
     force: bool = False,
@@ -69,11 +70,22 @@ def build_bundle(
                            [f"{v.rule_id} {v.spec_path}: {v.message}" for v in violations])
 
     adapter = load_adapter(adapter_name)
+    if mcp_config and tools_ref:
+        raise FactoryError("give either --tools or --mcp, not both")
+    base_dir = Path(".")
+    if mcp_config:
+        if not Path(mcp_config).is_file():
+            raise FactoryError(f"MCP tools config not found: {mcp_config}")
+        tools_ref, base_dir = f"mcp:{Path(mcp_config).name}", Path(mcp_config).parent
     tools_ref = tools_ref or adapter.DEFAULT_TOOLS
     try:
-        target = adapter.target(spec, tools_ref)
+        target = adapter.target(spec, tools_ref, base_dir)
     except Exception as exc:
         raise FactoryError(f"the runtime cannot load the tools {tools_ref!r}: {exc}") from exc
+    if catalog:
+        changed = adapter.pin_problems(spec, catalog, adapter.load_registry(tools_ref, base_dir))
+        if changed:
+            raise FactoryError("the tools offered are not the ones in the catalog", changed)
 
     provenance = {"suite": suite_version, "spec_sha256": file_sha256(spec_path)}
     if policy_path:
@@ -89,7 +101,10 @@ def build_bundle(
         shutil.rmtree(out)
     out.mkdir(parents=True)
     shutil.copyfile(spec_path, out / "agent.yaml")
-    for source, name in ((policy_path, "policy.yaml"), (catalog_path, "catalog.yaml"), (tasks_path, "tasks.yaml")):
+    if mcp_config:
+        tools_ref = "mcp:tools.yaml"  # the bundle carries the config under a fixed name
+    for source, name in ((policy_path, "policy.yaml"), (catalog_path, "catalog.yaml"), (tasks_path, "tasks.yaml"),
+                         (mcp_config, "tools.yaml")):
         if source:
             shutil.copyfile(source, out / name)
     (out / "report.json").write_text(to_json(report) + "\n", encoding="utf-8")

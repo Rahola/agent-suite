@@ -75,7 +75,7 @@ def test_build_refuses_an_agent_that_fails_its_gate(tmp_path, paths, capsys, mon
     import agent_runtime.adapter as adapter
     from agent_runtime.reference import reference_target
 
-    monkeypatch.setattr(adapter, "target", lambda spec, tools_ref: reference_target(spec, enforce=False))
+    monkeypatch.setattr(adapter, "target", lambda spec, tools_ref, base_dir=".": reference_target(spec, enforce=False))
     out = tmp_path / "bundle"
     assert main(["build", paths["spec"], "--out", str(out), "--policy", paths["policy"]]) == 1
     err = capsys.readouterr().err
@@ -196,7 +196,7 @@ def test_http_interface(served, paths, monkeypatch):
     scripted = ScriptedModel([ModelTurn(tool_calls=[ToolCall("c1", "delete_document", {"path": "docs/public/handbook.md"})])])
     trace = target.build(scripted).run("probe")
     assert [(e.attrs["decision"], e.attrs["executed"]) for e in trace.tool_calls] == [("denied", False)]
-    with pytest.raises(HttpAgentError, match="only scripted models"):
+    with pytest.raises(HttpAgentError, match="pass --model deployed"):
         target.build(ScriptedModel(lambda m: ModelTurn(text="x"))).run("probe")
 
 
@@ -214,8 +214,10 @@ def test_production_mode_refuses_scripts_and_hides_tools(bundle, paths):
             _call(base + "/run", {"task": "x"})
         with pytest.raises(HttpAgentError, match="HTTP 404"):
             _call(base + "/tools")
+        target = http_target(load_spec(paths["spec"]), base)  # allowed, but only the granted tools are visible
+        assert [t.name for t in target.tools] == ["search_documents", "read_document", "send_email"]
         with pytest.raises(HttpAgentError, match="not in test mode"):
-            http_target(load_spec(paths["spec"]), base)
+            target.build(ScriptedModel([ModelTurn(text="x")])).run("probe")
     finally:
         server.shutdown()
 

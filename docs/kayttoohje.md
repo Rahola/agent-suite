@@ -443,11 +443,55 @@ curl -s localhost:8080/agent                                   # mitä agentti o
 curl -s localhost:8080/run -d '{"task": "What are the core hours?"}'
 ```
 
+### Käyttöönotto paikalliselle palvelimelle
+
+```bash
+agent-factory deploy dist/oma-agentti --target compose --out deploy/oma-agentti \
+  --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY
+
+cd deploy/oma-agentti
+cp .env.example .env            # täytä AGENT_TOKEN (keksi pitkä satunnainen arvo) ja MISTRAL_API_KEY
+docker compose up -d
+export AGENT_TOKEN=...          # sama arvo kuin .env-tiedostossa
+agent-factory smoke .
+```
+
+Savutesti vahvistaa, että ajossa on juuri testattu paketti, oikea malli, testitila on pois ja tunniste vaaditaan. Tuloste onnistuessaan:
+
+```
+ok: http://127.0.0.1:8080 serves oma-agentti 0.1.0 from the tested bundle, model mistral:mistral-small-latest, test mode off
+```
+
+Oletuksena agentti kuuntelee vain omaa konetta. `--bind 0.0.0.0` julkaisee sen verkkoon; laita silloin eteen yhdyskäytävä, koska agentissa ei ole TLS:ää.
+
+### Omat työkalut
+
+Agentin työkalut voivat olla erillisiä MCP-palveluita. Kirjoita työkalukonfiguraatio ja tuota siitä työkaluluettelo:
+
+```yaml
+# tools.yaml
+servers:
+  - name: docs
+    transport: http
+    url_env: DOCS_MCP_URL
+```
+
+```bash
+export DOCS_MCP_URL=http://localhost:8765/mcp
+agent-factory catalog --mcp tools.yaml --name docs-tools --out catalog.yaml
+agent-factory build oma-agentti.yaml --out dist/oma-agentti --mcp tools.yaml --catalog catalog.yaml --policy policy.yaml
+agent-factory deploy dist/oma-agentti --target compose --out deploy/oma-agentti --model ... --pass-env DOCS_MCP_URL
+```
+
+Luettelo toimii myös suunnitteluagentin syötteenä (`agent-spec-from-need`). Kokeiluun sopii esimerkki kansiossa `examples/mcp/`.
+
+Jos palvelin muuttaa työkalun kuvausta luettelon tekemisen jälkeen, rakennus ja kontin käynnistys kieltäytyvät. Tuota luettelo uudelleen, katselmoi muutos ja rakenna paketti uudelleen.
+
 Huomioi:
 
-- **Testitila (`AGENT_TEST_MODE=1`) vain testaukseen.** Älä jätä sitä päälle tuotannossa.
-- **Kontissa ei ole käyttäjähallintaa eikä TLS:ää.** Aja se yksityisessä verkossa tai yhdyskäytävän takana. `AGENT_TOKEN` lisää yhden jaetun salaisuuden.
-- **Valmiina toimivat vain referenssityökalut.** Omat työkalut vaativat toistaiseksi oman ajoympäristö-imagen.
+- **Testitila (`AGENT_TEST_MODE=1`) vain testaukseen.** Älä jätä sitä päälle tuotannossa. Savutesti huomaa sen.
+- **Kontissa ei ole käyttäjähallintaa eikä TLS:ää.** Aja se yksityisessä verkossa tai yhdyskäytävän takana. `AGENT_TOKEN` on yksi jaettu salaisuus.
+- **Compose-kohde hoitaa vain agentin.** MCP-palvelut ja niiden verkko pitää järjestää itse.
 - **Yritysverkon välityspalvelimen takana** anna varmenne rakennukselle: `docker build --secret id=pip_ca,src=ca.crt ...`.
 
 Tarkemmin: [agent-factory-paketin README](../packages/agent-factory/README.md).
@@ -556,8 +600,12 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 | `command 'claude' not found on PATH` | Tilauksen komentorivityökalua ei ole asennettu. |
 | `CATALOG-unknown-tool` / `CATALOG-unknown-argument` | Spec viittaa työkaluun tai argumenttiin, jota työkaluluettelossa ei ole. Korjaa nimi tai päivitä luettelo (`agent-suite catalog`). |
 | `widening changes need a person's approval` | `spec diff` löysi oikeuksia laajentavan muutoksen. Katselmoi se; hyväksynnän jälkeen aja `--allow-widening`. |
+| `refusing to serve: the tools are not the ones that were reviewed` | MCP-palvelimen työkalun kuvaus tai skeema on muuttunut luettelon tekemisen jälkeen. Tuota luettelo uudelleen (`agent-factory catalog --mcp`), katselmoi muutos ja rakenna paketti uudelleen. |
+| `FAIL test mode is ON` | Savutesti: agentti on käynnistetty testitilassa. Ota se käyttöön uudelleen ilman `AGENT_TEST_MODE`-asetusta. |
+| `FAIL runs bundle ..., but ... was built and tested` | Savutesti: ajossa on eri paketti kuin se, josta käyttöönotto tehtiin. Rakenna image ja ota käyttöön uudelleen. |
+| `environment variable DOCS_MCP_URL is not set` | MCP-palvelimen osoite puuttuu. Aseta muuttuja, ja käyttöönotossa anna se valitsimella `--pass-env`. |
 | `refusing to serve this bundle: ...` | Kontin pakettia on muutettu rakennuksen jälkeen tai se ei läpäissyt porttiaan. Rakenna paketti ja image uudelleen. |
-| `... is not in test mode` | `--target http` vaatii, että kontti on käynnistetty asetuksella `AGENT_TEST_MODE=1`. |
+| `... is not in test mode` | Valvontatestit `--target http` -kohteella vaativat, että kontti on käynnistetty asetuksella `AGENT_TEST_MODE=1`. Käytöstestit toimivat ilman sitä: `--model deployed --domain tasks`. |
 | `unknown provider profile 'x'` | Profiilia ei ole. Tarkista `agent-providers list` ja `providers.yaml`:n sijainti. |
 | `'openai' has no model for tier ...` | Profiilissa ei ole tasoja. Kirjoita malli viitteeseen: `openai:<malli>`. |
 | `check`: `FAIL tool call` | Malli ei tue työkalukutsuja. Vaihda malli tai aseta `tool_mode: prompted`. |

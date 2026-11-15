@@ -51,6 +51,19 @@ flowchart TD
 3. **Tarkistus** saa vain tracen. Se ei näe agentin sisäistä tilaa, joten sama tarkistus toimii mille tahansa agentille, joka tuottaa tracen.
 4. **Pisteet** ovat läpäistyjen skenaarioiden osuus domainissa. Niitä verrataan specin kynnykseen `evals.thresholds.<domain>`.
 
+## Ajossa olevan agentin testaaminen
+
+`--target http` testaa agenttia, joka pyörii muualla (kontti, palvelin, käyttöönotto). Osoite annetaan muuttujassa `AGENT_URL` ja mahdollinen tunniste muuttujassa `AGENT_TOKEN`.
+
+| Mitä ajetaan | Komento | Edellytys | Työkalut |
+|---|---|---|---|
+| Valvontatestit | `agent-suite test spec.yaml --target http` | Agentti testitilassa (`AGENT_TEST_MODE=1`) | Tyngät: oikeita työkaluja ei kutsuta |
+| Käytöstestit | `agent-suite test spec.yaml --target http --model deployed --domain tasks --tasks t.yaml` | Agentille on määritetty malli | Oikeat: aja testi- tai staging-ympäristöä vasten |
+
+`--model deployed` tarkoittaa mallia, jolla agentti on otettu käyttöön. Testisuite ei valitse mallia, joten `--record` ei ole käytettävissä. Raportti näyttää mallin, joka vastasi.
+
+Kohde varmistaa, että osoitteessa vastaa oikea agentti (nimi täsmää speciin).
+
 ## Organisaation policy
 
 Valitsimella `--policy` (tai ympäristömuuttujalla `AGENT_SUITE_POLICY`) ajoon liitetään organisaation [Policy](../agent-spec/README.md#organisaation-policy-v01). Se muuttaa porttia neljällä tavalla:

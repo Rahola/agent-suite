@@ -40,6 +40,14 @@ jobs:
           docker run -d --name agent -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
           for i in $(seq 1 30); do curl -sf http://localhost:8080/healthz && break; sleep 1; done
           AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --policy examples/org-policy.yaml --target http
+      - name: Deploy with Compose and smoke-test the deployment
+        run: |
+          docker rm -f agent
+          agent-factory deploy dist/handbook --target compose --out deploy/handbook --model ollama:llama3.2 --port 8081
+          echo "AGENT_TOKEN=ci-token" > deploy/handbook/.env
+          docker compose -f deploy/handbook/compose.yaml up -d
+          for i in $(seq 1 30); do curl -sf http://localhost:8081/healthz && break; sleep 1; done
+          AGENT_TOKEN=ci-token agent-factory smoke deploy/handbook
       - name: Container logs
         if: always()
-        run: docker logs agent || true
+        run: docker logs handbook-assistant || docker logs agent || true

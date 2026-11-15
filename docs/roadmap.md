@@ -76,17 +76,19 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 - [x] Vaihe 1, agentin teko: `agent-factory build`, spec → agenttipaketti (tehtävät, testiraportti, tiivisteet)
 - [x] Vaihe 2, kontitus: `agent-factory image`, agenttipaketti → OCI-image yhteisen ajoympäristön päälle
 - [x] Test suiten kohde, joka testaa konttia HTTP:n yli (`--target http`), valvontatestit
-- [ ] Käytöstestit kontin yli
+- [x] Käytöstestit kontin yli sen omalla mallilla (`--model deployed`)
+- [x] Työkalut erillisinä MCP-palveluina (stdio ja HTTP), kiinnitettynä työkaluluetteloon
+- [x] Skriptatut testiajot tynkätyökaluilla
 - [ ] Imagen allekirjoitus ja sisältöluettelo (SBOM)
-- [ ] Työkalut erillisinä MCP-palveluina, jotta omat työkalut eivät vaadi omaa ajoympäristö-imagea
-- [ ] Vaihe 3, käyttöönotto: paikallinen Docker Compose
+- [x] Vaihe 3, käyttöönotto: paikallinen Docker Compose (`agent-factory deploy`) ja savutesti (`agent-factory smoke`)
+- [ ] Compose-kohteeseen myös MCP-palvelut ja niiden välinen verkko
 - [ ] Terraform-moduuli: Google Cloud Run
 - [ ] Terraform-moduuli: Kubernetes
 - [ ] Laatuportti putkessa: deploy vain läpäisseelle
 - [x] Suunnitteluagentti skillinä (`agent-spec-from-need`): tarve → spec, hyväksymistehtävät ja suunnittelumuistio
 - [x] Työkaluluettelo (`kind: ToolCatalog`), `agent-suite catalog` ja `lint --catalog`
 - [x] Muutosvahti `agent-suite spec diff`: oikeuksia laajentava muutos vaatii ihmisen
-- [ ] Työkaluluettelo suoraan MCP-palvelimilta
+- [x] Työkaluluettelo suoraan MCP-palvelimilta (`agent-factory catalog --mcp`)
 - [ ] Terraform-moduuli: Azure Container Apps
 - [ ] Selvitys: hallitut agenttialustat (Google, Azure) omana sovitintyyppinään
 - [ ] Jatkuvat evalit tuotannon traceista

@@ -1,4 +1,4 @@
-"""Command line: ``agent-factory build | verify | image | runtime-dockerfile | deploy | smoke``."""
+"""Command line: ``agent-factory catalog | build | verify | image | runtime-dockerfile | deploy | smoke``."""
 
 from __future__ import annotations
 
@@ -8,9 +8,11 @@ import os
 import sys
 from pathlib import Path
 
-from agent_spec import load_manifest, verify_bundle
+import yaml
 
-from .build import DEFAULT_ADAPTER, FactoryError, build_bundle, describe
+from agent_spec import catalog_from_tools, load_manifest, verify_bundle
+
+from .build import DEFAULT_ADAPTER, FactoryError, build_bundle, describe, load_adapter
 from .deploy import TARGETS, describe_deployment, smoke, write_deployment
 from .image import default_tag, docker_build, image_ref, runtime_dockerfile, write_image_context
 
@@ -26,9 +28,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--catalog", help="tool catalog file")
     p.add_argument("--tasks", help="acceptance tasks file to carry in the bundle")
     p.add_argument("--tools", help="'module:function' returning the agent's tools (default: the runtime's)")
+    p.add_argument("--mcp", help="tools config file listing the MCP servers that provide the agent's tools")
     p.add_argument("--adapter", default=DEFAULT_ADAPTER, help="runtime adapter module")
     p.add_argument("--version", default="0.1.0")
     p.add_argument("--force", action="store_true", help="replace an existing bundle directory")
+
+    p = sub.add_parser("catalog", help="write a tool catalog from the tools MCP servers or a Python module offer")
+    p.add_argument("--mcp", help="tools config file listing MCP servers")
+    p.add_argument("--tools", help="'module:function' returning tools")
+    p.add_argument("--name", default="tools", help="catalog name")
+    p.add_argument("--owner", default="")
+    p.add_argument("--adapter", default=DEFAULT_ADAPTER)
+    p.add_argument("--out", help="write to this file instead of stdout")
 
     p = sub.add_parser("verify", help="check that a bundle is intact and passed its gate")
     p.add_argument("bundle")
@@ -64,10 +75,28 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
-            manifest = build_bundle(args.spec, args.out, args.policy, args.catalog, args.tasks, args.tools,
+            manifest = build_bundle(args.spec, args.out, args.policy, args.catalog, args.tasks, args.tools, args.mcp,
                                     args.adapter, args.version, args.force)
             print(describe(manifest))
             print(f"wrote:   {args.out}")
+            return 0
+
+        if args.command == "catalog":
+            if bool(args.mcp) == bool(args.tools):
+                raise FactoryError("give exactly one of --mcp or --tools")
+            adapter = load_adapter(args.adapter)
+            ref, base = (f"mcp:{Path(args.mcp).name}", Path(args.mcp).parent) if args.mcp else (args.tools, Path("."))
+            try:
+                tools = adapter.load_registry(ref, base).all()
+            except Exception as exc:
+                raise FactoryError(f"cannot load the tools: {exc}") from exc
+            text = yaml.safe_dump(catalog_from_tools(args.name, tools, args.owner).model_dump(), sort_keys=False, allow_unicode=True)
+            if args.out:
+                Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+                Path(args.out).write_text(text, encoding="utf-8")
+                print(f"wrote {args.out}: {len(tools)} tool(s)")
+            else:
+                print(text, end="")
             return 0
 
         if args.command == "verify":

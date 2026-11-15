@@ -1,0 +1,6 @@
+# Tools for the MCP example agent: one MCP server, started as a subprocess.
+# For a deployed agent use transport: http with url_env instead.
+servers:
+  - name: docs
+    transport: stdio
+    command: ["python", "docs_server.py"]
