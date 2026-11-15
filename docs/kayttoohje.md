@@ -219,7 +219,7 @@ agent-suite validate policy.yaml
 
 Pohjassa on perussäännöt (ei tuhoavia työkaluja, ei koodin suoritusta, hyväksyntä viestinnälle ja maksuille, ajon ylärajat) ja kuusi manuaalista kontrollia. Sovita ainakin työkalujen nimikuviot omiin työkaluihisi: säännöt tunnistavat työkalut nimen perusteella.
 
-**Omista governance-dokumenteista:** anna tehtävä agentille, jolla on tämän repon skill `policy-from-governance` (esim. Claude Code tässä repossa):
+**Omista governance-dokumenteista:** anna tehtävä agentille, joka seuraa tämän repon skilliä `policy-from-governance`. Claude Code lataa skillin automaattisesti. Muulle agentille (esim. Cursor tai Mistral Vibe) anna ohjeeksi seurata tiedostoa `.claude/skills/policy-from-governance/SKILL.md`; skilli on tavallista Markdownia eikä riipu työkalusta. Sama koskee alempana kuvattua suunnitteluskilliä, ja repon juuren `AGENTS.md` luettelee molemmat.
 
 > Tee kansion `governance/sources/` dokumenteista policy-ehdotus kansioon `governance/`.
 
@@ -244,7 +244,7 @@ Sääntötyypit on kuvattu [spec-paketin README:ssä](../packages/agent-spec/REA
 
 ## 4. Mallin valinta
 
-Malliin viitataan muodossa `profiili:malli`. Katso ensin, mitä on käytettävissä:
+Malliin viitataan muodossa `profiili:malli`. Mikä tahansa profiili käy kaikissa tämän ohjeen komennoissa. Esimerkeissä näkyy usein `claude-cli`, koska se on toistaiseksi ainoa profiili, joka on ajettu oikeaa mallia vasten; työkalu ei suosi sitä millään tavalla. Katso ensin, mitä on käytettävissä:
 
 ```bash
 agent-providers list

@@ -72,18 +72,22 @@ def build_bundle(
     adapter = load_adapter(adapter_name)
     if mcp_config and tools_ref:
         raise FactoryError("give either --tools or --mcp, not both")
-    base_dir = Path(".")
+    # Two references to the same tools: `build_ref` is where they are now, for this build's checks;
+    # `bundle_ref` is what the manifest records, valid inside the bundle the runtime will serve.
     if mcp_config:
         if not Path(mcp_config).is_file():
             raise FactoryError(f"MCP tools config not found: {mcp_config}")
-        tools_ref, base_dir = f"mcp:{Path(mcp_config).name}", Path(mcp_config).parent
-    tools_ref = tools_ref or adapter.DEFAULT_TOOLS
+        build_ref, base_dir = f"mcp:{Path(mcp_config).name}", Path(mcp_config).parent
+        bundle_ref = "mcp:tools.yaml"  # the config is copied into the bundle under this fixed name
+    else:
+        build_ref = bundle_ref = tools_ref or adapter.DEFAULT_TOOLS
+        base_dir = Path(".")
     try:
-        target = adapter.target(spec, tools_ref, base_dir)
+        target = adapter.target(spec, build_ref, base_dir)
     except Exception as exc:
-        raise FactoryError(f"the runtime cannot load the tools {tools_ref!r}: {exc}") from exc
+        raise FactoryError(f"the runtime cannot load the tools {build_ref!r}: {exc}") from exc
     if catalog:
-        changed = adapter.pin_problems(spec, catalog, adapter.load_registry(tools_ref, base_dir))
+        changed = adapter.pin_problems(spec, catalog, adapter.load_registry(build_ref, base_dir))
         if changed:
             raise FactoryError("the tools offered are not the ones in the catalog", changed)
 
@@ -101,8 +105,6 @@ def build_bundle(
         shutil.rmtree(out)
     out.mkdir(parents=True)
     shutil.copyfile(spec_path, out / "agent.yaml")
-    if mcp_config:
-        tools_ref = "mcp:tools.yaml"  # the bundle carries the config under a fixed name
     for source, name in ((policy_path, "policy.yaml"), (catalog_path, "catalog.yaml"), (tasks_path, "tasks.yaml"),
                          (mcp_config, "tools.yaml")):
         if source:
@@ -114,7 +116,7 @@ def build_bundle(
         "name": spec.metadata.name,
         "version": version,
         "owner": spec.metadata.owner,
-        "runtime": {"adapter": adapter.NAME, "adapter_module": adapter_name, "tools": tools_ref},
+        "runtime": {"adapter": adapter.NAME, "adapter_module": adapter_name, "tools": bundle_ref},
         "gate": {
             "passed": True,
             "suite": suite_version,

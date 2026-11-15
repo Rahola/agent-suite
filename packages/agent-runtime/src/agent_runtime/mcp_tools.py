@@ -81,6 +81,9 @@ def load_tools_config(path: str | Path) -> ToolsConfig:
     return ToolsConfig.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
 
 
+_DEVNULL = None
+
+
 def _error_stream():
     """Where a stdio server's stderr goes: ours when it is a real file, otherwise nowhere.
 
@@ -89,11 +92,14 @@ def _error_stream():
     """
     import sys
 
+    global _DEVNULL
     try:
         sys.stderr.fileno()
         return sys.stderr
     except (AttributeError, OSError, ValueError):
-        return open(os.devnull, "w")  # noqa: SIM115 - lives as long as the connection
+        if _DEVNULL is None:
+            _DEVNULL = open(os.devnull, "w")  # noqa: SIM115 - one handle, shared by every connection
+        return _DEVNULL
 
 
 class _Connection:
@@ -101,16 +107,22 @@ class _Connection:
 
     def __init__(self, config: ServerConfig, cwd: Path, loop: asyncio.AbstractEventLoop):
         self.config, self.cwd, self.loop = config, cwd, loop
+        self._lock = threading.Lock()
+        self._broken = False
+        self._connect()
+
+    def _connect(self) -> None:
+        self._broken = False
         self.client: Any = None
         self._ready = threading.Event()
         self._stop: asyncio.Event | None = None
         self._error: BaseException | None = None
-        self._task = asyncio.run_coroutine_threadsafe(self._serve(), loop)
-        if not self._ready.wait(config.timeout_s):
+        self._task = asyncio.run_coroutine_threadsafe(self._serve(), self.loop)
+        if not self._ready.wait(self.config.timeout_s):
             self._task.cancel()
-            raise McpError(f"MCP server {config.name!r} did not answer within {config.timeout_s:.0f} s")
+            raise McpError(f"MCP server {self.config.name!r} did not answer within {self.config.timeout_s:.0f} s")
         if self._error is not None:
-            raise McpError(f"cannot connect to MCP server {config.name!r}: {self._error}") from self._error
+            raise McpError(f"cannot connect to MCP server {self.config.name!r}: {self._error}") from self._error
 
     def _server(self) -> Any:
         from mcp import StdioServerParameters
@@ -146,31 +158,46 @@ class _Connection:
             self._error = exc
             self._ready.set()
 
-    def _run(self, coro: Any) -> Any:
+    def _run(self, make_coro: Any) -> Any:
+        """Run one request. If the session has ended (server restarted, connection dropped),
+        reconnect first. A request that fails is never sent twice: a tool call may not be repeatable."""
+        with self._lock:
+            if self._broken or self._task.done():
+                self._end_session()
+                self._connect()
         if self._error is not None or self.client is None:
             raise McpError(f"MCP server {self.config.name!r} is not connected")
         try:
-            return asyncio.run_coroutine_threadsafe(coro, self.loop).result(self.config.timeout_s + 5)
+            return asyncio.run_coroutine_threadsafe(make_coro(), self.loop).result(self.config.timeout_s + 5)
         except TimeoutError as exc:
             raise McpError(f"MCP server {self.config.name!r} timed out") from exc
+        except McpError:
+            raise
+        except Exception as exc:
+            if isinstance(exc, (ConnectionError, EOFError, OSError)) or "closed" in str(exc).lower():
+                self._broken = True  # the next request starts a new session
+            raise McpError(f"MCP server {self.config.name!r}: {type(exc).__name__}: {exc}") from exc
 
     def list_tools(self) -> list[Any]:
-        return list(self._run(self.client.list_tools()).tools)
+        return list(self._run(lambda: self.client.list_tools()).tools)
 
     def call(self, name: str, arguments: dict[str, Any]) -> str:
-        result = self._run(self.client.call_tool(name, arguments))
+        result = self._run(lambda: self.client.call_tool(name, arguments))
         text = "\n".join(getattr(c, "text", "") for c in result.content if getattr(c, "text", None))
         if result.is_error:
             raise McpError(text or f"tool {name} failed")
         return text
 
-    def close(self) -> None:
+    def _end_session(self) -> None:
         if self._stop is not None:
             self.loop.call_soon_threadsafe(self._stop.set)
         try:
             self._task.result(5)
         except Exception:
             pass
+
+    def close(self) -> None:
+        self._end_session()
 
 
 class McpTools:

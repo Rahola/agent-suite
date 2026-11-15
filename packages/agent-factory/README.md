@@ -193,5 +193,6 @@ Factory lataa ajoympäristön sovittimen nimellä (`--adapter`, oletus `agent_ru
 - **Kiinnitys kattaa työkalun kuvauksen ja skeeman, ei toteutusta.** Palvelin voi muuttaa käytöstään muuttamatta kuvausta.
 - **Tynkätyökalut eivät paljasta työkalujen omia vikoja.** Niihin tarvitaan käytöstestit oikealla mallilla.
 - **Rakennus tarvitsee yhteyden MCP-palveluihin.**
+- **Katkennut MCP-yhteys:** jos palvelin käynnistyy uudelleen tai yhteys putoaa, se kutsu epäonnistuu ja seuraava kutsu avaa uuden yhteyden. Epäonnistunutta kutsua ei lähetetä uudelleen, koska työkalukutsu ei välttämättä ole toistettavissa.
 - **Imagea ei allekirjoiteta eikä sille tuoteta sisältöluetteloa (SBOM).** Tiivisteet ovat tunnisteissa, mutta kryptografinen allekirjoitus puuttuu.
 - **Paketin eheystarkistus ei ole allekirjoitus.** Se huomaa vahingossa tai huolimattomasti muutetun paketin. Se ei estä hyökkääjää, joka kirjoittaa myös manifestin uudelleen.

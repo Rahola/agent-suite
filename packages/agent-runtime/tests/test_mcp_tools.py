@@ -117,6 +117,24 @@ def test_stdio_server_sees_only_named_environment(config, monkeypatch, tmp_path)
         tools.close()
 
 
+def test_reconnects_after_the_server_dies(tmp_path):
+    crash = tmp_path / "crash.py"
+    crash.write_text(
+        "import os\nfrom mcp.server.mcpserver import MCPServer\ns = MCPServer('c')\n"
+        "@s.tool()\ndef pid() -> str:\n    return str(os.getpid())\n"
+        "@s.tool()\ndef die() -> str:\n    os._exit(1)\ns.run()\n")
+    tools = McpTools(ToolsConfig.model_validate({"servers": [{"name": "c", "transport": "stdio", "command": [sys.executable, str(crash)], "timeout_s": 10}]}))
+    try:
+        registry = tools.registry()
+        first = registry.get("pid").fn()
+        with pytest.raises(McpError):
+            registry.get("die").fn()  # the failed call is reported, not retried
+        second = registry.get("pid").fn()  # a new session, and with it a new server process
+        assert second != first and second.isdigit()
+    finally:
+        tools.close()
+
+
 def test_config_validation(tmp_path):
     for body, message in [
         ("servers: []", "servers"),

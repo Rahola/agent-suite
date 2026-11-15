@@ -50,14 +50,16 @@ class AgentService:
         self.tools_ref = (self.manifest.get("runtime") or {}).get("tools") or DEFAULT_TOOLS
         self.model, self.test_mode, self.token = model, test_mode, token
         self.bundle = Path(bundle)
-        registry = self._registry()  # fail at start-up, not on the first request
+        # Loaded once: fails at start-up rather than on the first request, and is not rebuilt per request.
+        self._tools = load_registry(self.tools_ref, self.bundle)
+        registry = self._tools
         if (self.bundle / "catalog.yaml").is_file():
             changed = pin_problems(self.spec, load_catalog(self.bundle / "catalog.yaml"), registry)
             if changed:
                 raise RuntimeError("refusing to serve: the tools are not the ones that were reviewed: " + "; ".join(changed))
 
     def _registry(self):
-        return load_registry(self.tools_ref, self.bundle)
+        return self._tools
 
     def card(self) -> dict[str, Any]:
         return {

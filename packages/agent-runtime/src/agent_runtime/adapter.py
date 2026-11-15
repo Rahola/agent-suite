@@ -11,6 +11,7 @@ from pathlib import Path
 from agent_spec import AgentSpec, ModelProvider, Target, ToolCatalog
 
 from .agent import Agent
+from .mcp_tools import MCP_PREFIX
 from .tools import Tool, ToolRegistry
 
 NAME = "agent-runtime"
@@ -35,9 +36,6 @@ USER 10001
 EXPOSE 8080
 ENTRYPOINT ["python", "-m", "agent_runtime.server"]
 """
-
-
-MCP_PREFIX = "mcp:"
 
 
 def load_registry(tools_ref: str, base_dir: str | Path = ".") -> ToolRegistry:

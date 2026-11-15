@@ -186,6 +186,7 @@ packages/
 factory/                  Agent Factoryn kokonaissuunnitelma ja kohdealustat
 examples/                 Esimerkkispec, -policy, -työkaluluettelo, -tehtävät, -tarve, -governance-aineisto, MCP-esimerkki ja mallien profiilitiedosto
 .claude/skills/           Agentin skillit: policy governance-dokumenteista, spec tarpeesta
+AGENTS.md                 Lähtöpiste mille tahansa koodausagentille: asennus, tarkistukset ja skillien luettelo
 docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)
 tests/                    Pakettirajoja valvova testi
 requirements-dev.txt      Asentaa kaikki paketit tästä checkoutista
