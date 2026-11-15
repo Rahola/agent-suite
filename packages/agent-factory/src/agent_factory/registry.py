@@ -41,6 +41,8 @@ def add(deployment_path: str | Path, registry: str | Path, url: str | None = Non
         raise FactoryError(f"cannot read the deployment: {exc}") from exc
     if not NAME.match(str(d.get("name", ""))):
         raise FactoryError(f"deployment has an invalid agent name: {d.get('name')!r}")
+    if not NAME.match(str(d.get("target", ""))):
+        raise FactoryError(f"deployment has an invalid target: {d.get('target')!r}")
     if url is None and d.get("target") == "compose":
         host = "127.0.0.1" if d["bind"] in ("0.0.0.0", "::") else d["bind"]
         url = f"http://{host}:{d['port']}"
@@ -56,8 +58,6 @@ def add(deployment_path: str | Path, registry: str | Path, url: str | None = Non
     if url and check:
         problems = smoke(url, d, token)
         entry["status"] = {"state": "verified" if not problems else "failed", "checked": _now(), "problems": problems}
-    if not NAME.match(str(d.get("target", ""))):
-        raise FactoryError(f"deployment has an invalid target: {d.get('target')!r}")
     out = _file(registry, d["name"], d["target"])
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -114,7 +114,7 @@ def _card(e: dict[str, Any]) -> str:
     card, status = e.get("card", {}), e.get("status", {})
     gate = card.get("gate", {})
     tools = [f"<code>{esc(t['name'])}</code>" + (" (needs approval)" if t.get("requires_approval") else "") for t in card.get("tools", [])]
-    domains = [f"{esc(name)} {v['passed']}/{v['runs']}" for name, v in gate.get("domains", {}).items()]
+    domains = [f"{esc(str(name))} {esc(str(v.get('passed')))}/{esc(str(v.get('runs')))}" for name, v in gate.get("domains", {}).items()]
     problems = [esc(p) for p in status.get("problems", [])]
     signed = e.get("attestation")
     rows = [
@@ -123,9 +123,9 @@ def _card(e: dict[str, Any]) -> str:
         ("Model", f"<code>{esc(e['model'])}</code>"),
         ("Tools", _list(tools)),
         ("Will not", _list([esc(x) for x in card.get("out_of_scope", [])])),
-        ("Budgets", esc(", ".join(f"{k} {v}" for k, v in card.get("budgets", {}).items()))),
+        ("Budgets", ", ".join(f"{esc(str(k))} {esc(str(v))}" for k, v in card.get("budgets", {}).items())),
         ("Policy", esc(e.get("policy") or "none")),
-        ("Gate", esc(", ".join(domains)) or "unknown"),
+        ("Gate", ", ".join(domains) or "unknown"),
         ("Behaviour", "tested on a real model" if gate.get("behaviour_tested") else "not tested on a real model"),
         ("Manual controls", _list([f"<code>{esc(m)}</code>" for m in gate.get("manual_controls", [])])),
         ("Bundle", f"<code>{esc(e['bundle_digest'][:19])}…</code>"),

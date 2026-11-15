@@ -195,6 +195,11 @@ def main(argv: list[str] | None = None) -> int:
                       f"({deployment.platform['project']}/{deployment.platform['region']})")
                 if not deployment.platform["invokers"]:
                     print("note:    no --invoker given; nobody can call the agent until you grant roles/run.invoker")
+                for member in deployment.platform["invokers"]:
+                    if member.startswith("domain:"):
+                        print(f"warning: {member} lets every account in that domain call the agent; prefer a group:")
+                if deployment.platform["ingress"] == "all":
+                    print("warning: --ingress all accepts traffic from the internet; callers still need roles/run.invoker")
                 print(f"next:    cd {args.out} && terraform init && terraform apply\n"
                       f"         AGENT_TOKEN=$(gcloud auth print-identity-token) agent-factory smoke {args.out} --url $(terraform output -raw url)")
                 return 0

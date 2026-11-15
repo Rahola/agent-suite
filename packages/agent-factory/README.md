@@ -235,7 +235,9 @@ agent-factory deploy dist/handbook --target compose --out deploy/handbook --mode
 
 Käyttöönotto, jolle annetaan attestaatio, tarkistaa allekirjoituksen, sen että attestaatio koskee juuri tätä pakettia, ja imagen: tiivisteellä kiinnitetyn imagen pitää olla attestaation aiheena, ja Compose-kohteessa paikallisen imagen tiivisteen pitää täsmätä. Muuten käyttöönottoa ei kirjoiteta.
 
-Cloud Runissa käytetään rekisteritiivistettä, joten tee attestaatio pushauksen jälkeen, jolloin rekisteritiiviste on sen aiheena.
+Cloud Runissa käytetään rekisteritiivistettä, joten tee attestaatio pushauksen jälkeen, jolloin rekisteritiiviste on sen aiheena. Järjestys: rakenna → pushaa → attestoi → ota käyttöön.
+
+Cloud Run -käyttöönotto varoittaa `domain:`-kutsujista (koko domainin tilit) ja `--ingress all` -asetuksesta (liikenne internetistä; kutsuoikeus vaaditaan silti).
 
 ## Kontin rajapinta
 
@@ -278,6 +280,7 @@ Factory lataa ajoympäristön sovittimen nimellä (`--adapter`, oletus `agent_ru
 - **Kaksi käyttöönottokohdetta.** Compose hoitaa vain agentin, ei MCP-palveluita, niiden välistä verkkoa eikä TLS:ää. Cloud Run -moduulia ei ole ajettu oikeaa projektia vasten.
 - **Avaimet ovat tiedostoja.** Rekisterissä julkaistaviin allekirjoituksiin Sigstore/cosign on vakiintunut tapa.
 - **SBOM ei kata staattisesti linkattuja binäärejä.**
+- **SBOM ei ole tavu tavulta toistettava**: sen metatiedoissa on luontiaika. Toistettava ankkuri on paketin tiiviste, ja attestaatio sitoo juuri tämän SBOM-tiedoston tiivisteellään.
 - **Rekisterin tila on hetkellinen**: jatkuva valvonta puuttuu.
 - **Kiinnitys kattaa työkalun kuvauksen ja skeeman, ei toteutusta.** Palvelin voi muuttaa käytöstään muuttamatta kuvausta.
 - **Tynkätyökalut eivät paljasta työkalujen omia vikoja.** Niihin tarvitaan käytöstestit oikealla mallilla.

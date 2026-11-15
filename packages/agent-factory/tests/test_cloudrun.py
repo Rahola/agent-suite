@@ -40,6 +40,13 @@ def test_renders_a_terraform_root_with_the_module(bundle, tmp_path, capsys):
     assert "terraform init && terraform apply" in capsys.readouterr().out
 
 
+def test_wide_access_is_warned(bundle, tmp_path, capsys):
+    code, _ = deploy(bundle, tmp_path, "--invoker", "domain:example.com", "--ingress", "all")
+    assert code == 0
+    printed = capsys.readouterr().out
+    assert "domain:example.com lets every account" in printed and "--ingress all accepts traffic" in printed
+
+
 @pytest.mark.parametrize("extra, message", [
     (["--image", "registry/x:1.0"], "not pinned by digest"),
     (["--project", "Bad_Project"], "--project must be"),

@@ -490,6 +490,8 @@ agent-factory deploy dist/oma-agentti --target compose --out deploy/oma-agentti 
   --attestation dist/attestation.json --public-key keys/signing.pub
 ```
 
+Järjestys on aina: rakenna image → pushaa rekisteriin (Cloud Run) → tee attestaatio → ota käyttöön. Attestaatio, joka on tehty ennen pushausta, ei sisällä rekisteritiivistettä, eikä Cloud Run -käyttöönotto hyväksy sitä.
+
 ### Käyttöönotto Google Cloud Runiin
 
 Cloud Run -kohde tuottaa Terraform-tiedostot. Tarvitset Google Cloud -projektin, Artifact Registryn ja Terraformin.

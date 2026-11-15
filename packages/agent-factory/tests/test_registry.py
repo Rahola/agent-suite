@@ -64,21 +64,29 @@ def test_portal_escapes_everything(deployment, tmp_path, capsys):
     record = json.loads((out / "deployment.json").read_text())
     record["card"]["description"] = '<script>alert("x")</script>'
     record["card"]["out_of_scope"] = ["<img src=x onerror=alert(1)>"]
+    record["card"]["gate"]["domains"] = {"<b>x</b>": {"passed": "<img src=y>", "runs": "<i>"}}
+    record["card"]["budgets"] = {"<u>k</u>": "<s>v</s>"}
     (out / "deployment.json").write_text(json.dumps(record))
     reg, page = tmp_path / "registry", tmp_path / "portal" / "index.html"
     main(["registry", "add", str(out), "--registry", str(reg), "--no-check"])
     assert main(["registry", "portal", "--registry", str(reg), "--out", str(page), "--title", "A & B"]) == 0
     text = page.read_text()
     assert "<script>" not in text and "<img" not in text
+    for tag in ("<b>", "<i>", "<u>", "<s>"):
+        assert tag not in text
     assert "&lt;script&gt;" in text and "<title>A &amp; B</title>" in text
     assert "1 agent(s), 0 verified" in text and "compose · version 0.1.0" in text
 
 
-def test_invalid_records_are_refused(tmp_path):
+def test_invalid_records_are_refused(tmp_path, monkeypatch):
     bad = tmp_path / "deployment.json"
     bad.write_text(json.dumps({"name": "../escape", "target": "compose"}))
     with pytest.raises(Exception, match="invalid agent name"):
         registry.add(bad, tmp_path / "registry")
+    bad.write_text(json.dumps({"name": "ok", "target": "../x", "bind": "127.0.0.1", "port": 1}))
+    monkeypatch.setattr(registry, "smoke", lambda *a: pytest.fail("checked a deployment with an invalid target"))
+    with pytest.raises(Exception, match="invalid target"):
+        registry.add(bad, tmp_path / "registry", url="http://127.0.0.1:1")
     (tmp_path / "registry" / "agents").mkdir(parents=True)
     (tmp_path / "registry" / "agents" / "x@compose.json").write_text('{"format": "other"}')
     with pytest.raises(Exception, match="not a registry entry"):
