@@ -1,6 +1,6 @@
 # Agent Factory
 
-**Tila: suunnitelma. Tässä hakemistossa ei ole vielä koodia.**
+**Tila: vaiheet 1 ja 2 on toteutettu paketissa [`agent-factory`](../packages/agent-factory/README.md). Vaihe 3 (käyttöönotto) on suunnitelma.**
 
 Factory vie tarpeesta ajossa olevaan agenttiin niin, että ihminen hyväksyy specin ja kaikki muu on automaattista.
 
@@ -42,7 +42,7 @@ Putkea kehitetään yksi kohde kerrallaan, kohteen omaa sovitinta vasten. Kohtee
 
 | Kohde | Käyttö | Toteutus | Tila |
 |---|---|---|---|
-| Paikallinen palvelin (Docker Compose) | Kehitys ja testikäyttö | Compose-tiedosto | Ensimmäinen |
+| Paikallinen palvelin (Docker Compose) | Kehitys ja testikäyttö | Compose-tiedosto | Seuraavaksi. Imagen voi jo ajaa käsin komennolla `docker run`. |
 | Google Cloud Run | Kevyt pilviajo, skaalautuu nollaan | Terraform-moduuli | Toinen |
 | Kubernetes | Alustariippumaton, oma tai pilven klusteri | Terraform-moduuli + Helm | Kolmas |
 | Azure (Container Apps) | Azure-ympäristöt | Terraform-moduuli | Myöhemmin |

@@ -17,3 +17,29 @@ jobs:
       - run: pytest -q
       - name: Quality gate on the reference agent
         run: agent-suite test examples/reference-agent.yaml --policy examples/org-policy.yaml
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Build the agent bundle
+        run: >
+          agent-factory build examples/reference-agent.yaml --out dist/handbook
+          --policy examples/org-policy.yaml --catalog examples/tool-catalog.yaml --tasks examples/reference-tasks.yaml
+      - name: Build the runtime and agent images
+        run: |
+          agent-factory runtime-dockerfile > Dockerfile.runtime
+          docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
+          agent-factory image dist/handbook --out dist/handbook-image --build
+      - name: Run the gate against the container
+        run: |
+          docker run -d --name agent -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/healthz && break; sleep 1; done
+          AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --policy examples/org-policy.yaml --target http
+      - name: Container logs
+        if: always()
+        run: docker logs agent || true

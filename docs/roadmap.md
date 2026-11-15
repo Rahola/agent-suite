@@ -73,9 +73,12 @@ Lisäksi:
 
 Suunnitelma: [factory/README.md](../factory/README.md).
 
-- [ ] Vaihe 1, agentin teko: spec → agenttipaketti (lukitut versiot, tehtävät, testiraportti, tiivisteet)
-- [ ] Vaihe 2, kontitus: agenttipaketti → allekirjoitettu OCI-image yhteisen ajoympäristön päälle
-- [ ] Test suiten kohde, joka testaa konttia HTTP:n yli
+- [x] Vaihe 1, agentin teko: `agent-factory build`, spec → agenttipaketti (tehtävät, testiraportti, tiivisteet)
+- [x] Vaihe 2, kontitus: `agent-factory image`, agenttipaketti → OCI-image yhteisen ajoympäristön päälle
+- [x] Test suiten kohde, joka testaa konttia HTTP:n yli (`--target http`), valvontatestit
+- [ ] Käytöstestit kontin yli
+- [ ] Imagen allekirjoitus ja sisältöluettelo (SBOM)
+- [ ] Työkalut erillisinä MCP-palveluina, jotta omat työkalut eivät vaadi omaa ajoympäristö-imagea
 - [ ] Vaihe 3, käyttöönotto: paikallinen Docker Compose
 - [ ] Terraform-moduuli: Google Cloud Run
 - [ ] Terraform-moduuli: Kubernetes

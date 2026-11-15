@@ -2,7 +2,7 @@
 
 Alustariippumaton tapa **kuvata**, **testata** ja myöhemmin **tuottaa** AI-agentteja.
 
-Repo on monorepo, jossa on viisi osaa. Ne nojaavat yhteen sopimukseen, ja riippuvuudet kulkevat vain yhteen suuntaan:
+Repo on monorepo, jossa on kuusi osaa. Ne nojaavat yhteen sopimukseen, ja riippuvuudet kulkevat vain yhteen suuntaan:
 
 | Paketti | Mitä se on | Riippuu | Tila |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Repo on monorepo, jossa on viisi osaa. Ne nojaavat yhteen sopimukseen, ja riippu
 | [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu |
 | [agent-providers](packages/agent-providers/README.md) | Mallisovittimet: API-avain (Claude, OpenAI, Mistral), paikallinen Ollama ja tilaukset komentorivisillan kautta | agent-spec | Toteutettu; ks. alla, mitä on ajettu oikeasti |
 | [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset; vertaa malleja | agent-spec (valinnaisesti agent-providers) | Valvontatestit (2 aluetta) ja mallien vertailu (4 aluetta) toteutettu |
-| [Agent Factory](factory/README.md) | Kääntää specin IaC:ksi ja ajossa olevaksi agentiksi | agent-spec, kutsuu test suitea | Suunnitelma, ei koodia |
+| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Vaiheet 1 ja 2 toteutettu; käyttöönotto kohdealustalle on suunnitelma |
 
 Test suite ei riipu referenssiagentista. Se testaa minkä tahansa agentin specin ja tracen perusteella. Rajat valvotaan testillä (`tests/test_architecture.py`), ja perustelu on kirjattu [ADR 0003:een](docs/adr/0003-monorepo-ja-pakettirajat.md).
 
@@ -24,7 +24,7 @@ tarve ──► suunnitteluagentti ──► Agent Spec ──► lint ──►
                     └──────── rikkomukset ja löydökset palaavat ──────────┘
 ```
 
-Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti ja test suite. Factory ja julkaisu ovat suunnitelmia ([roadmap](docs/roadmap.md)).
+Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factoryn kaksi ensimmäistä vaihetta (agenttipaketti ja kontti-image). Käyttöönotto kohdealustalle ja julkaisu ovat suunnitelmia ([roadmap](docs/roadmap.md)).
 
 ## Miksi näin
 
@@ -81,6 +81,25 @@ python3 -m venv .venv
 # Yksikkötestit
 .venv/bin/pytest
 ```
+
+### Specistä konttiin
+
+```bash
+# Tarkista ja testaa spec, kirjoita agenttipaketti
+.venv/bin/agent-factory build examples/reference-agent.yaml --out dist/handbook \
+  --policy examples/org-policy.yaml --catalog examples/tool-catalog.yaml
+
+# Rakenna ajoympäristö-image kerran ja agentin image sen päälle (vaatii Dockerin)
+.venv/bin/agent-factory runtime-dockerfile > Dockerfile.runtime
+docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
+.venv/bin/agent-factory image dist/handbook --out dist/handbook-image --build
+
+# Aja kontti testitilassa ja sama laatuportti sitä vasten
+docker run --rm -d -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
+AGENT_URL=http://localhost:8080 .venv/bin/agent-suite test dist/handbook/agent.yaml --target http
+```
+
+Tarkemmin: [agent-factory-paketin README](packages/agent-factory/README.md).
 
 ### Oikealla mallilla
 
@@ -156,7 +175,8 @@ packages/
   agent-runtime/          Agenttisilmukka, valvonta, työkalut, referenssiagentti
   agent-providers/        Mallisovittimet, profiilit ja agent-providers-komento
   agent-testsuite/        Ajuri, domainit, raportointi ja agent-suite-komento
-factory/                  Agent Factoryn suunnitelma
+  agent-factory/          Agenttipaketin rakennus ja kontitus, agent-factory-komento
+factory/                  Agent Factoryn kokonaissuunnitelma ja kohdealustat
 examples/                 Esimerkkispec, -policy, -työkaluluettelo, -tehtävät, -tarve, -governance-aineisto ja mallien profiilitiedosto
 .claude/skills/           Agentin skillit: policy governance-dokumenteista, spec tarpeesta
 docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)

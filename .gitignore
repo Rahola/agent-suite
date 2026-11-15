@@ -8,3 +8,4 @@ build/
 reports/
 providers.yaml
 recordings/
+Dockerfile.runtime

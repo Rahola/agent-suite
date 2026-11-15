@@ -1,5 +1,6 @@
 """Agent Spec, the trace format and the runtime contract. Depends on nothing else in this repo."""
 
+from .bundle import MANIFEST, file_sha256, load_manifest, verify_bundle, write_manifest
 from .catalog import CatalogTool, ToolCatalog, catalog_from_tools, catalog_json_schema, check_catalog, load_catalog
 from .changes import Change, spec_changes
 from .contract import Message, ModelProvider, ModelTurn, Runner, ScriptedModel, Target, ToolCall, ToolDescriptor
@@ -26,6 +27,7 @@ __all__ = [
     "Policy", "SourceIssue", "Violation", "check_spec", "default_policy_text", "verify_sources", "effective_thresholds", "load_policy", "manual_controls", "policy_json_schema",
     "CatalogTool", "ToolCatalog", "catalog_from_tools", "catalog_json_schema", "check_catalog", "load_catalog",
     "Change", "spec_changes", "default_agent_text",
+    "MANIFEST", "file_sha256", "load_manifest", "verify_bundle", "write_manifest",
     "Event", "Trace",
     "Message", "ModelProvider", "ModelTurn", "Runner", "ScriptedModel", "Target", "ToolCall", "ToolDescriptor",
 ]

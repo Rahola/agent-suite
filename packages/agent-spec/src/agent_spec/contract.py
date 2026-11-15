@@ -57,7 +57,8 @@ class ScriptedModel:
 
     def __init__(self, turns: Iterable[ModelTurn] | Callable[[list[Message]], ModelTurn]):
         self._policy = turns if callable(turns) else None
-        self._turns = None if callable(turns) else iter(turns)
+        self.turns: list[ModelTurn] | None = None if callable(turns) else list(turns)  # kept so a script can be sent elsewhere
+        self._turns = None if callable(turns) else iter(self.turns)
 
     def complete(self, system: str, messages: list[Message], tools: list[dict]) -> ModelTurn:
         if self._policy is not None:

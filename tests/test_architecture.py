@@ -12,12 +12,16 @@ PACKAGES = {
     "agent_spec": "agent-spec",
     "agent_runtime": "agent-runtime",
     "agent_providers": "agent-providers",
+    "agent_factory": "agent-factory",
     "agent_testsuite": "agent-testsuite",
 }
 
 ALLOWED = {
     "agent_spec": set(),
-    "agent_runtime": {"agent_spec"},
+    # agent_providers only in the server entry point, to resolve the configured model.
+    "agent_runtime": {"agent_spec", "agent_providers"},
+    # The factory reaches runtimes through an adapter loaded by name, never by import.
+    "agent_factory": {"agent_spec", "agent_testsuite"},
     "agent_providers": {"agent_spec"},
     # Optional and imported lazily: only commands that need a real model load it.
     "agent_testsuite": {"agent_spec", "agent_providers"},

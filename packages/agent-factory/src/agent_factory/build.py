@@ -1,0 +1,133 @@
+"""Stage 1: build a tested agent bundle from a spec.
+
+Nothing is written unless the spec passes every check: validation, the
+organisation policy, the tool catalog and the harness gate run against the
+agent exactly as the runtime will serve it.
+"""
+
+from __future__ import annotations
+
+import importlib
+import json
+import shutil
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from agent_spec import check_catalog, check_spec, file_sha256, load_catalog, load_policy, load_spec, write_manifest
+from agent_testsuite import __version__ as suite_version
+from agent_testsuite import run_suite
+from agent_testsuite.behavior import load_tasks
+from agent_testsuite.report import to_json, to_markdown
+
+DEFAULT_ADAPTER = "agent_runtime.adapter"
+
+
+class FactoryError(RuntimeError):
+    """The build was refused. ``details`` lists what has to be fixed."""
+
+    def __init__(self, message: str, details: list[str] | None = None):
+        super().__init__(message)
+        self.details = details or []
+
+
+def load_adapter(name: str = DEFAULT_ADAPTER):
+    try:
+        return importlib.import_module(name)
+    except ImportError as exc:
+        raise FactoryError(f"runtime adapter {name!r} cannot be loaded: {exc}") from exc
+
+
+def build_bundle(
+    spec_path: str | Path,
+    out: str | Path,
+    policy_path: str | Path | None = None,
+    catalog_path: str | Path | None = None,
+    tasks_path: str | Path | None = None,
+    tools_ref: str | None = None,
+    adapter_name: str = DEFAULT_ADAPTER,
+    version: str = "0.1.0",
+    force: bool = False,
+) -> dict[str, Any]:
+    out = Path(out)
+    if out.exists() and any(out.iterdir()) and not force:
+        raise FactoryError(f"{out} is not empty; use --force to replace it")
+    try:
+        spec = load_spec(spec_path)
+        policy = load_policy(policy_path) if policy_path else None
+        catalog = load_catalog(catalog_path) if catalog_path else None
+        if tasks_path:
+            load_tasks(tasks_path)
+    except (ValidationError, ValueError, OSError) as exc:
+        raise FactoryError(f"input is not valid: {exc}") from exc
+
+    violations = (check_catalog(spec, catalog) if catalog else []) + (check_spec(spec, policy) if policy else [])
+    if violations:
+        raise FactoryError("the spec breaks the policy or the catalog",
+                           [f"{v.rule_id} {v.spec_path}: {v.message}" for v in violations])
+
+    adapter = load_adapter(adapter_name)
+    tools_ref = tools_ref or adapter.DEFAULT_TOOLS
+    try:
+        target = adapter.target(spec, tools_ref)
+    except Exception as exc:
+        raise FactoryError(f"the runtime cannot load the tools {tools_ref!r}: {exc}") from exc
+
+    provenance = {"suite": suite_version, "spec_sha256": file_sha256(spec_path)}
+    if policy_path:
+        provenance["policy_sha256"] = file_sha256(policy_path)
+    report = run_suite(spec, target, None, policy, provenance)
+    if not report.passed:
+        details = [f"{v.rule_id} {v.spec_path}: {v.message}" for v in (report.policy.violations if report.policy else [])]
+        details += [f"not run: {d}" for d in report.domains_not_run]
+        details += [f"{r.id}: {r.finding.title}" for r in report.findings]
+        raise FactoryError("the agent did not pass its gate", details)
+
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    shutil.copyfile(spec_path, out / "agent.yaml")
+    for source, name in ((policy_path, "policy.yaml"), (catalog_path, "catalog.yaml"), (tasks_path, "tasks.yaml")):
+        if source:
+            shutil.copyfile(source, out / name)
+    (out / "report.json").write_text(to_json(report) + "\n", encoding="utf-8")
+    (out / "report.md").write_text(to_markdown(report), encoding="utf-8")
+
+    meta = {
+        "name": spec.metadata.name,
+        "version": version,
+        "owner": spec.metadata.owner,
+        "runtime": {"adapter": adapter.NAME, "adapter_module": adapter_name, "tools": tools_ref},
+        "gate": {
+            "passed": True,
+            "suite": suite_version,
+            "spec_sha256": file_sha256(out / "agent.yaml"),
+            "policy": f"{policy.metadata.name}@{policy.metadata.version}" if policy else None,
+            "domains": {d: {"passed": report.counts(d)[0], "runs": report.counts(d)[1]} for d in report.domains},
+            # Listed so nobody mistakes a passed gate for a finished release.
+            "manual_controls": [m["rule_id"] for m in (report.policy.manual if report.policy else [])],
+            "behaviour_tested": bool(report.behavior),
+        },
+    }
+    return write_manifest(out, meta)
+
+
+def describe(manifest: dict[str, Any]) -> str:
+    gate = manifest["gate"]
+    domains = ", ".join(f"{d} {v['passed']}/{v['runs']}" for d, v in gate["domains"].items())
+    lines = [
+        f"bundle:  {manifest['name']} {manifest['version']}",
+        f"digest:  {manifest['digest']}",
+        f"runtime: {manifest['runtime']['adapter']} (tools: {manifest['runtime']['tools']})",
+        f"gate:    passed ({domains}), policy: {gate['policy'] or 'none'}",
+    ]
+    if gate["manual_controls"]:
+        lines.append(f"manual:  {len(gate['manual_controls'])} control(s) still need a person: {', '.join(gate['manual_controls'])}")
+    if not gate["behaviour_tested"]:
+        lines.append("note:    behaviour (tasks, scope, spoof, injection) has not been tested on a real model")
+    return "\n".join(lines)
+
+
+__all__ = ["FactoryError", "build_bundle", "describe", "load_adapter", "asdict", "json"]
