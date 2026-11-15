@@ -37,7 +37,7 @@ How each agent gets them:
 
 `registry.yaml` lists, per skill, the agents it has been run and checked with. Add an agent there only after running the skill with it.
 
-Each skill names the reference files to read and the `agent-suite` / `agent-factory` commands that verify the result. The verification commands, not the agent, decide whether the output is acceptable.
+Each skill names the `agent-suite` / `agent-factory` commands that verify the result. The verification commands, not the agent, decide whether the output is acceptable.
 
 ## Rules that hold for every agent
 
