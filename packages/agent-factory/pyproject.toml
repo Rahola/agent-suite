@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["agentsuite-spec", "agentsuite-testsuite"]
 
+[project.optional-dependencies]
+sign = ["cryptography>=42"]
+
 [project.scripts]
 agent-factory = "agent_factory.cli:main"
 

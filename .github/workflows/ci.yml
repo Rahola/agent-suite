@@ -40,14 +40,51 @@ jobs:
           docker run -d --name agent -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
           for i in $(seq 1 30); do curl -sf http://localhost:8080/healthz && break; sleep 1; done
           AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --policy examples/org-policy.yaml --target http
-      - name: Deploy with Compose and smoke-test the deployment
+      - name: SBOM and signed attestation (throwaway key)
+        run: |
+          agent-factory sbom handbook-assistant:0.1.0 --out dist/sbom.json
+          agent-factory keygen --out "$RUNNER_TEMP/keys"
+          agent-factory attest handbook-assistant:0.1.0 --bundle dist/handbook --key "$RUNNER_TEMP/keys/signing.key" \
+            --sbom dist/sbom.json --out dist/attestation.json
+          agent-factory verify-attestation dist/attestation.json --public-key "$RUNNER_TEMP/keys/signing.pub" \
+            --bundle dist/handbook --image handbook-assistant:0.1.0 --local
+      - name: Deploy with Compose (attestation required) and smoke-test the deployment
         run: |
           docker rm -f agent
-          agent-factory deploy dist/handbook --target compose --out deploy/handbook --model ollama:llama3.2 --port 8081
+          agent-factory deploy dist/handbook --target compose --out deploy/handbook --model ollama:llama3.2 --port 8081 \
+            --attestation dist/attestation.json --public-key "$RUNNER_TEMP/keys/signing.pub"
           echo "AGENT_TOKEN=ci-token" > deploy/handbook/.env
           docker compose -f deploy/handbook/compose.yaml up -d
           for i in $(seq 1 30); do curl -sf http://localhost:8081/healthz && break; sleep 1; done
           AGENT_TOKEN=ci-token agent-factory smoke deploy/handbook
+      - name: Register the running agent and build the portal
+        run: |
+          AGENT_TOKEN=ci-token agent-factory registry add deploy/handbook --registry dist/registry
+          agent-factory registry portal --registry dist/registry --out dist/portal/index.html
       - name: Container logs
         if: always()
         run: docker logs handbook-assistant || docker logs agent || true
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: pip install -r requirements-dev.txt
+      - name: Render a Cloud Run deployment
+        run: |
+          agent-factory build examples/reference-agent.yaml --out dist/handbook --policy examples/org-policy.yaml
+          agent-factory deploy dist/handbook --target cloudrun --out deploy/cloudrun --model mistral:mistral-small-latest \
+            --project demo-project --region europe-north1 --pass-env MISTRAL_API_KEY --invoker group:ai@example.com \
+            --image "europe-north1-docker.pkg.dev/demo-project/agents/handbook-assistant@sha256:$(printf 'a%.0s' $(seq 64))"
+      - name: Check formatting and validate (no cloud credentials needed)
+        working-directory: deploy/cloudrun
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate

@@ -65,12 +65,65 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--pass-env", action="append", default=[], metavar="NAME",
                    help="environment variable holding a credential to pass to the agent; repeatable")
     p.add_argument("--no-token", action="store_true", help="do not require a bearer token from callers")
+    p.add_argument("--attestation", help="require this signed attestation to cover the bundle and image")
+    p.add_argument("--public-key", help="public key that must have signed the attestation")
+    g = p.add_argument_group("cloudrun target")
+    g.add_argument("--project", help="Google Cloud project id")
+    g.add_argument("--region", help="Cloud Run region, e.g. europe-north1")
+    g.add_argument("--ingress", default="internal-and-lb", help="internal | internal-and-lb (default) | all")
+    g.add_argument("--invoker", action="append", default=[], metavar="MEMBER",
+                   help="IAM member allowed to call the agent, e.g. group:ai@example.com; repeatable")
+    g.add_argument("--secret", action="append", default=[], metavar="NAME=SECRET_ID",
+                   help="Secret Manager secret for a --pass-env variable (default: lowercased name with hyphens)")
+    g.add_argument("--min-instances", type=int, default=0)
+    g.add_argument("--max-instances", type=int, default=2)
 
     p = sub.add_parser("smoke", help="check a running agent against its deployment: right bundle, right model, not in test mode")
     p.add_argument("deployment", help="deployment directory or deployment.json")
     p.add_argument("--url", help="where the agent answers (default: http://<bind>:<port> from the deployment)")
     p.add_argument("--token-env", default="AGENT_TOKEN", help="environment variable holding the bearer token")
     p.add_argument("--task", help="also send this task and require a non-empty answer (calls the real model)")
+
+    p = sub.add_parser("keygen", help="create an Ed25519 key pair for signing release attestations")
+    p.add_argument("--out", default="keys", help="directory for <name>.key and <name>.pub")
+    p.add_argument("--name", default="signing")
+
+    p = sub.add_parser("sbom", help="write a CycloneDX software bill of materials for an image")
+    p.add_argument("image")
+    p.add_argument("--out", required=True)
+
+    p = sub.add_parser("attest", help="sign a statement binding an image to its tested bundle (and SBOM)")
+    p.add_argument("image")
+    p.add_argument("--bundle", required=True)
+    p.add_argument("--key", required=True, help="Ed25519 private key (PEM)")
+    p.add_argument("--sbom", help="SBOM file to bind into the statement")
+    p.add_argument("--out", required=True)
+
+    p = sub.add_parser("verify-attestation", help="check an attestation's signature and that it covers a bundle and image")
+    p.add_argument("attestation")
+    p.add_argument("--public-key", required=True)
+    p.add_argument("--bundle")
+    p.add_argument("--image", help="an image pinned by digest, or a local image with --local")
+    p.add_argument("--local", action="store_true", help="compare with the local image's digest (docker)")
+
+    p = sub.add_parser("registry", help="record deployed agents and generate a portal page from them")
+    rsub = p.add_subparsers(dest="registry_command", required=True)
+    q = rsub.add_parser("add", help="add or update an agent from its deployment record")
+    q.add_argument("deployment", help="deployment directory or deployment.json")
+    q.add_argument("--registry", default="registry", help="registry directory (default: ./registry)")
+    q.add_argument("--url", help="check the running agent here (default for compose: its local address)")
+    q.add_argument("--token-env", default="AGENT_TOKEN", help="environment variable holding the caller token")
+    q.add_argument("--no-check", action="store_true", help="record without checking the running agent")
+    q = rsub.add_parser("list", help="list registered agents")
+    q.add_argument("--registry", default="registry")
+    q = rsub.add_parser("remove", help="remove an agent from the registry")
+    q.add_argument("name")
+    q.add_argument("--target", help="only this target (default: every target)")
+    q.add_argument("--registry", default="registry")
+    q = rsub.add_parser("portal", help="write a static portal page of the registered agents")
+    q.add_argument("--registry", default="registry")
+    q.add_argument("--out", default="portal/index.html")
+    q.add_argument("--title", default="Agents")
 
     args = parser.parse_args(argv)
     try:
@@ -109,11 +162,47 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "deploy":
+            platform = {}
+            if args.target == "cloudrun":
+                secrets = dict(item.split("=", 1) for item in args.secret if "=" in item)
+                bad = [item for item in args.secret if "=" not in item or item.split("=", 1)[0] not in args.pass_env]
+                if bad:
+                    raise FactoryError("each --secret must be NAME=SECRET_ID for a NAME given with --pass-env", bad)
+                platform = {"project": args.project, "region": args.region, "ingress": args.ingress,
+                            "invokers": args.invoker, "secrets": secrets,
+                            "min_instances": args.min_instances, "max_instances": args.max_instances}
             deployment = describe_deployment(args.bundle, args.target, args.model, args.image, args.port, args.bind,
-                                             not args.no_token, args.pass_env)
+                                             not args.no_token, args.pass_env, platform)
+            if bool(args.attestation) != bool(args.public_key):
+                raise FactoryError("--attestation and --public-key go together")
+            if args.attestation:
+                from .attest import check_release
+
+                statement, problems = check_release(args.attestation, args.public_key, args.bundle, deployment.image,
+                                                    local_image=args.target == "compose")
+                if problems:
+                    raise FactoryError("the attestation does not cover this deployment", problems)
+                from .attest import _load_public, keyid
+
+                deployment.attestation = {"keyid": keyid(_load_public(args.public_key)),
+                                          "subjects": sorted(f"sha256:{s['digest']['sha256']}" for s in statement["subject"])}
+                print(f"signed:  attestation verified, key {deployment.attestation['keyid']}")
             files = write_deployment(deployment, args.out)
             print(f"wrote {args.out}: {', '.join(files)}")
             print(f"agent:   {deployment.name} {deployment.version} ({deployment.bundle_digest[:19]})")
+            if args.target == "cloudrun":
+                print(f"runs:    {deployment.image} with model {deployment.model} on Cloud Run "
+                      f"({deployment.platform['project']}/{deployment.platform['region']})")
+                if not deployment.platform["invokers"]:
+                    print("note:    no --invoker given; nobody can call the agent until you grant roles/run.invoker")
+                for member in deployment.platform["invokers"]:
+                    if member.startswith("domain:"):
+                        print(f"warning: {member} lets every account in that domain call the agent; prefer a group:")
+                if deployment.platform["ingress"] == "all":
+                    print("warning: --ingress all accepts traffic from the internet; callers still need roles/run.invoker")
+                print(f"next:    cd {args.out} && terraform init && terraform apply\n"
+                      f"         AGENT_TOKEN=$(gcloud auth print-identity-token) agent-factory smoke {args.out} --url $(terraform output -raw url)")
+                return 0
             print(f"runs:    {deployment.image} with model {deployment.model} on {deployment.bind}:{deployment.port}")
             if deployment.bind not in ("127.0.0.1", "::1"):
                 print("warning: published beyond this machine; the agent has no TLS, so put a gateway in front of it")
@@ -130,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
                 expected = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as exc:
                 raise FactoryError(f"cannot read the deployment: {exc}") from exc
+            if expected.get("target", "compose") != "compose" and not args.url:
+                raise FactoryError(f"give --url for a {expected['target']} deployment (e.g. terraform output -raw url)")
             host = "127.0.0.1" if expected["bind"] in ("0.0.0.0", "::") else expected["bind"]
             url = args.url or f"http://{host}:{expected['port']}"
             problems = smoke(url, expected, os.environ.get(args.token_env, ""), args.task)
@@ -138,6 +229,69 @@ def main(argv: list[str] | None = None) -> int:
                 return 1
             print(f"ok: {url} serves {expected['name']} {expected['version']} from the tested bundle, "
                   f"model {expected['model']}, test mode off" + (", smoke task answered" if args.task else ""))
+            return 0
+
+        if args.command == "keygen":
+            from .attest import keygen
+
+            private, public = keygen(args.out, args.name)
+            print(f"wrote {private} (keep it secret, mode 600) and {public} (share it with whoever verifies)")
+            return 0
+
+        if args.command == "sbom":
+            from .attest import sbom
+
+            bom = sbom(args.image)
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(json.dumps(bom, indent=2) + "\n", encoding="utf-8")
+            print(f"wrote {args.out}: {len(bom['components'])} component(s) in {args.image}")
+            return 0
+
+        if args.command == "attest":
+            from .attest import attest
+
+            envelope = attest(args.image, args.bundle, args.key, args.sbom)
+            Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+            Path(args.out).write_text(json.dumps(envelope, indent=2) + "\n", encoding="utf-8")
+            print(f"wrote {args.out}: signed by {envelope['signatures'][0]['keyid']}")
+            return 0
+
+        if args.command == "verify-attestation":
+            from .attest import check_release
+
+            statement, problems = check_release(args.attestation, args.public_key, args.bundle, args.image, args.local)
+            for problem in problems:
+                print(f"FAIL {problem}")
+            if problems:
+                return 1
+            b = statement["predicate"]["bundle"]
+            print(f"ok: signature valid; {b['name']} {b['version']} ({b['digest'][:19]}), "
+                  f"{len(statement['subject'])} image digest(s)")
+            return 0
+
+        if args.command == "registry":
+            from . import registry
+
+            if args.registry_command == "add":
+                entry = registry.add(args.deployment, args.registry, args.url, os.environ.get(args.token_env, ""),
+                                     check=not args.no_check)
+                status = entry["status"]
+                print(f"{entry['name']} {entry['version']}: {status['state']}")
+                for problem in status["problems"]:
+                    print(f"  FAIL {problem}")
+                return 1 if status["state"] == "failed" else 0
+            if args.registry_command == "list":
+                for e in registry.entries(args.registry):
+                    print(f"{e['name']:<24} {e['version']:<8} {e['target']:<9} {e['status']['state']:<10} {e['model']}")
+                return 0
+            if args.registry_command == "remove":
+                removed = registry.remove(args.name, args.registry, args.target)
+                print(f"removed {args.name} from {', '.join(removed)}" if removed else f"{args.name} is not registered")
+                return 0 if removed else 1
+            out = Path(args.out)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(registry.portal(args.registry, args.title), encoding="utf-8")
+            print(f"wrote {out}: {len(registry.entries(args.registry))} agent(s)")
             return 0
 
         if args.command == "runtime-dockerfile":

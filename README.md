@@ -10,7 +10,7 @@ Repo on monorepo, jossa on kuusi osaa. Ne nojaavat yhteen sopimukseen, ja riippu
 | [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu |
 | [agent-providers](packages/agent-providers/README.md) | Mallisovittimet: API-avain (Claude, OpenAI, Mistral), paikallinen Ollama ja tilaukset komentorivisillan kautta | agent-spec | Toteutettu; ks. alla, mitä on ajettu oikeasti |
 | [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset; vertaa malleja | agent-spec (valinnaisesti agent-providers) | Valvontatestit (2 aluetta) ja mallien vertailu (4 aluetta) toteutettu |
-| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen ja ottaa sen käyttöön ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Kaikki kolme vaihetta toteutettu; käyttöönottokohteena paikallinen Docker Compose, pilvikohteet suunnitelmia |
+| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen, allekirjoittaa julkaisun, ottaa sen käyttöön ja pitää rekisteriä ajossa olevista agenteista ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Toteutettu; kohteina Docker Compose ja Google Cloud Run |
 
 Test suite ei riipu referenssiagentista. Se testaa minkä tahansa agentin specin ja tracen perusteella. Rajat valvotaan testillä (`tests/test_architecture.py`), ja perustelu on kirjattu [ADR 0003:een](docs/adr/0003-monorepo-ja-pakettirajat.md).
 
@@ -24,7 +24,7 @@ tarve ──► suunnitteluagentti ──► Agent Spec ──► lint ──►
                     └──────── rikkomukset ja löydökset palaavat ──────────┘
 ```
 
-Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factory (agenttipaketti, kontti-image ja käyttöönotto paikalliselle palvelimelle). Agentin työkalut voivat olla erillisiä MCP-palveluita. Pilvikohteet ja agenttien rekisteri ovat suunnitelmia ([roadmap](docs/roadmap.md)).
+Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factory (agenttipaketti, kontti-image, allekirjoitettu julkaisu, käyttöönotto paikalliselle palvelimelle tai Cloud Runiin, rekisteri ja portaali). Agentin työkalut voivat olla erillisiä MCP-palveluita. Muut pilvikohteet ja yhdyskäytävä ovat suunnitelmia ([roadmap](docs/roadmap.md)).
 
 ## Miksi näin
 

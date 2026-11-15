@@ -1,6 +1,6 @@
 # Idea: agenttien edustapalvelu (rekisteri, yhdyskäytävä ja portaali)
 
-Tila: idea, ei päätöstä eikä toteutusta. Kirjattu muistiin 14.11.2026.
+Tila: rekisteri ja staattinen portaali on toteutettu ([ADR 0013](../adr/0013-pilvikohde-rekisteri-ja-allekirjoitus.md), `agent-factory registry`). Yhdyskäytävä ja reititin ovat yhä ideoita. Kirjattu muistiin 14.11.2026.
 
 ## Ajatus
 

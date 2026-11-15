@@ -79,10 +79,11 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 - [x] Käytöstestit kontin yli sen omalla mallilla (`--model deployed`)
 - [x] Työkalut erillisinä MCP-palveluina (stdio ja HTTP), kiinnitettynä työkaluluetteloon
 - [x] Skriptatut testiajot tynkätyökaluilla
-- [ ] Imagen allekirjoitus ja sisältöluettelo (SBOM)
+- [x] Imagen sisältöluettelo (CycloneDX) ja allekirjoitettu attestaatio (in-toto, DSSE, Ed25519); käyttöönotto voi vaatia sen
+- [ ] Allekirjoitukset rekisteriin Sigstore/cosignilla
 - [x] Vaihe 3, käyttöönotto: paikallinen Docker Compose (`agent-factory deploy`) ja savutesti (`agent-factory smoke`)
 - [ ] Compose-kohteeseen myös MCP-palvelut ja niiden välinen verkko
-- [ ] Terraform-moduuli: Google Cloud Run
+- [x] Terraform-moduuli: Google Cloud Run (validoitu; ei ajettu oikeaa projektia vasten)
 - [ ] Terraform-moduuli: Kubernetes
 - [ ] Laatuportti putkessa: deploy vain läpäisseelle
 - [x] Suunnitteluagentti skillinä (`agent-spec-from-need`): tarve → spec, hyväksymistehtävät ja suunnittelumuistio
@@ -95,9 +96,10 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 
 ## Vaihe 4: hallinta ja moniagenttisuus
 
-- [ ] Agenttien edustapalvelu: rekisteri, portaali ja yhdyskäytävä ([idea](ideas/agenttiportaali.md))
+- [x] Agenttirekisteri ja staattinen portaali (`agent-factory registry`)
+- [ ] Yhdyskäytävä agenttien eteen valmiilla tekniikalla ja reititin-agentti ([idea](ideas/agenttiportaali.md))
+- [ ] Rekisterin jatkuva valvonta: ajastettu tarkistus ja hälytys poikkeamasta
 
-- [ ] Agenttirekisteri: omistaja, versio, tila, viimeisin testitulos
 - [ ] Agenttien välinen identiteetti ja delegoidut oikeudet
 - [ ] Moniagenttikuviot specissä (orkestroija ja aliagentit)
 - [ ] Kustannusten kohdistus agenteittain

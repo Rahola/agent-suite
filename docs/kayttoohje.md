@@ -478,6 +478,44 @@ ok: http://127.0.0.1:8080 serves oma-agentti 0.1.0 from the tested bundle, model
 
 Oletuksena agentti kuuntelee vain omaa konetta. `--bind 0.0.0.0` julkaisee sen verkkoon; laita silloin eteen yhdyskäytävä, koska agentissa ei ole TLS:ää.
 
+### Allekirjoitettu julkaisu
+
+Julkaisulle voi tehdä sisältöluettelon ja allekirjoitetun attestaation, joka sitoo imagen testattuun pakettiin. Käyttöönotto, jolle annetaan attestaatio, kieltäytyy, jos allekirjoitus, paketti tai image ei täsmää.
+
+```bash
+agent-factory keygen --out keys/              # kerran; säilytä keys/signing.key salassa
+agent-factory sbom oma-agentti:0.1.0 --out dist/sbom.json
+agent-factory attest oma-agentti:0.1.0 --bundle dist/oma-agentti --key keys/signing.key --sbom dist/sbom.json --out dist/attestation.json
+agent-factory deploy dist/oma-agentti --target compose --out deploy/oma-agentti --model ... \
+  --attestation dist/attestation.json --public-key keys/signing.pub
+```
+
+Järjestys on aina: rakenna image → pushaa rekisteriin (Cloud Run) → tee attestaatio → ota käyttöön. Attestaatio, joka on tehty ennen pushausta, ei sisällä rekisteritiivistettä, eikä Cloud Run -käyttöönotto hyväksy sitä.
+
+### Käyttöönotto Google Cloud Runiin
+
+Cloud Run -kohde tuottaa Terraform-tiedostot. Tarvitset Google Cloud -projektin, Artifact Registryn ja Terraformin.
+
+```bash
+agent-factory deploy dist/oma-agentti --target cloudrun --out deploy/oma-agentti-cr \
+  --project PROJEKTI --region europe-north1 --image REKISTERI/oma-agentti@sha256:... \
+  --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY --invoker group:tiimi@example.com
+cd deploy/oma-agentti-cr && terraform init && terraform apply
+```
+
+Kutsujat tunnistetaan Googlen identiteetillä, julkinen pääsy on estetty, tunnukset luetaan Secret Managerista ja image pitää kiinnittää tiivisteellä. Tarkemmin: [agent-factory-paketin README](../packages/agent-factory/README.md#google-cloud-run). Moduulia ei ole vielä ajettu oikeaa projektia vasten.
+
+### Rekisteri ja portaali
+
+Kirjaa käyttöön otetut agentit rekisteriin ja tee niistä portaalisivu:
+
+```bash
+AGENT_TOKEN=... agent-factory registry add deploy/oma-agentti --registry registry/
+agent-factory registry portal --registry registry/ --out portal/index.html
+```
+
+`registry add` tarkistaa samalla ajossa olevan agentin samoin kuin savutesti ja kirjaa tuloksen (`verified` tai `failed`). Portaali näyttää jokaisesta agentista, mitä se tekee, mitä työkaluja sillä on, mitä se ei tee, miten se on testattu, mitkä manuaaliset kontrollit ovat auki ja onko julkaisu allekirjoitettu.
+
 ### Omat työkalut
 
 Agentin työkalut voivat olla erillisiä MCP-palveluita. Kirjoita työkalukonfiguraatio ja tuota siitä työkaluluettelo:
@@ -615,6 +653,8 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 | `CATALOG-unknown-tool` / `CATALOG-unknown-argument` | Spec viittaa työkaluun tai argumenttiin, jota työkaluluettelossa ei ole. Korjaa nimi tai päivitä luettelo (`agent-suite catalog`). |
 | `widening changes need a person's approval` | `spec diff` löysi oikeuksia laajentavan muutoksen. Katselmoi se; hyväksynnän jälkeen aja `--allow-widening`. |
 | `refusing to serve: the tools are not the ones that were reviewed` | MCP-palvelimen työkalun kuvaus tai skeema on muuttunut luettelon tekemisen jälkeen. Tuota luettelo uudelleen (`agent-factory catalog --mcp`), katselmoi muutos ja rakenna paketti uudelleen. |
+| `the attestation does not cover this deployment` | Attestaatio on eri paketille tai imagelle kuin käyttöönotto. Tee attestaatio uudelleen tälle paketille ja imagelle. |
+| `is not pinned by digest` | Cloud Run vaatii imagen tiivisteellä (`…@sha256:…`). Pushaa image ja käytä rekisteritiivistettä. |
 | `FAIL test mode is ON` | Savutesti: agentti on käynnistetty testitilassa. Ota se käyttöön uudelleen ilman `AGENT_TEST_MODE`-asetusta. |
 | `FAIL runs bundle ..., but ... was built and tested` | Savutesti: ajossa on eri paketti kuin se, josta käyttöönotto tehtiin. Rakenna image ja ota käyttöön uudelleen. |
 | `environment variable DOCS_MCP_URL is not set` | MCP-palvelimen osoite puuttuu. Aseta muuttuja, ja käyttöönotossa anna se valitsimella `--pass-env`. |

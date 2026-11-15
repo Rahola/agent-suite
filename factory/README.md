@@ -1,6 +1,6 @@
 # Agent Factory
 
-**Tila: kaikki kolme vaihetta on toteutettu paketissa [`agent-factory`](../packages/agent-factory/README.md). Käyttöönottokohteista on toteutettu paikallinen Docker Compose; pilvikohteet ovat suunnitelmia.**
+**Tila: kaikki kolme vaihetta on toteutettu paketissa [`agent-factory`](../packages/agent-factory/README.md). Käyttöönottokohteina paikallinen Docker Compose ja Google Cloud Run. Mukana myös allekirjoitetut julkaisut sekä rekisteri ja portaali.**
 
 Factory vie tarpeesta ajossa olevaan agenttiin niin, että ihminen hyväksyy specin ja kaikki muu on automaattista.
 
@@ -43,8 +43,8 @@ Putkea kehitetään yksi kohde kerrallaan, kohteen omaa sovitinta vasten. Kohtee
 | Kohde | Käyttö | Toteutus | Tila |
 |---|---|---|---|
 | Paikallinen palvelin (Docker Compose) | Kehitys ja testikäyttö | Compose-tiedosto | Toteutettu |
-| Google Cloud Run | Kevyt pilviajo, skaalautuu nollaan | Terraform-moduuli | Seuraavaksi |
-| Kubernetes | Alustariippumaton, oma tai pilven klusteri | Terraform-moduuli + Helm | Kolmas |
+| Google Cloud Run | Kevyt pilviajo, skaalautuu nollaan | Terraform-moduuli | Toteutettu; validoitu, ei ajettu oikeaa projektia vasten |
+| Kubernetes | Alustariippumaton, oma tai pilven klusteri | Terraform-moduuli + Helm | Seuraavaksi |
 | Azure (Container Apps) | Azure-ympäristöt | Terraform-moduuli | Myöhemmin |
 | Hallitut agenttialustat (Google, Azure) | Alustan omat agenttipalvelut | Erillinen sovitintyyppi, ks. alla | Selvitettävä |
 
@@ -97,7 +97,7 @@ Test suite varmistaa, että ajoympäristö hylkää kielletyt kutsut. Factoryn t
 |---|---|---|
 | Ensimmäinen pilvikohde | Cloud Run (ehdotus), Kubernetes, Azure Container Apps | Ennen käyttöönottovaiheen toista kohdetta |
 | Hallittujen agenttialustojen tuki | Oma sovitintyyppi tai ei lainkaan | Kun konttikohteet toimivat |
-| Edustapalvelu agenteille | Ks. [idea](../docs/ideas/agenttiportaali.md) | Kun agentteja on ajossa useita |
+| Yhdyskäytävä agenttien eteen | Valmis tekniikka (Cloudflare Access, pilven API-yhdyskäytävä). Rekisteri ja portaali on toteutettu, ks. [idea](../docs/ideas/agenttiportaali.md). | Kun agentteja julkaistaan organisaation ulkopuolelle |
 | Agenttien välinen identiteetti | Workload identity (SPIFFE), OAuth-delegointi | Ennen moniagenttitukea |
 | Missä spec-rekisteri elää | Git-repo, erillinen palvelu | Ennen vaihetta 5 |
 | Hyväksyntäpalvelun toteutus | Pull request, erillinen työjono | Ennen `requires_approval`-työkalujen tuotantokäyttöä |
