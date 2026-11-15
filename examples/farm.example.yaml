@@ -1,0 +1,36 @@
+# Agent farm: several agents on one host, published through a Cloudflare Tunnel.
+# Copy this to your own (private) installation repo and fill in your values.
+# Paths are relative to this file.
+#
+#   agent-factory farm render farm.yaml --out farm/
+#
+# Nothing here is secret. Tokens and API keys go to farm/.env, by name.
+
+name: home                      # compose project and tunnel name
+domain: example.dev             # a zone in your Cloudflare account
+
+cloudflare:
+  account_id: 0123456789abcdef0123456789abcdef   # dashboard: Account ID
+  zone_id: fedcba9876543210fedcba9876543210      # dashboard: the domain's Overview, Zone ID
+  team_name: example-team       # Zero Trust team: <team>.cloudflareaccess.com
+  allow:                        # who may sign in; nobody else reaches anything
+    - you@example.com
+
+portal:
+  hostname: agents              # https://agents.example.dev
+  title: Agents
+
+# ollama:                       # uncomment to run Ollama inside the farm (no ports)
+#   gpu: true                   # needs the NVIDIA container toolkit
+# ollama:
+#   url: http://host.docker.internal:11434   # or use Ollama already running on the host
+
+# public_key: keys/signing.pub  # require a signed attestation for every agent
+
+agents:
+  - bundle: ../dist/handbook    # agent-factory build ... --out dist/handbook
+    hostname: handbook          # https://handbook.example.dev
+    model: mistral:mistral-small-latest
+    pass_env: [MISTRAL_API_KEY]
+    # image: handbook-assistant:0.1.0   # default: <name>:<version>
+    # attestation: ../dist/attestation.json

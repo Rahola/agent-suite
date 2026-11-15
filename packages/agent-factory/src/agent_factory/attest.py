@@ -246,3 +246,13 @@ def check_release(envelope_path: str | Path, public_key_path: str | Path, bundle
     if not predicate.get("gate", {}).get("passed"):
         problems.append("the attested bundle did not pass its gate")
     return statement, problems
+
+
+def release_record(envelope_path: str | Path, public_key_path: str | Path, bundle: str | Path, image: str,
+                   local_image: bool) -> dict[str, Any]:
+    """What a deployment records about its attestation; refuses one that does not cover the bundle and image."""
+    statement, problems = check_release(envelope_path, public_key_path, bundle, image, local_image=local_image)
+    if problems:
+        raise FactoryError("the attestation does not cover this deployment", problems)
+    return {"keyid": keyid(_load_public(public_key_path)),
+            "subjects": sorted(f"sha256:{s['digest']['sha256']}" for s in statement["subject"])}

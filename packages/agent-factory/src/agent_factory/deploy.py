@@ -23,6 +23,8 @@ from .build import FactoryError
 from .image import default_tag, image_ref
 
 TARGETS = {"compose": "agent_factory.targets.compose", "cloudrun": "agent_factory.targets.cloudrun"}
+FARM = "farm"  # several agents on one host; described here, but written by agent_factory.farm
+LOCAL = ("compose", FARM)  # targets whose agents answer on this host at bind:port
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MODEL_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]*$")
 
@@ -65,7 +67,7 @@ def describe_deployment(
     problems = verify_bundle(bundle)
     if problems:
         raise FactoryError("the bundle cannot be deployed", problems)
-    if target not in TARGETS:
+    if target not in TARGETS and target != FARM:
         raise FactoryError(f"unknown target {target!r}; available: {', '.join(sorted(TARGETS))}")
     if not MODEL_REF.match(model):
         raise FactoryError(f"model {model!r} is not a valid 'profile:model' reference")
@@ -97,7 +99,7 @@ def describe_deployment(
         require_token=require_token, pass_env=names, principal=spec.identity.principal,
         platform=dict(platform or {}), card=card,
     )
-    validate = getattr(importlib.import_module(TARGETS[target]), "validate", None)
+    validate = getattr(importlib.import_module(TARGETS[target]), "validate", None) if target in TARGETS else None
     problems = validate(deployment) if validate else []
     if problems:
         raise FactoryError(f"the deployment is not valid for target {target}", problems)

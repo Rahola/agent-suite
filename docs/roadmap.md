@@ -98,8 +98,10 @@ Suunnitelma: [factory/README.md](../factory/README.md).
 
 - [x] Agenttirekisteri ja staattinen portaali (`agent-factory registry`)
 - [ ] Yhdyskäytävä agenttien eteen valmiilla tekniikalla ja reititin-agentti ([idea](ideas/agenttiportaali.md))
-- [ ] Rekisterin jatkuva valvonta: ajastettu tarkistus ja hälytys poikkeamasta
-- [ ] Paikallinen agenttifarmi Cloudflare Tunnelin ja Accessin takana ([suunnitelma](ideas/paikallinen-agenttifarmi.md))
+- [x] Paikallinen agenttifarmi Cloudflare Tunnelin ja Accessin takana (`agent-factory farm`, [ADR 0014](adr/0014-agenttifarmi-cloudflaren-takana.md))
+- [x] Rekisterin ajastettu tarkistus farmissa (`farm check` + systemd-ajastin)
+- [ ] Hälytys epäonnistuneesta tarkistuksesta
+- [ ] Agentti kutsuu agenttia: orkestroija, jonka työkaluja ovat farmin muut agentit
 
 - [ ] Agenttien välinen identiteetti ja delegoidut oikeudet
 - [ ] Moniagenttikuviot specissä (orkestroija ja aliagentit)

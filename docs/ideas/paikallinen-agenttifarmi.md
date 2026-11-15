@@ -1,6 +1,6 @@
 # Suunnitelma: paikallinen agenttifarmi Cloudflaren takana
 
-Tila: suunnitelma, ei vielä toteutettu. Kirjattu 15.11.2026.
+Tila: farmi, Cloudflare-moduuli ja ajastettu tarkistus on toteutettu ([ADR 0014](../adr/0014-agenttifarmi-cloudflaren-takana.md), `agent-factory farm`). Oma asennus ja käyttötapaukset ovat seuraavat askeleet. Kirjattu 15.11.2026.
 
 Tavoite on saada kevyt versio pyörimään omalla palvelimella, julkaista portaali ja agentit hallitusti Cloudflare Tunnelin ja Accessin kautta, ja kerätä käytöstä ajatuksia siitä, mihin alustaa kannattaa käyttää. Pilvikohteet (Cloud Run, Kubernetes, Azure) odottavat, kunnes käyttötarkoitus on selvempi.
 
@@ -91,7 +91,7 @@ Tunnelia, DNS-tietueita ja Access-sovelluksia **ei** tehdä käsin hallintapanee
 | Rekisterin `verified` on hetkellinen | Ajastettu tarkistus (systemd-timer): rekisteri tarkistetaan esim. tunnin välein ja portaali päivitetään |
 | Ollama-liitos ajamatta oikeaa palvelua vasten | Ajetaan palvelimella `agent-suite compare` paikallisilla malleilla ja kirjataan tulokset |
 
-Toteutetaan ja testataan oikealla Dockerilla. Cloudflare-moduuli tarkistetaan `terraform validate` -tarkistuksella; `apply` ajetaan omassa asennuksessa.
+Toteutettu: agentit, portaali ja tarkistus on ajettu oikealla Dockerilla. Cloudflare-moduuli on tarkistettu `terraform validate` -tarkistuksella; `apply` ajetaan omassa asennuksessa. Käyttö: [agent-factory-paketin README](../../packages/agent-factory/README.md#agenttifarmi).
 
 ## Käyttötapaukset
 
@@ -130,7 +130,7 @@ Test suite testaa skillejä **syötteenä**: testattavan skillin polku annetaan 
 
 ## Järjestys
 
-1. **agent-suite:** farmi, Cloudflare-moduuli ja ajastettu rekisteritarkistus.
+1. ~~**agent-suite:** farmi, Cloudflare-moduuli ja ajastettu rekisteritarkistus.~~ Tehty.
 2. **Oma asennus:** Cloudflare-tili, domain ja token (yllä), palvelin, asennusrepo, ensimmäiset agentit ja Ollama-vertailut.
 3. **agent-suite:** skillien testaus (laukeaminen, tehtävät usealla mallilla, injektiot, raportti), ja sillä ajetaan ensimmäinen ulkoinen skillikokoelma.
 4. **Portfolio:** ketju alusta loppuun yhdellä esimerkillä, kun 1–3 toimivat.

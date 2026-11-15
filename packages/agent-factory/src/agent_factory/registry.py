@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .build import FactoryError
-from .deploy import smoke
+from .deploy import LOCAL, smoke
 
 ENTRY_FORMAT = "agent-suite/registry-entry-v0.1"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
@@ -43,12 +43,13 @@ def add(deployment_path: str | Path, registry: str | Path, url: str | None = Non
         raise FactoryError(f"deployment has an invalid agent name: {d.get('name')!r}")
     if not NAME.match(str(d.get("target", ""))):
         raise FactoryError(f"deployment has an invalid target: {d.get('target')!r}")
-    if url is None and d.get("target") == "compose":
+    if url is None and d.get("target") in LOCAL:
         host = "127.0.0.1" if d["bind"] in ("0.0.0.0", "::") else d["bind"]
         url = f"http://{host}:{d['port']}"
     entry: dict[str, Any] = {
         "format": ENTRY_FORMAT,
-        "name": d["name"], "version": d["version"], "target": d["target"], "url": url,
+        "name": d["name"], "version": d["version"], "target": d["target"],
+        "url": d.get("platform", {}).get("public_url") or url,  # where callers reach it; the check may use another address
         "image": d["image"], "model": d["model"], "bundle_digest": d["bundle_digest"],
         "spec_sha256": d["spec_sha256"], "policy": d.get("policy"),
         "require_token": d.get("require_token", True), "card": d.get("card", {}),

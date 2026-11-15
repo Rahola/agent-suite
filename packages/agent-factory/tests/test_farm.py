@@ -1,0 +1,169 @@
+import json
+import threading
+from pathlib import Path
+
+import pytest
+import yaml
+
+from agent_factory import farm
+from agent_factory.cli import main
+from agent_runtime.server import AgentService, serve
+from agent_spec import ModelTurn, ScriptedModel
+
+ROOT = Path(__file__).resolve().parents[3]
+CF = {"account_id": "0" * 32, "zone_id": "f" * 32, "team_name": "example-team", "allow": ["you@example.com"]}
+
+
+@pytest.fixture(scope="module")
+def bundles(tmp_path_factory):
+    base = tmp_path_factory.mktemp("bundles")
+    spec = (ROOT / "examples" / "reference-agent.yaml").read_text()
+    (base / "second.yaml").write_text(spec.replace("  name: handbook-assistant", "  name: second-assistant", 1))
+    assert main(["build", str(ROOT / "examples" / "reference-agent.yaml"), "--out", str(base / "handbook")]) == 0
+    assert main(["build", str(base / "second.yaml"), "--out", str(base / "second")]) == 0
+    return base
+
+
+def write_farm(tmp_path, bundles, **changes):
+    data = {
+        "name": "home", "domain": "example.dev", "cloudflare": dict(CF),
+        "agents": [
+            {"bundle": str(bundles / "handbook"), "hostname": "handbook", "model": "mistral:mistral-small-latest",
+             "pass_env": ["MISTRAL_API_KEY"]},
+            {"bundle": str(bundles / "second"), "model": "mistral:mistral-small-latest", "pass_env": ["MISTRAL_API_KEY"]},
+        ],
+    }
+    data.update(changes)
+    path = tmp_path / "farm.yaml"
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+def test_render_writes_a_closed_farm(tmp_path, bundles, capsys):
+    out = tmp_path / "farm"
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles)), "--out", str(out)]) == 0
+    assert "https://second-assistant.example.dev" in capsys.readouterr().out
+
+    project = yaml.safe_load((out / "compose.yaml").read_text())
+    services = project["services"]
+    assert sorted(services) == ["cloudflared", "handbook-assistant", "portal", "second-assistant"]
+    for name, service in services.items():
+        assert service["read_only"] and service["cap_drop"] == ["ALL"], name
+        assert all(port.startswith("127.0.0.1:") for port in service.get("ports", [])), name
+    assert services["handbook-assistant"]["ports"] == ["127.0.0.1:8101:8080"]
+    assert services["second-assistant"]["environment"]["AGENT_TOKEN"].startswith("${AGENT_TOKEN_SECOND_ASSISTANT:?")
+    assert "ports" not in services["portal"] and "ports" not in services["cloudflared"]
+    assert services["cloudflared"]["environment"]["TUNNEL_TOKEN"].startswith("${TUNNEL_TOKEN:?")
+
+    main_tf = (out / "cloudflare" / "main.tf").read_text()
+    assert '"agents" = "http://portal:8080"' in main_tf
+    assert '"handbook" = "http://handbook-assistant:8080"' in main_tf
+    assert '"second-assistant" = "http://second-assistant:8080"' in main_tf
+    assert 'allowed_emails = ["you@example.com"]' in main_tf
+    module = (out / "cloudflare" / "modules" / "cloudflare-tunnel" / "main.tf").read_text()
+    assert "required  = true" in module  # cloudflared checks the Access token of every request
+
+    env = (out / ".env.example").read_text()
+    assert env.count("MISTRAL_API_KEY=") == 1 and "AGENT_TOKEN_HANDBOOK_ASSISTANT=" in env and "TUNNEL_TOKEN=" in env
+    assert (out / ".gitignore").read_text().split() == [".env", "registry/", "portal/"]
+    record = json.loads((out / "agents" / "handbook-assistant" / "deployment.json").read_text())
+    assert record["target"] == "farm" and record["platform"]["public_url"] == "https://handbook.example.dev"
+    service = (out / "systemd" / "agent-farm-home-check.service").read_text()
+    assert f"farm check {out}" in service and f"EnvironmentFile={out}/.env" in service
+    assert "OnCalendar=hourly" in (out / "systemd" / "agent-farm-home-check.timer").read_text()
+    page = (out / "portal" / "index.html").read_text()
+    assert "2 agent(s), 0 verified" in page and "https://handbook.example.dev" in page
+
+
+def test_ollama_runs_inside_the_farm_without_ports(tmp_path, bundles):
+    agents = [{"bundle": str(bundles / "handbook"), "model": "ollama:llama3.2"}]
+    farm_file = write_farm(tmp_path, bundles, agents=agents, ollama={"gpu": True})
+    settings, deployments = farm.load(farm_file)
+    project = farm.compose(settings, deployments)
+    ollama, agent = project["services"]["ollama"], project["services"]["handbook-assistant"]
+    assert "ports" not in ollama and project["volumes"] == {"ollama": {}}
+    assert ollama["deploy"]["resources"]["reservations"]["devices"][0]["capabilities"] == ["gpu"]
+    assert agent["environment"]["OLLAMA_HOST"] == "ollama:11434" and agent["depends_on"] == ["ollama"]
+
+    farm_file = write_farm(tmp_path, bundles, agents=agents, ollama={"url": "http://host.docker.internal:11434"})
+    project = farm.compose(*farm.load(farm_file))
+    assert "ollama" not in project["services"]
+    assert project["services"]["handbook-assistant"]["extra_hosts"] == ["host.docker.internal:host-gateway"]
+
+
+@pytest.mark.parametrize("changes, message", [
+    ({"name": "Home"}, "name must be"),
+    ({"domain": "localhost"}, "is not a domain name"),
+    ({"cloudflare": {**CF, "account_id": "abc"}}, "cloudflare.account_id"),
+    ({"cloudflare": {**CF, "allow": []}}, "at least one e-mail address"),
+    ({"cloudflare": {**CF, "allow": ["not-an-address"]}}, "is not an e-mail address"),
+    ({"portal": {"hostname": "handbook"}}, "already used by the portal"),
+    ({"images": {"nginx": "nginx:1"}}, "unknown image 'nginx'"),
+    ({"extra": 1}, "unknown setting 'extra'"),
+    ({"public_key": "keys/signing.pub"}, "needs an attestation"),
+    ({"agents": []}, "list at least one agent"),
+])
+def test_invalid_farms(tmp_path, bundles, capsys, changes, message):
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, **changes)), "--out", str(tmp_path / "out")]) == 1
+    assert message in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
+def test_invalid_agents(tmp_path, bundles, capsys):
+    agents = [
+        {"bundle": str(bundles / "handbook"), "model": "ollama:llama3.2", "port": 9000},
+        {"bundle": str(bundles / "second"), "model": "mistral:x", "port": 9000, "hostname": "Bad_Label"},
+        {"bundle": str(bundles / "handbook"), "model": "mistral:x"},
+        {"bundle": str(bundles / "second")},
+    ]
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, agents=agents)), "--out", str(tmp_path / "out")]) == 1
+    err = capsys.readouterr().err
+    assert "needs an ollama: section" in err and "port 9000 must be unique" in err
+    assert "'Bad_Label' must be a single DNS label" in err and "is already in the farm" in err
+    assert "agents[3]: needs bundle and model" in err
+
+
+@pytest.fixture
+def running(bundles):
+    servers, ports = [], []
+    for name, token in (("handbook", "tok-a"), ("second", "tok-b")):
+        model = ScriptedModel(lambda m: ModelTurn(text="ok"))
+        model.name = "mistral:mistral-small-latest"
+        server = serve(AgentService(bundles / name, model, token=token), port=0, host="127.0.0.1")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        ports.append(server.server_address[1])
+    yield ports
+    for server in servers:
+        server.shutdown()
+
+
+def test_check_records_each_agent_and_refreshes_the_portal(tmp_path, bundles, running, monkeypatch, capsys):
+    farm_file = write_farm(tmp_path, bundles)
+    data = yaml.safe_load(farm_file.read_text())
+    for agent, port in zip(data["agents"], running):
+        agent["port"] = port
+    farm_file.write_text(yaml.safe_dump(data))
+    out = tmp_path / "farm"
+    assert main(["farm", "render", str(farm_file), "--out", str(out)]) == 0
+
+    monkeypatch.setenv("AGENT_TOKEN_HANDBOOK_ASSISTANT", "tok-a")
+    monkeypatch.setenv("AGENT_TOKEN_SECOND_ASSISTANT", "tok-b")
+    capsys.readouterr()
+    assert main(["farm", "check", str(out)]) == 0
+    assert capsys.readouterr().out.count("verified") == 2
+    page = (out / "portal" / "index.html").read_text()
+    assert "2 agent(s), 2 verified" in page and "https://second-assistant.example.dev" in page
+
+    monkeypatch.setenv("AGENT_TOKEN_SECOND_ASSISTANT", "wrong")
+    assert main(["farm", "check", str(out)]) == 1
+    assert "wrong or missing token" in capsys.readouterr().out
+    assert "2 agent(s), 1 verified" in (out / "portal" / "index.html").read_text()
+
+    monkeypatch.setenv("AGENT_TOKEN", "tok-a")  # smoke reads a farm deployment's local address itself
+    assert main(["smoke", str(out / "agents" / "handbook-assistant")]) == 0
+
+
+def test_check_refuses_a_directory_that_is_not_a_farm(tmp_path, capsys):
+    assert main(["farm", "check", str(tmp_path)]) == 1
+    assert "is not a rendered farm" in capsys.readouterr().err
