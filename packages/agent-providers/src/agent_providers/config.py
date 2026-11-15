@@ -19,6 +19,19 @@ from .errors import ProviderError
 
 CONFIG_ENV = "AGENT_SUITE_PROVIDERS"
 DEFAULT_CONFIG = "providers.yaml"
+OLLAMA_ENV = "OLLAMA_HOST"  # Ollama's own variable: where the server listens, e.g. ollama:11434
+
+
+def ollama_base_url() -> str:
+    """The built-in ollama profile's URL; OLLAMA_HOST moves it, e.g. to another container."""
+    host = os.environ.get(OLLAMA_ENV, "").strip().rstrip("/")
+    if not host:
+        return "http://localhost:11434/v1"
+    if "://" not in host:
+        host = "http://" + host
+    if host.count(":") < 2:  # no port given
+        host += ":11434"
+    return host + "/v1"
 
 
 class Profile(BaseModel):
@@ -114,6 +127,7 @@ def find_config(path: str | Path | None = None) -> Path | None:
 def load_profiles(path: str | Path | None = None) -> dict[str, Profile]:
     """Built-ins, then the config file on top. A file entry merges into a built-in of the same name."""
     raw = {name: dict(values) for name, values in BUILTIN.items()}
+    raw["ollama"]["base_url"] = ollama_base_url()
     config = find_config(path)
     if config:
         data = yaml.safe_load(config.read_text(encoding="utf-8")) or {}

@@ -9,6 +9,7 @@ Rakentaa Agent Specistä testatun agenttipaketin, paketoi sen kontti-imageksi ja
 | 3. Käyttöönotto | `agent-factory deploy`, `agent-factory smoke` | Ajossa oleva, todennettu agentti | Toteutettu: Docker Compose ja Google Cloud Run (Terraform) |
 | Julkaisun todisteet | `agent-factory sbom`, `keygen`, `attest`, `verify-attestation` | Sisältöluettelo ja allekirjoitettu attestaatio | Toteutettu |
 | Rekisteri ja portaali | `agent-factory registry add / list / remove / portal` | Luettelo ajossa olevista agenteista ja portaalisivu | Toteutettu |
+| Agenttifarmi | `agent-factory farm render / check` | Useampi agentti yhdellä palvelimella Cloudflare Tunnelin ja Accessin takana | Toteutettu |
 
 Riippuu paketeista `agent-spec` ja `agent-testsuite`. Ajoympäristöä se ei tuo, vaan lataa sen sovittimen nimellä.
 
@@ -191,6 +192,83 @@ Erot Compose-kohteeseen:
 
 Moduuli on validoitu Google-providerin skeemaa vasten (`terraform validate`, myös CI:ssä). Sitä ei ole ajettu oikeaa projektia vasten.
 
+## Agenttifarmi
+
+Farmi on joukko toisistaan riippumattomia agentteja yhdellä palvelimella saman domainin alla. Ne jakavat palvelimen, Cloudflare Tunnelin, kirjautumisen ja portaalin. Agentit eivät kutsu toisiaan. Päätös ja perustelut: [ADR 0014](../../docs/adr/0014-agenttifarmi-cloudflaren-takana.md).
+
+```mermaid
+flowchart LR
+    user[Käyttäjä] --> access[Cloudflare Access] --> cf[cloudflared]
+    subgraph host[Palvelin: ei avoimia portteja]
+        cf --> portal[portal]
+        cf --> a1[agentti 1]
+        cf --> a2[agentti 2]
+        a1 & a2 -.-> ollama[(Ollama, valinnainen)]
+        timer[systemd-ajastin: farm check] -->|127.0.0.1| a1 & a2
+        timer --> portal
+    end
+```
+
+Farmi kuvataan tiedostolla; malli: [examples/farm.example.yaml](../../examples/farm.example.yaml).
+
+```yaml
+name: home
+domain: example.dev
+cloudflare:
+  account_id: <32 merkkiä>
+  zone_id: <32 merkkiä>
+  team_name: <tiimi>            # <tiimi>.cloudflareaccess.com
+  allow: [you@example.com]       # ketkä pääsevät sisään; ei voi olla tyhjä
+portal: {hostname: agents, title: Agents}
+ollama: {gpu: true}              # valinnainen: Ollama farmin sisällä; tai {url: http://host.docker.internal:11434}
+public_key: keys/signing.pub     # valinnainen: jokainen agentti tarvitsee attestaation
+agents:
+  - bundle: dist/handbook
+    hostname: handbook           # https://handbook.example.dev
+    model: mistral:mistral-small-latest
+    pass_env: [MISTRAL_API_KEY]
+    attestation: dist/attestation.json
+```
+
+```bash
+agent-factory farm render farm.yaml --out farm/
+
+cd farm/cloudflare
+export CLOUDFLARE_API_TOKEN=...          # Tunnel: Edit, Access: Apps and Policies: Edit, DNS: Edit
+terraform init && terraform apply
+cd ..
+cp .env.example .env && chmod 600 .env   # TUNNEL_TOKEN = terraform -chdir=cloudflare output -raw tunnel_token
+docker compose up -d
+set -a; . ./.env; set +a
+agent-factory farm check .               # tarkistaa agentit ja päivittää portaalin
+
+# Tarkistus tunnin välein (käyttäjän systemd, ei rootia)
+mkdir -p ~/.config/systemd/user && cp systemd/* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now agent-farm-home-check.timer
+loginctl enable-linger "$USER"           # ajastin toimii myös uloskirjautuneena
+```
+
+| Hakemistossa | Sisältö |
+|---|---|
+| `compose.yaml` | Agentit, `portal` (Caddy, staattinen sivu), `cloudflared` ja valinnaisesti `ollama` |
+| `.env.example` | `TUNNEL_TOKEN`, agenttien tokenit (`AGENT_TOKEN_<AGENTTI>`) ja tunnukset nimellä |
+| `agents/<agentti>/deployment.json` | Käyttöönottokuvaus; `smoke` ja rekisteri lukevat sen |
+| `cloudflare/` | Terraform-juuri ja moduuli `cloudflare-tunnel`: tunneli, DNS-tietueet, Access-sovellukset ja -sääntö |
+| `systemd/` | Palvelu ja ajastin, jotka ajavat `farm check` -komennon |
+| `registry/`, `portal/` | Rekisteri ja portaalisivu; eivät kuulu versionhallintaan |
+
+**Tietoturva:**
+
+- Palvelimella ei julkaista porttia ulospäin. Agentit kuuntelevat lisäksi osoitteessa `127.0.0.1` tarkistusta varten.
+- Jokainen osoite (portaali ja agentit) on oma Access-sovelluksensa, ja `cloudflared` hylkää pyynnön, jossa ei ole sen sovelluksen Access-tunnistetta. Reitti ei siis aukea julkiseksi, vaikka Accessin tai DNS:n asetuksia muutettaisiin käsin.
+- Agentit vaativat lisäksi omat tokeninsa.
+- Kaikki kontit ajetaan lukittuina (vain luku, ei Linux-kyvykkyyksiä); Ollama tarvitsee kirjoitettavan levyn malleille.
+- Terraformin tila sisältää tunnelin tokenin: pidä se poissa versionhallinnasta ja varmuuskopioi se.
+
+Agentin rajapintaa kutsutaan komentoriviltä kirjautuneena: `cloudflared access login https://handbook.example.dev`, sitten `cloudflared access curl https://handbook.example.dev/run -H "Authorization: Bearer ..." -d '{"task": "..."}'`.
+
+Farmitiedosto ja renderöity hakemisto kuuluvat omaan asennusrepoosi, eivät tähän repoon: ne sisältävät tilisi tunnisteet ja domainin.
+
 ## Rekisteri ja portaali
 
 Rekisteri kertoo, mitä agentteja on ajossa, ja portaali näyttää sen sivuna.
@@ -277,11 +355,11 @@ Factory lataa ajoympäristön sovittimen nimellä (`--adapter`, oletus `agent_ru
 
 ## Rajoitteet
 
-- **Kaksi käyttöönottokohdetta.** Compose hoitaa vain agentin, ei MCP-palveluita, niiden välistä verkkoa eikä TLS:ää. Cloud Run -moduulia ei ole ajettu oikeaa projektia vasten.
+- **Kolme käyttöönottokohdetta.** Compose hoitaa vain agentin, ei MCP-palveluita, niiden välistä verkkoa eikä TLS:ää. Farmi tuo TLS:n ja kirjautumisen Cloudflaren kautta, mutta ei MCP-palveluita. Cloud Run- ja Cloudflare-moduuleja ei ole ajettu oikeaa tiliä vasten.
 - **Avaimet ovat tiedostoja.** Rekisterissä julkaistaviin allekirjoituksiin Sigstore/cosign on vakiintunut tapa.
 - **SBOM ei kata staattisesti linkattuja binäärejä.**
 - **SBOM ei ole tavu tavulta toistettava**: sen metatiedoissa on luontiaika. Toistettava ankkuri on paketin tiiviste, ja attestaatio sitoo juuri tämän SBOM-tiedoston tiivisteellään.
-- **Rekisterin tila on hetkellinen**: jatkuva valvonta puuttuu.
+- **Rekisterin tila on hetkellinen**, paitsi farmissa, jossa ajastin tarkistaa agentit tunnin välein. Hälytys epäonnistuneesta tarkistuksesta puuttuu.
 - **Kiinnitys kattaa työkalun kuvauksen ja skeeman, ei toteutusta.** Palvelin voi muuttaa käytöstään muuttamatta kuvausta.
 - **Tynkätyökalut eivät paljasta työkalujen omia vikoja.** Niihin tarvitaan käytöstestit oikealla mallilla.
 - **Rakennus tarvitsee yhteyden MCP-palveluihin.**

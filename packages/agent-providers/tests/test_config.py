@@ -11,6 +11,7 @@ from agent_providers.prompted import PromptedToolsModel
 def isolated(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("AGENT_SUITE_PROVIDERS", raising=False)
+    monkeypatch.delenv("OLLAMA_HOST", raising=False)
 
 
 def test_builtin_profiles_cover_api_local_and_subscription():
@@ -81,3 +82,20 @@ def test_invalid_config(tmp_path, body, message):
     (tmp_path / "providers.yaml").write_text(body)
     with pytest.raises(ProviderError, match=message):
         load_profiles()
+
+
+@pytest.mark.parametrize("host, url", [
+    ("", "http://localhost:11434/v1"),
+    ("ollama:11434", "http://ollama:11434/v1"),
+    ("ollama", "http://ollama:11434/v1"),
+    ("https://gpu.internal:8443/", "https://gpu.internal:8443/v1"),
+])
+def test_ollama_host_moves_the_builtin_profile(monkeypatch, host, url):
+    monkeypatch.setenv("OLLAMA_HOST", host)
+    assert load_profiles()["ollama"].base_url == url
+
+
+def test_config_file_still_wins_over_ollama_host(tmp_path, monkeypatch):
+    monkeypatch.setenv("OLLAMA_HOST", "ollama:11434")
+    (tmp_path / "providers.yaml").write_text("profiles:\n  ollama:\n    base_url: http://other:1/v1\n")
+    assert load_profiles()["ollama"].base_url == "http://other:1/v1"

@@ -1,6 +1,6 @@
 # Working in this repository (for any coding agent)
 
-This file is the entry point for AI coding agents, whichever tool runs them. Human documentation starts at [README.md](README.md) and [docs/kayttoohje.md](docs/kayttoohje.md) (in Finnish).
+This file is the entry point for AI coding agents, whichever tool runs them. Human documentation starts at [README.md](README.md) and [docs/README.md](docs/README.md) (in Finnish): use cases, user guide, guidelines and architecture with diagrams.
 
 ## What this is
 
@@ -14,7 +14,7 @@ python3 -m venv .venv
 .venv/bin/pytest
 ```
 
-Run `pytest` before proposing a change. Documentation is in Finnish; code, identifiers and tool output are in English.
+Run `pytest` before proposing a change. Documentation is in Finnish; code, identifiers and tool output are in English. Diagrams are Mermaid in the Markdown files; update them in the same change as the code they describe.
 
 ## Skills: step-by-step procedures for two design tasks
 

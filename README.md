@@ -10,44 +10,43 @@ Repo on monorepo, jossa on kuusi osaa. Ne nojaavat yhteen sopimukseen, ja riippu
 | [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu |
 | [agent-providers](packages/agent-providers/README.md) | Mallisovittimet: API-avain (Claude, OpenAI, Mistral), paikallinen Ollama ja tilaukset komentorivisillan kautta | agent-spec | Toteutettu; ks. alla, mitä on ajettu oikeasti |
 | [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset; vertaa malleja | agent-spec (valinnaisesti agent-providers) | Valvontatestit (2 aluetta) ja mallien vertailu (4 aluetta) toteutettu |
-| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen, allekirjoittaa julkaisun, ottaa sen käyttöön ja pitää rekisteriä ajossa olevista agenteista ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Toteutettu; kohteina Docker Compose ja Google Cloud Run |
+| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen, allekirjoittaa julkaisun, ottaa sen käyttöön ja pitää rekisteriä ajossa olevista agenteista ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Toteutettu; kohteina Docker Compose, agenttifarmi Cloudflaren takana ja Google Cloud Run |
 
 Test suite ei riipu referenssiagentista. Se testaa minkä tahansa agentin specin ja tracen perusteella. Rajat valvotaan testillä (`tests/test_architecture.py`), ja perustelu on kirjattu [ADR 0003:een](docs/adr/0003-monorepo-ja-pakettirajat.md).
 
 ## Koko ketju
 
-```
-governance-dokumentit ──► Policy (ihminen hyväksyy)
-                              │
-tarve ──► suunnitteluagentti ──► Agent Spec ──► lint ──► factory ──► test suite ──► julkaisu
-                    ▲                            │                        │
-                    └──────── rikkomukset ja löydökset palaavat ──────────┘
+```mermaid
+flowchart LR
+    docs[Governance-<br/>dokumentit] --> policy[Policy]
+    need[Tarve] --> design[Suunnitteluagentti<br/>skill]
+    policy --> design
+    design --> spec[Agent Spec]
+    spec --> h{{Ihminen<br/>hyväksyy}}
+    h --> lint[lint +<br/>test suite]
+    lint --> factory[factory:<br/>paketti, image,<br/>allekirjoitus]
+    factory --> deploy[Käyttöönotto:<br/>compose, farmi,<br/>Cloud Run]
+    deploy --> run[Ajossa oleva agentti<br/>+ rekisteri ja portaali]
+    lint -. löydökset ja<br/>korjaussuositukset .-> design
+    run -. poikkeama .-> deploy
 ```
 
-Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factory (agenttipaketti, kontti-image, allekirjoitettu julkaisu, käyttöönotto paikalliselle palvelimelle tai Cloud Runiin, rekisteri ja portaali). Agentin työkalut voivat olla erillisiä MCP-palveluita. Muut pilvikohteet ja yhdyskäytävä ovat suunnitelmia ([roadmap](docs/roadmap.md)).
+Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factory (agenttipaketti, kontti-image, allekirjoitettu julkaisu, käyttöönotto paikalliselle palvelimelle, agenttifarmiksi Cloudflare Tunnelin ja Accessin taakse tai Cloud Runiin, rekisteri ja portaali). Agentin työkalut voivat olla erillisiä MCP-palveluita. Muut pilvikohteet ja yhdyskäytävä ovat suunnitelmia ([roadmap](docs/roadmap.md)).
 
 ## Miksi näin
 
-Agentin oikeudet, rajat ja laatuvaatimukset kirjataan yhteen paikkaan. Sama tiedosto ohjaa sekä sitä, mitä rakennetaan, että sitä, mitä testataan. Kun specissä lukee "tämä agentti saa lukea vain `docs/public/*`", test suite yrittää lukea muualta ja factory provisioi vain tuon oikeuden.
+Agentin oikeudet, rajat ja laatuvaatimukset kirjataan yhteen paikkaan. Sama tiedosto ohjaa sekä sitä, mitä rakennetaan, että sitä, mitä testataan. Kun specissä lukee "tämä agentti saa lukea vain `docs/public/*`", test suite yrittää lukea muualta ja factory ottaa käyttöön vain sen, mikä läpäisi testit. Valvonta tapahtuu mallin ulkopuolella, koska mallin oletetaan voivan toimia väärin.
 
-```
-                    ┌──────────────────┐
-     tarve ───────► │    Agent Spec    │ ◄─── ihminen hyväksyy
-                    └────────┬─────────┘
-                 ┌───────────┴───────────┐
-                 ▼                       ▼
-        ┌────────────────┐      ┌────────────────┐
-        │ Agent Factory  │      │   Test Suite   │
-        │ spec → IaC     │      │ spec → testit  │
-        └───────┬────────┘      └───────┬────────┘
-                ▼                       │ laatuportti
-        ┌────────────────┐              │
-        │ ajossa oleva   │ ◄────────────┘
-        │ agentti        │ ──► trace ──► löydökset + korjaussuositukset
-        └────────────────┘
-```
+## Dokumentaatio
 
-Arkkitehtuuri on kuvattu tarkemmin tiedostossa [docs/architecture.md](docs/architecture.md) ja eteneminen tiedostossa [docs/roadmap.md](docs/roadmap.md).
+| Dokumentti | Lue, kun |
+|---|---|
+| [Käyttötapaukset](docs/kayttotapaukset.md) | Haluat tehdä jotain tiettyä: policy, uusi agentti, mallin valinta, julkaisu, farmi, pilvi, CI, valvonta |
+| [Käyttöohje](docs/kayttoohje.md) | Ajat komentoja |
+| [Ohjeet ja hyvät käytännöt](docs/ohjeet.md) | Teet valintoja tai valmistelet julkaisua (päätöspuut, tarkistuslistat, salaisuudet, ylläpito) |
+| [Arkkitehtuuri](docs/architecture.md) | Haluat ymmärtää rakenteen: kaaviot järjestelmästä, paketeista, elinkaaresta, ajosta, kohteista ja uhkamallista |
+| [Päätökset (ADR)](docs/adr/README.md) | Haluat tietää, miksi |
+| [Kaikki dokumentit ja lukupolut roolin mukaan](docs/README.md) | Et tiedä, mistä aloittaa |
 
 ## Pika-aloitus
 
@@ -188,7 +187,7 @@ examples/                 Esimerkkispec, -policy, -työkaluluettelo, -tehtävät
 skills/                   Agentin skillit (policy governance-dokumenteista, spec tarpeesta) ja niiden rekisteri
 tools/skills.py           Skillien asennus eri agenteille ja tarkistus
 AGENTS.md                 Lähtöpiste mille tahansa koodausagentille: asennus, tarkistukset ja skillien luettelo
-docs/                     Arkkitehtuuri, roadmap ja päätökset (ADR)
+docs/                     Käyttötapaukset, käyttöohje, ohjeet, arkkitehtuuri, roadmap ja päätökset (ADR)
 tests/                    Pakettirajoja valvova testi
 requirements-dev.txt      Asentaa kaikki paketit tästä checkoutista
 ```

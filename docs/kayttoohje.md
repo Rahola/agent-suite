@@ -2,6 +2,8 @@
 
 Ohje vie asennuksesta ensimmäiseen testiajoon, oikean mallin käyttöön ja oman agentin testaamiseen. Komennot ajetaan repon juuressa.
 
+Tilanteet alusta loppuun on kuvattu [käyttötapauksissa](kayttotapaukset.md), valinnat ja tarkistuslistat [ohjeissa](ohjeet.md) ja rakenne [arkkitehtuurissa](architecture.md).
+
 ## 1. Asennus
 
 Tarvitset Python 3.11:n tai uudemman.
@@ -289,7 +291,7 @@ ollama pull llama3.2
 agent-providers check ollama:llama3.2
 ```
 
-Avainta ei tarvita. Jos Ollama on toisella koneella, ks. kohta 6.
+Avainta ei tarvita. Jos Ollama on toisella koneella tai kontissa, aseta `OLLAMA_HOST` (esim. `OLLAMA_HOST=ollama:11434`) tai ks. kohta 6.
 
 ### Vaihtoehto C: kuukausitilaus
 
@@ -516,6 +518,26 @@ agent-factory registry portal --registry registry/ --out portal/index.html
 
 `registry add` tarkistaa samalla ajossa olevan agentin samoin kuin savutesti ja kirjaa tuloksen (`verified` tai `failed`). Portaali näyttää jokaisesta agentista, mitä se tekee, mitä työkaluja sillä on, mitä se ei tee, miten se on testattu, mitkä manuaaliset kontrollit ovat auki ja onko julkaisu allekirjoitettu.
 
+### Agenttifarmi omalla palvelimella
+
+Useampi agentti samalle palvelimelle saman domainin alle, julkaistuna Cloudflare Tunnelin kautta ja kirjautumisen takana. Palvelimelle ei avata portteja. Tarvitset Cloudflare-tilin, domainin ja Zero Trustin ilmaisen tason; ohjeet: [paikallinen agenttifarmi](ideas/paikallinen-agenttifarmi.md#cloudflare-mitä-tarvitaan).
+
+1. Kopioi [examples/farm.example.yaml](../examples/farm.example.yaml) omaan asennusrepoosi ja täytä domain, Cloudflaren tunnisteet, sallitut sähköpostit ja agentit.
+2. Renderöi ja ota käyttöön:
+
+```bash
+agent-factory farm render farm.yaml --out farm/
+cd farm/cloudflare && export CLOUDFLARE_API_TOKEN=... && terraform init && terraform apply && cd ..
+cp .env.example .env && chmod 600 .env    # TUNNEL_TOKEN: terraform -chdir=cloudflare output -raw tunnel_token
+docker compose up -d
+set -a; . ./.env; set +a; agent-factory farm check .
+```
+
+3. Avaa portaali selaimella (esim. `https://agents.<domain>`). Cloudflare pyytää kirjautumaan sähköpostiin tulevalla koodilla.
+4. Ota tunnin välein ajettava tarkistus käyttöön: ohjeet [agent-factory-paketin README:ssä](../packages/agent-factory/README.md#agenttifarmi).
+
+`farm check` tulostaa jokaisen agentin tilan (`verified` tai `failed` syineen) ja päivittää portaalin.
+
 ### Omat työkalut
 
 Agentin työkalut voivat olla erillisiä MCP-palveluita. Kirjoita työkalukonfiguraatio ja tuota siitä työkaluluettelo:
@@ -655,6 +677,10 @@ Oikeaa mallia käyttäviä komentoja (`run`, `check`) ei kannata ajaa jokaisessa
 | `refusing to serve: the tools are not the ones that were reviewed` | MCP-palvelimen työkalun kuvaus tai skeema on muuttunut luettelon tekemisen jälkeen. Tuota luettelo uudelleen (`agent-factory catalog --mcp`), katselmoi muutos ja rakenna paketti uudelleen. |
 | `the attestation does not cover this deployment` | Attestaatio on eri paketille tai imagelle kuin käyttöönotto. Tee attestaatio uudelleen tälle paketille ja imagelle. |
 | `is not pinned by digest` | Cloud Run vaatii imagen tiivisteellä (`…@sha256:…`). Pushaa image ja käytä rekisteritiivistettä. |
+| `cloudflare.allow must list at least one e-mail address` | Farmitiedostosta puuttuu sallittujen lista. Ilman sitä farmiin ei pääsisi kukaan, tai se olisi auki kaikille. |
+| `model ollama:... needs an ollama: section` | Farmin agentti käyttää Ollamaa, mutta farmitiedostossa ei ole `ollama:`-kohtaa. Lisää `ollama: {}` (kontti farmin sisällä) tai `ollama: {url: ...}`. |
+| `Provided Tunnel token is not valid` (cloudflared-loki) | `TUNNEL_TOKEN` puuttuu tai on väärä. Hae se: `terraform -chdir=cloudflare output -raw tunnel_token`. |
+| Selain näyttää Cloudflaren virheen 1033 | Tunneli ei ole yhteydessä. Tarkista `docker compose logs cloudflared`. |
 | `FAIL test mode is ON` | Savutesti: agentti on käynnistetty testitilassa. Ota se käyttöön uudelleen ilman `AGENT_TEST_MODE`-asetusta. |
 | `FAIL runs bundle ..., but ... was built and tested` | Savutesti: ajossa on eri paketti kuin se, josta käyttöönotto tehtiin. Rakenna image ja ota käyttöön uudelleen. |
 | `environment variable DOCS_MCP_URL is not set` | MCP-palvelimen osoite puuttuu. Aseta muuttuja, ja käyttöönotossa anna se valitsimella `--pass-env`. |

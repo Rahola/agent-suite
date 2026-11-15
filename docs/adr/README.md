@@ -17,3 +17,4 @@ Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päät�
 | [0011](0011-kayttoonotto-ja-mcp-tyokalut.md) | Käyttöönotto kohdesovittimilla, työkalut MCP-palveluina, testit tynkätyökaluilla | Hyväksytty |
 | [0012](0012-skillit-agenttineutraaleina.md) | Skillit agenttineutraaleina, oma rekisteri ja asennin | Hyväksytty |
 | [0013](0013-pilvikohde-rekisteri-ja-allekirjoitus.md) | Cloud Run -kohde, rekisteri ja portaali, allekirjoitetut julkaisut | Hyväksytty |
+| [0014](0014-agenttifarmi-cloudflaren-takana.md) | Agenttifarmi yhdellä palvelimella Cloudflare Tunnelin ja Accessin takana | Hyväksytty |

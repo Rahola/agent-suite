@@ -15,6 +15,19 @@ NOTE = """\
 # no privilege escalation, non-root user. It is never started in test mode.
 """
 
+LOCKED = {  # read-only filesystem, no Linux capabilities, no privilege escalation
+    "restart": "unless-stopped",
+    "read_only": True,
+    "cap_drop": ["ALL"],
+    "security_opt": ["no-new-privileges:true"],
+}
+HEALTHCHECK = {
+    "test": ["CMD", "python", "-c",
+             "import urllib.request,sys; "
+             "sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz').status == 200 else 1)"],
+    "interval": "30s", "timeout": "5s", "retries": 3, "start_period": "10s",
+}
+
 
 def render(d) -> dict[str, str]:
     environment = {"AGENT_MODEL": d.model}
@@ -26,21 +39,14 @@ def render(d) -> dict[str, str]:
     service = {
         "image": d.image,
         "container_name": d.name,
-        "restart": "unless-stopped",
         "user": "10001:10001",
-        "read_only": True,
+        **LOCKED,
         "tmpfs": ["/tmp"],
-        "cap_drop": ["ALL"],
-        "security_opt": ["no-new-privileges:true"],
         "ports": [f"{d.bind}:{d.port}:8080"],
         "environment": environment,
         "mem_limit": d.memory,
         "cpus": d.cpus,
-        "healthcheck": {
-            "test": ["CMD", "python", "-c",
-                     "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz').status == 200 else 1)"],
-            "interval": "30s", "timeout": "5s", "retries": 3, "start_period": "10s",
-        },
+        "healthcheck": HEALTHCHECK,
         "labels": {"io.agentsuite.bundle.digest": d.bundle_digest, "io.agentsuite.policy": d.policy or ""},
     }
     # JSON is valid YAML, and writing it this way needs no escaping rules of our own.

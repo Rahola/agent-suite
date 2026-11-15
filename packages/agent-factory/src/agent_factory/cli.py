@@ -1,4 +1,4 @@
-"""Command line: ``agent-factory catalog | build | verify | image | runtime-dockerfile | deploy | smoke``."""
+"""Command line: ``agent-factory build | catalog | verify | image | deploy | smoke | farm | registry | ...``."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import yaml
 from agent_spec import catalog_from_tools, load_manifest, verify_bundle
 
 from .build import DEFAULT_ADAPTER, FactoryError, build_bundle, describe, load_adapter
-from .deploy import TARGETS, describe_deployment, smoke, write_deployment
+from .deploy import LOCAL, TARGETS, describe_deployment, smoke, write_deployment
 from .image import default_tag, docker_build, image_ref, runtime_dockerfile, write_image_context
 
 
@@ -125,6 +125,14 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--out", default="portal/index.html")
     q.add_argument("--title", default="Agents")
 
+    p = sub.add_parser("farm", help="several agents on one host behind a Cloudflare Tunnel and Access")
+    fsub = p.add_subparsers(dest="farm_command", required=True)
+    q = fsub.add_parser("render", help="write compose, Cloudflare Terraform, systemd timer and portal for a farm file")
+    q.add_argument("farm_file")
+    q.add_argument("--out", required=True, help="farm directory to write")
+    q = fsub.add_parser("check", help="check the farm's agents on this host, record the results and refresh the portal")
+    q.add_argument("farm_dir")
+
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
@@ -176,16 +184,10 @@ def main(argv: list[str] | None = None) -> int:
             if bool(args.attestation) != bool(args.public_key):
                 raise FactoryError("--attestation and --public-key go together")
             if args.attestation:
-                from .attest import check_release
+                from .attest import release_record
 
-                statement, problems = check_release(args.attestation, args.public_key, args.bundle, deployment.image,
-                                                    local_image=args.target == "compose")
-                if problems:
-                    raise FactoryError("the attestation does not cover this deployment", problems)
-                from .attest import _load_public, keyid
-
-                deployment.attestation = {"keyid": keyid(_load_public(args.public_key)),
-                                          "subjects": sorted(f"sha256:{s['digest']['sha256']}" for s in statement["subject"])}
+                deployment.attestation = release_record(args.attestation, args.public_key, args.bundle, deployment.image,
+                                                        local_image=args.target == "compose")
                 print(f"signed:  attestation verified, key {deployment.attestation['keyid']}")
             files = write_deployment(deployment, args.out)
             print(f"wrote {args.out}: {', '.join(files)}")
@@ -219,7 +221,7 @@ def main(argv: list[str] | None = None) -> int:
                 expected = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as exc:
                 raise FactoryError(f"cannot read the deployment: {exc}") from exc
-            if expected.get("target", "compose") != "compose" and not args.url:
+            if expected.get("target", "compose") not in LOCAL and not args.url:
                 raise FactoryError(f"give --url for a {expected['target']} deployment (e.g. terraform output -raw url)")
             host = "127.0.0.1" if expected["bind"] in ("0.0.0.0", "::") else expected["bind"]
             url = args.url or f"http://{host}:{expected['port']}"
@@ -268,6 +270,27 @@ def main(argv: list[str] | None = None) -> int:
             print(f"ok: signature valid; {b['name']} {b['version']} ({b['digest'][:19]}), "
                   f"{len(statement['subject'])} image digest(s)")
             return 0
+
+        if args.command == "farm":
+            from . import farm
+
+            if args.farm_command == "render":
+                spec, deployments, files = farm.render(args.farm_file, args.out)
+                print(f"wrote {args.out}: {len(files)} files")
+                for d in deployments:
+                    print(f"agent:   {d.name} {d.version} -> https://{d.platform['hostname']} "
+                          f"(model {d.model}{', signed' if d.attestation else ''})")
+                print(f"portal:  https://{spec['portal']['hostname']}.{spec['domain']}")
+                print(f"access:  {', '.join(spec['cloudflare']['allow'])}")
+                print(f"next:    cd {args.out}/cloudflare && terraform init && terraform apply\n"
+                      f"         cd .. && cp .env.example .env && chmod 600 .env  (fill it in) && docker compose up -d\n"
+                      f"         agent-factory farm check .")
+                return 0
+            results = farm.check(args.farm_dir, dict(os.environ))
+            for name, state, problems in results:
+                print(f"{state:10} {name}" + "".join(f"\n           {p}" for p in problems))
+            print(f"portal:  {Path(args.farm_dir) / 'portal' / 'index.html'}")
+            return 0 if all(state == "verified" for _, state, _ in results) else 1
 
         if args.command == "registry":
             from . import registry

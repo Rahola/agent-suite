@@ -61,6 +61,28 @@ jobs:
         run: |
           AGENT_TOKEN=ci-token agent-factory registry add deploy/handbook --registry dist/registry
           agent-factory registry portal --registry dist/registry --out dist/portal/index.html
+      - name: Farm of two agents with the portal (no tunnel in CI) and the scheduled check
+        run: |
+          sed 's/^  name: handbook-assistant/  name: second-assistant/' examples/reference-agent.yaml > dist/second.yaml
+          agent-factory build dist/second.yaml --out dist/second
+          agent-factory image dist/second --out dist/second-image --build
+          agent-factory attest second-assistant:0.1.0 --bundle dist/second --key "$RUNNER_TEMP/keys/signing.key" \
+            --out dist/second-attestation.json
+          sed -e 's|# public_key: keys/signing.pub|public_key: '"$RUNNER_TEMP"'/keys/signing.pub|' \
+              -e 's|    # attestation: ../dist/attestation.json|    attestation: ../dist/attestation.json|' \
+              examples/farm.example.yaml > examples/ci-farm.yaml
+          cat >> examples/ci-farm.yaml <<'YAML'
+            - bundle: ../dist/second
+              model: ollama:llama3.2
+              attestation: ../dist/second-attestation.json
+          ollama:
+            url: http://host.docker.internal:11434
+          YAML
+          agent-factory farm render examples/ci-farm.yaml --out dist/farm
+          printf 'TUNNEL_TOKEN=unused\nAGENT_TOKEN_HANDBOOK_ASSISTANT=a\nAGENT_TOKEN_SECOND_ASSISTANT=b\nMISTRAL_API_KEY=unused\n' > dist/farm/.env
+          docker compose -f dist/farm/compose.yaml up -d --wait handbook-assistant second-assistant portal
+          AGENT_TOKEN_HANDBOOK_ASSISTANT=a AGENT_TOKEN_SECOND_ASSISTANT=b agent-factory farm check dist/farm
+          grep -q '2 agent(s), 2 verified' dist/farm/portal/index.html
       - name: Container logs
         if: always()
         run: docker logs handbook-assistant || docker logs agent || true
@@ -85,6 +107,13 @@ jobs:
       - name: Check formatting and validate (no cloud credentials needed)
         working-directory: deploy/cloudrun
         run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Render a farm and validate its Cloudflare root
+        run: |
+          agent-factory farm render examples/farm.example.yaml --out deploy/farm
+          cd deploy/farm/cloudflare
           terraform fmt -check -recursive
           terraform init -backend=false -input=false
           terraform validate

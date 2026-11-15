@@ -1,6 +1,6 @@
 # Agent Factory
 
-**Tila: kaikki kolme vaihetta on toteutettu paketissa [`agent-factory`](../packages/agent-factory/README.md). Käyttöönottokohteina paikallinen Docker Compose ja Google Cloud Run. Mukana myös allekirjoitetut julkaisut sekä rekisteri ja portaali.**
+**Tila: kaikki kolme vaihetta on toteutettu paketissa [`agent-factory`](../packages/agent-factory/README.md). Käyttöönottokohteina paikallinen Docker Compose, agenttifarmi Cloudflaren takana ja Google Cloud Run. Mukana myös allekirjoitetut julkaisut sekä rekisteri ja portaali.**
 
 Factory vie tarpeesta ajossa olevaan agenttiin niin, että ihminen hyväksyy specin ja kaikki muu on automaattista.
 
@@ -43,6 +43,7 @@ Putkea kehitetään yksi kohde kerrallaan, kohteen omaa sovitinta vasten. Kohtee
 | Kohde | Käyttö | Toteutus | Tila |
 |---|---|---|---|
 | Paikallinen palvelin (Docker Compose) | Kehitys ja testikäyttö | Compose-tiedosto | Toteutettu |
+| Agenttifarmi (Compose + Cloudflare) | Useampi agentti omalla palvelimella, julkaistuna kirjautumisen takana | Compose-projekti + Terraform-moduuli (tunneli, DNS, Access) | Toteutettu; validoitu, ei ajettu oikeaa Cloudflare-tiliä vasten |
 | Google Cloud Run | Kevyt pilviajo, skaalautuu nollaan | Terraform-moduuli | Toteutettu; validoitu, ei ajettu oikeaa projektia vasten |
 | Kubernetes | Alustariippumaton, oma tai pilven klusteri | Terraform-moduuli + Helm | Seuraavaksi |
 | Azure (Container Apps) | Azure-ympäristöt | Terraform-moduuli | Myöhemmin |

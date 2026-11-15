@@ -54,7 +54,7 @@ ollama pull llama3.2
 agent-providers check ollama:llama3.2
 ```
 
-- Avainta ei tarvita. Oletusosoite on `http://localhost:11434/v1`; toisen koneen saat käyttöön profiilin `base_url`-kentällä.
+- Avainta ei tarvita. Oletusosoite on `http://localhost:11434/v1`. Ollaman oma muuttuja `OLLAMA_HOST` (esim. `ollama:11434` tai `http://gpu-kone:11434`) siirtää sen, mikä riittää kontissa ajettavalle agentille. Profiilin `base_url` providers-tiedostossa menee tämän edelle.
 - Natiivit työkalukutsut vaativat mallin, joka tukee niitä. Jos `check` kaatuu kohtaan "tool call", aseta profiiliin `tool_mode: prompted`.
 - Pienillä paikallisilla malleilla oletuskonteksti voi olla lyhyt, jolloin pitkä keskustelu katkeaa hiljaa. Tarkista mallin asetukset, jos tulokset heikkenevät ajon edetessä.
 
