@@ -2,6 +2,8 @@
 
 Ohje vie asennuksesta ensimmäiseen testiajoon, oikean mallin käyttöön ja oman agentin testaamiseen. Komennot ajetaan repon juuressa.
 
+Tilanteet alusta loppuun on kuvattu [käyttötapauksissa](kayttotapaukset.md), valinnat ja tarkistuslistat [ohjeissa](ohjeet.md) ja rakenne [arkkitehtuurissa](architecture.md).
+
 ## 1. Asennus
 
 Tarvitset Python 3.11:n tai uudemman.
