@@ -15,3 +15,4 @@ Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päät�
 | [0009](0009-suunnitteluagentti-ja-muutosvahti.md) | Suunnitteluagentti on skill, ja oikeuksia laajentava muutos pysäytetään koneellisesti | Hyväksytty |
 | [0010](0010-factory-kolmessa-vaiheessa.md) | Factory kolmessa vaiheessa, välissä agenttipaketti ja OCI-image | Hyväksytty |
 | [0011](0011-kayttoonotto-ja-mcp-tyokalut.md) | Käyttöönotto kohdesovittimilla, työkalut MCP-palveluina, testit tynkätyökaluilla | Hyväksytty |
+| [0012](0012-skillit-agenttineutraaleina.md) | Skillit agenttineutraaleina, oma rekisteri ja asennin | Hyväksytty |

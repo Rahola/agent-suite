@@ -1,0 +1,21 @@
+# Skills in this repository. Each entry must match its SKILL.md frontmatter;
+# tests/test_skills.py checks that, and `python tools/skills.py check` does the same.
+#
+# agents lists the agents a skill has been run and checked with. A skill is plain
+# Markdown and can be given to any agent (`print` and `generic`), but only the agents
+# listed here have been verified.
+version: "1"
+skills:
+  - id: policy-from-governance
+    path: skills/governance/policy-from-governance
+    version: "1.0.0"
+    category: governance
+    agents: [claude-code, generic]
+    description: Turn AI governance documents into an organisation Policy proposal and a traceability report.
+
+  - id: agent-spec-from-need
+    path: skills/design/agent-spec-from-need
+    version: "1.0.0"
+    category: design
+    agents: [claude-code, generic]
+    description: Design an agent from a stated need as an Agent Spec, acceptance tasks and design notes.

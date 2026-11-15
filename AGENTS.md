@@ -18,12 +18,24 @@ Run `pytest` before proposing a change. Documentation is in Finnish; code, ident
 
 ## Skills: step-by-step procedures for two design tasks
 
-The skills are plain Markdown and are written for any agent. They live under `.claude/skills/` because Claude Code loads them from there automatically. With another agent, open the file and follow it; nothing in the procedures depends on a particular tool or model.
+The skills are plain Markdown written for any agent. Each is one self-contained `SKILL.md` under `skills/<category>/<id>/`, listed in [skills/registry.yaml](skills/registry.yaml). Nothing in the procedures depends on a particular tool or model.
 
 | When the task is | Follow |
 |---|---|
-| Turn governance documents (AI policy, security standard, privacy guidelines) into an organisation Policy file | [.claude/skills/policy-from-governance/SKILL.md](.claude/skills/policy-from-governance/SKILL.md) |
-| Design an agent from a stated need and write its Agent Spec, acceptance tasks and design notes; or revise a spec after findings | [.claude/skills/agent-spec-from-need/SKILL.md](.claude/skills/agent-spec-from-need/SKILL.md) |
+| Turn governance documents (AI policy, security standard, privacy guidelines) into an organisation Policy file | [skills/governance/policy-from-governance/SKILL.md](skills/governance/policy-from-governance/SKILL.md) |
+| Design an agent from a stated need and write its Agent Spec, acceptance tasks and design notes; or revise a spec after findings | [skills/design/agent-spec-from-need/SKILL.md](skills/design/agent-spec-from-need/SKILL.md) |
+
+How each agent gets them:
+
+| Agent | How |
+|---|---|
+| Claude Code, in this repository | Nothing to do: `.claude/skills/` links to `skills/` |
+| Claude Code, elsewhere | `python tools/skills.py install --all --agent claude-code` (to `~/.claude/skills/`) |
+| Any agent that reads a skills folder | `python tools/skills.py install --all --agent generic --dest <folder>` |
+| Cursor | `python tools/skills.py install --all --agent cursor --dest <project> --unverified` (a rule per skill in `.cursor/rules/`; not verified with Cursor yet) |
+| Any chat or CLI agent, e.g. Mistral Vibe | `python tools/skills.py print <id>` and paste it at the start of the session |
+
+`registry.yaml` lists, per skill, the agents it has been run and checked with. Add an agent there only after running the skill with it.
 
 Each skill names the reference files to read and the `agent-suite` / `agent-factory` commands that verify the result. The verification commands, not the agent, decide whether the output is acceptable.
 

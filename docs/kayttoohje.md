@@ -219,7 +219,7 @@ agent-suite validate policy.yaml
 
 Pohjassa on perussäännöt (ei tuhoavia työkaluja, ei koodin suoritusta, hyväksyntä viestinnälle ja maksuille, ajon ylärajat) ja kuusi manuaalista kontrollia. Sovita ainakin työkalujen nimikuviot omiin työkaluihisi: säännöt tunnistavat työkalut nimen perusteella.
 
-**Omista governance-dokumenteista:** anna tehtävä agentille, joka seuraa tämän repon skilliä `policy-from-governance`. Claude Code lataa skillin automaattisesti. Muulle agentille (esim. Cursor tai Mistral Vibe) anna ohjeeksi seurata tiedostoa `.claude/skills/policy-from-governance/SKILL.md`; skilli on tavallista Markdownia eikä riipu työkalusta. Sama koskee alempana kuvattua suunnitteluskilliä, ja repon juuren `AGENTS.md` luettelee molemmat.
+**Omista governance-dokumenteista:** anna tehtävä agentille, joka seuraa tämän repon skilliä `policy-from-governance`. Skillit ovat tavallista Markdownia eivätkä riipu agentista; ks. [skillit eri agenteille](#skillit-eri-agenteille).
 
 > Tee kansion `governance/sources/` dokumenteista policy-ehdotus kansioon `governance/`.
 
@@ -241,6 +241,20 @@ agent-suite lint oma-agentti.yaml --policy governance/policy.yaml
 PDF- ja Word-dokumentit pitää muuntaa tekstiksi tai Markdowniksi ennen tarkistusta. Kokeiluun sopii repon esimerkkiaineisto kansiossa `examples/governance/`.
 
 Sääntötyypit on kuvattu [spec-paketin README:ssä](../packages/agent-spec/README.md#organisaation-policy-v01).
+
+### Skillit eri agenteille
+
+Repossa on kaksi skilliä: `policy-from-governance` (policy dokumenteista) ja `agent-spec-from-need` (spec tarpeesta). Kumpikin on yksi `SKILL.md`-tiedosto hakemistossa `skills/`.
+
+| Agentti | Näin |
+|---|---|
+| Claude Code tässä repossa | Ei mitään: skillit latautuvat itsestään |
+| Claude Code muualla | `python tools/skills.py install --all --agent claude-code` |
+| Agentti, joka lukee skillikansiota | `python tools/skills.py install --all --agent generic --dest <kansio>` |
+| Cursor | `python tools/skills.py install --all --agent cursor --dest <projekti> --unverified` |
+| Mikä tahansa keskustelu- tai komentoriviagentti, esim. Mistral Vibe | `python tools/skills.py print agent-spec-from-need` ja liitä tulos istunnon alkuun |
+
+Skillit on varmistettu toimiviksi Claude Codella. Cursor-asennus on kokeilematon, siksi `--unverified`. `python tools/skills.py list` näyttää, millä agenteilla kukin skill on varmistettu.
 
 ## 4. Mallin valinta
 
