@@ -286,6 +286,8 @@ AGENT_TOKEN=... agent-factory smoke .
 
 **Tavoite:** useampi agentti omalla palvelimella, käytettävissä selaimesta ja komentoriviltä mistä tahansa, ilman avoimia portteja.
 
+Vaiheittainen asennusohje, myös koodausagentin avulla: [palvelimen asennus](palvelimen-asennus.md).
+
 **Lähtötilanne:** palvelimella on Docker. Cloudflare-tili, domain ja Zero Trustin ilmainen taso on otettu käyttöön ([ohje](ideas/paikallinen-agenttifarmi.md#cloudflare-mitä-tarvitaan)). Agenttien paketit ja imaget on rakennettu.
 
 ```mermaid

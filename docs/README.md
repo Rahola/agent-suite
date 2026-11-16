@@ -8,6 +8,7 @@ Mistä aloittaa riippuu siitä, mitä olet tekemässä. Dokumentaatio on suomeks
 |---|---|---|
 | [README](../README.md) | Mikä tämä on, paketit, pika-aloitus | Aloitat |
 | [Käyttötapaukset](kayttotapaukset.md) | Kymmenen tilannetta alusta loppuun: kuka, mistä lähdetään, komennot, lopputulos | Haluat tehdä jotain tiettyä |
+| [Palvelimen asennus](palvelimen-asennus.md) | Agenttifarmi omalle palvelimelle: Cloudflaren valmistelu, palvelimen asennus, asennus koodausagentin avulla, perumistie | Otat farmin käyttöön |
 | [Käyttöohje](kayttoohje.md) | Asennus, komennot ja valitsimet, ongelmatilanteet | Ajat komentoja |
 | [Ohjeet ja hyvät käytännöt](ohjeet.md) | Valintojen päätöspuut, specin ja policyn kirjoittaminen, salaisuudet, tarkistuslistat, ylläpito, mitä välttää | Teet päätöksiä tai valmistelet julkaisua |
 | [Arkkitehtuuri](architecture.md) | Järjestelmä ympäristössään, paketit, elinkaari, artefaktit, ajonaikainen toiminta, kohteet, uhkamalli | Haluat ymmärtää rakenteen tai muuttaa koodia |
