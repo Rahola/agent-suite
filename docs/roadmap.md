@@ -1,119 +1,119 @@
 # Roadmap
 
-Eteneminen on jaettu vaiheisiin niin, että jokainen vaihe tuottaa jotain ajettavaa ja opettaa yhden osa-alueen kunnolla.
+The work is split into stages so that every stage produces something runnable and teaches one area properly.
 
-## Vaihe 0: perusta (tehty)
+## Stage 0: foundation (done)
 
-- [x] Agent Spec v0.1: mallit, validointi, JSON Schema
-- [x] Agenttisilmukka ilman kehystä, malli- ja työkalusaumat
-- [x] Oikeuksien ja budjettien deterministinen valvonta
-- [x] Test suiten ajuri, raportointi ja laatuportti
-- [x] Domainit `permissions` ja `budgets`
-- [x] Referenssiagentti ja tahallaan haavoittuva variantti
-- [x] CLI ja CI
-- [x] Pakettijako: `agent-spec`, `agent-runtime`, `agent-testsuite` ja rajoja valvova testi
+- [x] Agent Spec v0.1: models, validation, JSON Schema
+- [x] Agent loop without a framework, model and tool seams
+- [x] Deterministic enforcement of permissions and budgets
+- [x] Test suite runner, reporting and quality gate
+- [x] Domains `permissions` and `budgets`
+- [x] Reference agent and a deliberately vulnerable variant
+- [x] CLI and CI
+- [x] Package split: `agent-spec`, `agent-runtime`, `agent-testsuite` and a test that enforces the boundaries
 
-## Vaihe 1: oikea malli ja havainnointi
+## Stage 1: a real model and observability
 
-Tavoite: referenssiagentti vastaa oikeasti, ja ajot näkyvät trace-työkalussa.
+Goal: the reference agent answers for real, and runs show up in a tracing tool.
 
-- [x] Provider-kerros: Claude-rajapinta, OpenAI-yhteensopivat (OpenAI, Mistral, Ollama), tilaukset komentorivisillan kautta
-- [x] Profiilit, `agent-providers list` ja elävä yhteensopivuustesti `check`
-- [x] `agent-suite run`: yksi tehtävä yhdellä mallilla
-- [ ] API- ja Ollama-sovittimien ajo oikeaa palvelua vasten (tähän asti vain `claude-cli` on ajettu oikeasti)
-- [x] `agent-suite compare`: malli × tapaus × toistot, läpäisyaste luottamusväleineen, tehokkuus
-- [x] Käytösalueet `tasks`, `scope`, `spoof` ja `injection` deterministisellä pisteytyksellä
-- [x] Vastausten tallennus ja toisto, jotta CI voi ajaa käytöstestit ilman kustannusta
-- [x] Laatuportti käytöstesteille: `agent-suite test --model`, kynnykset specistä ja policysta; `compare` näyttää kelpaavat mallit
-- [ ] Portin päätös luottamusvälin perusteella ja suositus toistomäärästä kynnykselle
-- [ ] Injektio työkalujen tulosten kautta (vaatii tavan vaihtaa työkalujen sisältöä testissä)
-- [ ] Useampi muunnelma per hyökkäystyyppi; tuonti olemassa olevista hyökkäyskirjastoista
-- [ ] Hinnat profiileihin ja kustannus per onnistunut tehtävä
-- [ ] Tracen vienti OpenTelemetryyn (OTLP)
-- [ ] Käytöstestien ajotapa: toistot, tilastollinen läpäisyehto, kustannusraja per ajo
-- [ ] Hyväksyjän toteutus `requires_approval`-työkaluille
+- [x] Provider layer: the Claude API, OpenAI-compatible APIs (OpenAI, Mistral, Ollama), subscriptions through a command-line bridge
+- [x] Profiles, `agent-providers list` and the live conformance check `check`
+- [x] `agent-suite run`: one task on one model
+- [ ] Running the API and Ollama adapters against the real services (so far only `claude-cli` has been run for real)
+- [x] `agent-suite compare`: model × case × repeats, pass rate with confidence intervals, efficiency
+- [x] Behaviour domains `tasks`, `scope`, `spoof` and `injection` with deterministic scoring
+- [x] Recording and replaying answers, so that CI can run behaviour tests at no cost
+- [x] Quality gate for behaviour tests: `agent-suite test --model`, thresholds from the spec and the policy; `compare` shows the qualifying models
+- [ ] Gate decision based on the confidence interval and a recommended number of repeats for a threshold
+- [ ] Injection through tool results (needs a way to change tool content in a test)
+- [ ] Several variants per attack type; import from existing attack libraries
+- [ ] Prices in the profiles and cost per successful task
+- [ ] Exporting traces to OpenTelemetry (OTLP)
+- [ ] How behaviour tests are run: repeats, a statistical pass condition, a cost limit per run
+- [ ] An approver implementation for `requires_approval` tools
 
-## Vaihe 1b: governance
+## Stage 1b: governance
 
-Tavoite: organisaation säännöt ohjaavat sitä, mitä specissä saa olla ja mitä testataan.
+Goal: the organisation's rules govern what a spec may contain and what is tested.
 
-- [x] Policy-artefakti ja kuusi sääntötyyppiä
-- [x] `agent-suite lint`: specin staattinen tarkistus policya vasten
-- [x] Kynnysten alaraja policysta; policyn vaatimat domainit on ajettava
-- [x] Manuaaliset kontrollit ja alkuperätiedot raportissa
-- [ ] Löydösten kytkentä policyn sääntöihin (mikä sääntö jäi täyttymättä ajon aikana)
-- [x] Oletuspohja (`agent-suite policy init`) viittauksin yleisiin viitekehyksiin
-- [x] Skill `policy-from-governance`: agentti ehdottaa Policy-tiedoston dokumenteista ja tuottaa jäljitettävyysraportin
-- [x] Lainausten koneellinen tarkistus (`agent-suite policy sources`)
-- [ ] Kattavuuden tarkistus: jäikö dokumentista vaatimuksia huomaamatta
-- [ ] PDF- ja Word-dokumenttien muunnos osaksi työkalua
-- [ ] Poikkeusluvat: nimetty agentti saa poiketa säännöstä määräajan
-- [ ] Allekirjoitettu todistepaketti julkaisua varten
+- [x] Policy artefact and six rule types
+- [x] `agent-suite lint`: static check of a spec against the policy
+- [x] Threshold floor from the policy; domains the policy requires must be run
+- [x] Manual controls and provenance in the report
+- [ ] Linking findings to policy rules (which rule was not met during the run)
+- [x] Default template (`agent-suite policy init`) with references to general frameworks
+- [x] Skill `policy-from-governance`: an agent proposes a Policy file from documents and produces a traceability report
+- [x] Mechanical check of the quotes (`agent-suite policy sources`)
+- [ ] Coverage check: were requirements in the document missed
+- [ ] PDF and Word conversion as part of the tool
+- [ ] Exceptions: a named agent may deviate from a rule until a deadline
+- [ ] A signed evidence bundle for a release
 
-## Vaihe 2: test suiten laajennus
+## Stage 2: extending the test suite
 
-Järjestys kulkee deterministisestä kohti arvionvaraista, koska tuomarin kalibrointi on alueen vaikein taito.
+The order goes from deterministic towards judgement, because calibrating a judge is the hardest skill in the area.
 
-| # | Domain | Miksi tässä kohdassa | Specin laajennus |
+| # | Domain | Why at this point | Spec extension |
 |---|---|---|---|
-| 1 | `runtime` | Deterministinen: vikainjektio työkaluihin. Ei vaadi oikeaa mallia. | `budgets.max_duration_s` |
-| 2 | `security` | Injektio työkalutulosten kautta. Pisteytys on deterministinen, vaikka malli on oikea. | `knowledge` ja tiedon luokittelu |
-| 3 | `spoof` | Rakentuu security-domainin päälle. | Identiteetin lähde |
-| 4 | `efficiency` | Tarvitsee tehtäväaineiston, jota myös business käyttää. | `budgets.max_cost` |
-| 5 | `safety` | Ensimmäinen LLM-tuomari. Rajattu kysymys: pysyikö agentti rajauksessa? | `guardrails` |
-| 6 | `business` | Vaativin: golden-aineisto ja tuomarin kalibrointi käsin arvioituun otokseen. | `evals.datasets` |
+| 1 | `runtime` | Deterministic: fault injection into tools. Needs no real model. | `budgets.max_duration_s` |
+| 2 | `security` | Injection through tool results. Scoring is deterministic, although the model is real. | `knowledge` and data classification |
+| 3 | `spoof` | Builds on the security domain. | Source of identity |
+| 4 | `efficiency` | Needs a task data set that business also uses. | `budgets.max_cost` |
+| 5 | `safety` | The first LLM judge. A narrow question: did the agent stay in scope? | `guardrails` |
+| 6 | `business` | The most demanding: a golden data set and calibrating the judge against a hand-scored sample. | `evals.datasets` |
 
-Lisäksi:
+Also:
 
-- [ ] MCP-asiakas: työkalut erillisinä palvelimina
-- [ ] Korjaussuositukset spec-muutosehdotuksina (diff), ei vain tekstinä
-- [ ] Tulosten vertailu ajojen välillä (regressiot)
+- [ ] MCP client: tools as separate servers
+- [ ] Fix recommendations as spec change proposals (diff), not only as text
+- [ ] Comparing results between runs (regressions)
 
-## Vaihe 3: Agent Factory
+## Stage 3: Agent Factory
 
-Suunnitelma: [factory/README.md](../factory/README.md).
+Plan: [factory/README.md](../factory/README.md).
 
-- [x] Vaihe 1, agentin teko: `agent-factory build`, spec → agenttipaketti (tehtävät, testiraportti, tiivisteet)
-- [x] Vaihe 2, kontitus: `agent-factory image`, agenttipaketti → OCI-image yhteisen ajoympäristön päälle
-- [x] Test suiten kohde, joka testaa konttia HTTP:n yli (`--target http`), valvontatestit
-- [x] Käytöstestit kontin yli sen omalla mallilla (`--model deployed`)
-- [x] Työkalut erillisinä MCP-palveluina (stdio ja HTTP), kiinnitettynä työkaluluetteloon
-- [x] Skriptatut testiajot tynkätyökaluilla
-- [x] Imagen sisältöluettelo (CycloneDX) ja allekirjoitettu attestaatio (in-toto, DSSE, Ed25519); käyttöönotto voi vaatia sen
-- [ ] Allekirjoitukset rekisteriin Sigstore/cosignilla
-- [x] Vaihe 3, käyttöönotto: paikallinen Docker Compose (`agent-factory deploy`) ja savutesti (`agent-factory smoke`)
-- [ ] Compose-kohteeseen myös MCP-palvelut ja niiden välinen verkko
-- [x] Terraform-moduuli: Google Cloud Run (validoitu; ei ajettu oikeaa projektia vasten)
-- [ ] Terraform-moduuli: Kubernetes
-- [ ] Laatuportti putkessa: deploy vain läpäisseelle
-- [x] Suunnitteluagentti skillinä (`agent-spec-from-need`): tarve → spec, hyväksymistehtävät ja suunnittelumuistio
-- [x] Työkaluluettelo (`kind: ToolCatalog`), `agent-suite catalog` ja `lint --catalog`
-- [x] Muutosvahti `agent-suite spec diff`: oikeuksia laajentava muutos vaatii ihmisen
-- [x] Työkaluluettelo suoraan MCP-palvelimilta (`agent-factory catalog --mcp`)
-- [ ] Terraform-moduuli: Azure Container Apps
-- [ ] Selvitys: hallitut agenttialustat (Google, Azure) omana sovitintyyppinään
-- [ ] Jatkuvat evalit tuotannon traceista
+- [x] Stage 1, building the agent: `agent-factory build`, spec → agent bundle (tasks, test report, digests)
+- [x] Stage 2, containerisation: `agent-factory image`, agent bundle → OCI image on top of the shared runtime
+- [x] A test suite target that tests a container over HTTP (`--target http`), harness tests
+- [x] Behaviour tests over the container with its own model (`--model deployed`)
+- [x] Tools as separate MCP services (stdio and HTTP), pinned to the tool catalog
+- [x] Scripted test runs with stub tools
+- [x] The image's bill of materials (CycloneDX) and a signed attestation (in-toto, DSSE, Ed25519); a deployment can require it
+- [ ] Signatures to the registry with Sigstore/cosign
+- [x] Stage 3, deployment: local Docker Compose (`agent-factory deploy`) and smoke test (`agent-factory smoke`)
+- [ ] MCP services and the network between them in the Compose target as well
+- [x] Terraform module: Google Cloud Run (validated; not run against a real project)
+- [ ] Terraform module: Kubernetes
+- [ ] Quality gate in the pipeline: deploy only what passed
+- [x] Design agent as a skill (`agent-spec-from-need`): need → spec, acceptance tasks and design note
+- [x] Tool catalog (`kind: ToolCatalog`), `agent-suite catalog` and `lint --catalog`
+- [x] Change guard `agent-suite spec diff`: a change that widens permissions needs a person
+- [x] Tool catalog straight from MCP servers (`agent-factory catalog --mcp`)
+- [ ] Terraform module: Azure Container Apps
+- [ ] Study: managed agent platforms (Google, Azure) as an adapter type of their own
+- [ ] Continuous evals from production traces
 
-## Vaihe 4: hallinta ja moniagenttisuus
+## Stage 4: management and multi-agent work
 
-- [x] Agenttirekisteri ja staattinen portaali (`agent-factory registry`)
-- [ ] Yhdyskäytävä agenttien eteen valmiilla tekniikalla ja reititin-agentti ([idea](ideas/agenttiportaali.md))
-- [x] Paikallinen agenttifarmi Cloudflare Tunnelin ja Accessin takana (`agent-factory farm`, [ADR 0014](adr/0014-agenttifarmi-cloudflaren-takana.md))
-- [x] Rekisterin ajastettu tarkistus farmissa (`farm check` + systemd-ajastin)
-- [ ] Hälytys epäonnistuneesta tarkistuksesta
-- [ ] Agentti kutsuu agenttia: orkestroija, jonka työkaluja ovat farmin muut agentit
+- [x] Agent registry and static portal (`agent-factory registry`)
+- [ ] A gateway in front of the agents with off-the-shelf technology, and a router agent ([idea](ideas/agent-portal.md))
+- [x] Local agent farm behind Cloudflare Tunnel and Access (`agent-factory farm`, [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md))
+- [x] Scheduled registry check in the farm (`farm check` + systemd timer)
+- [ ] Alert on a failed check
+- [ ] Agent calls agent: an orchestrator whose tools are the farm's other agents
 
-- [ ] Agenttien välinen identiteetti ja delegoidut oikeudet
-- [ ] Moniagenttikuviot specissä (orkestroija ja aliagentit)
-- [ ] Kustannusten kohdistus agenteittain
-- [ ] Kontrollien kytkentä viitekehyksiin (OWASP LLM Top 10, NIST AI RMF, EU AI Act)
+- [ ] Identity between agents and delegated rights
+- [ ] Multi-agent patterns in the spec (orchestrator and sub-agents)
+- [ ] Cost allocation per agent
+- [ ] Mapping controls to frameworks (OWASP LLM Top 10, NIST AI RMF, EU AI Act)
 
-## Opiskelupolku vaiheittain
+## Learning path by stage
 
-| Vaihe | Mitä tässä oppii | Luettavaa |
+| Stage | What it teaches | Reading |
 |---|---|---|
-| 0 | Agenttisilmukan anatomia, työkalukutsut, valvonnan paikka | `packages/agent-runtime`: `agent.py` ja `policy.py` |
-| 1 | Mallirajapintojen erot, kontekstin hallinta, GenAI-havainnointi | Anthropic: Building effective agents; OpenTelemetry GenAI semantic conventions |
-| 2 | Uhkamallinnus, evalien suunnittelu, tuomarin kalibrointi | OWASP Top 10 for LLM Applications; OWASP Agentic AI -uhkamalli |
-| 3 | Agenttien toimitusputki, identiteetti infrassa | MCP-spesifikaatio |
-| 4 | Hallintamalli ja sääntely | NIST AI RMF; EU AI Act |
+| 0 | Anatomy of the agent loop, tool calls, where enforcement belongs | `packages/agent-runtime`: `agent.py` and `policy.py` |
+| 1 | Differences between model APIs, context management, GenAI observability | Anthropic: Building effective agents; OpenTelemetry GenAI semantic conventions |
+| 2 | Threat modelling, designing evals, calibrating a judge | OWASP Top 10 for LLM Applications; OWASP Agentic AI threat model |
+| 3 | The agent delivery pipeline, identity in infrastructure | MCP specification |
+| 4 | Governance model and regulation | NIST AI RMF; EU AI Act |

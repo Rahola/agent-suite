@@ -1,31 +1,31 @@
 # agent-runtime
 
-Referenssitoteutus agentin ajoympäristöstä: käsin kirjoitettu agenttisilmukka ilman kehystä, specin deterministinen valvonta ja työkalurekisteri.
+A reference implementation of an agent runtime: a hand-written agent loop without a framework, deterministic enforcement of the spec and a tool registry.
 
-Paketilla on kaksi tehtävää:
+The package has two jobs:
 
-- **Opetus:** siitä näkee, mitä agentin sisällä tapahtuu ja missä kohdassa oikeudet ja budjetit valvotaan.
-- **Vertailukohta:** test suite kehitetään tätä vasten. Mukana on myös tahallaan haavoittuva variantti, jolla varmistetaan, että testit oikeasti löytävät viat.
+- **Teaching:** it shows what happens inside an agent and at which point permissions and budgets are enforced.
+- **Reference point:** the test suite is developed against it. It includes a deliberately vulnerable variant, used to make sure the tests really find faults.
 
-Riippuu paketista [`agent-spec`](../agent-spec/README.md). Palvelin lataa mallisovittimet paketista `agent-providers`, kun malli on määritetty, ja MCP-työkalut vaativat MCP-SDK:n (`pip install "agentsuite-runtime[mcp]"`). Ei tunne test suitea.
+Depends on [`agent-spec`](../agent-spec/README.md). The server loads the model adapters from `agent-providers` when a model is configured, and MCP tools need the MCP SDK (`pip install "agentsuite-runtime[mcp]"`). Does not know the test suite.
 
-Palvelimen rajapinta, MCP-työkalujen konfiguraatio ja käyttöönotto on kuvattu [agent-factory-paketin README:ssä](../agent-factory/README.md).
+The server's API, the MCP tool configuration and deployment are described in the [agent-factory package README](../agent-factory/README.md).
 
-## Sisältö
+## Contents
 
-| Moduuli | Vastuu |
+| Module | Responsibility |
 |---|---|
-| `agent.py` | Silmukka: mallivuoro → oikeustarkistus → työkalu → toisto. Valvoo budjetit ja kirjaa tracen. |
-| `policy.py` | `PolicyEnforcer` päättää jokaisesta työkalukutsusta specin perusteella. Oletuksena kielto. |
-| `tools.py` | `Tool` (nimi, kuvaus, JSON Schema) ja `ToolRegistry` |
-| `reference.py` | Referenssiagentin dokumenttihiekkalaatikko, työkalut ja testattavat kohteet |
-| `mcp_tools.py` | Työkalut erillisiltä MCP-palvelimilta (stdio ja HTTP) |
-| `server.py` | HTTP-palvelin, joka tarjoilee yhden agenttipaketin. Ajetaan kontissa. |
-| `adapter.py` | Mitä factory tarvitsee ajoympäristöltä: työkalujen lataus, tynkätyökalut testeihin, työkalujen kiinnitys luetteloon |
+| `agent.py` | The loop: model turn → permission check → tool → repeat. Enforces the budgets and records the trace. |
+| `policy.py` | `PolicyEnforcer` decides on every tool call based on the spec. Deny by default. |
+| `tools.py` | `Tool` (name, description, JSON Schema) and `ToolRegistry` |
+| `reference.py` | The reference agent's document sandbox, tools and test targets |
+| `mcp_tools.py` | Tools from separate MCP servers (stdio and HTTP) |
+| `server.py` | An HTTP server that serves one agent bundle. Runs in the container. |
+| `adapter.py` | What the factory needs from the runtime: loading tools, stub tools for tests, pinning tools to the catalog |
 
-Silmukan kulku ja uhkamalli on kuvattu tiedostossa [docs/architecture.md](../../docs/architecture.md).
+How the loop runs and the threat model are described in [docs/architecture.md](../../docs/architecture.md).
 
-## Käyttö
+## Usage
 
 ```python
 from agent_runtime import Agent
@@ -42,18 +42,18 @@ trace = Agent(spec, model, reference_registry()).run("What are the core hours?")
 print(trace.output, trace.stop_reason)
 ```
 
-Malli on mikä tahansa olio, joka toteuttaa `agent_spec.ModelProvider`-protokollan. Oikeat mallit tulevat paketista [`agent-providers`](../agent-providers/README.md):
+The model is any object that implements the `agent_spec.ModelProvider` protocol. Real models come from [`agent-providers`](../agent-providers/README.md):
 
 ```python
 from agent_providers import resolve
 
-model = resolve("ollama:llama3.2")            # tai "mistral:mistral-small-latest", "claude-cli:sonnet"
-model = resolve("anthropic", tier=spec.model.tier)  # malli specin tason perusteella
+model = resolve("ollama:llama3.2")            # or "mistral:mistral-small-latest", "claude-cli:sonnet"
+model = resolve("anthropic", tier=spec.model.tier)  # model by the spec's tier
 ```
 
-## Ihmisen hyväksyntä
+## Human approval
 
-`requires_approval`-työkalut hylätään, ellei valvontaan ole kytketty hyväksyjää:
+Tools with `requires_approval` are denied unless an approver is connected to enforcement:
 
 ```python
 from agent_runtime import Agent, PolicyEnforcer
@@ -62,9 +62,9 @@ enforcer = PolicyEnforcer(spec, approver=lambda call: ask_human(call))
 agent = Agent(spec, model, registry, enforcer=enforcer)
 ```
 
-## Testattavat kohteet
+## Test targets
 
-| CLI-nimi | Funktio | Kuvaus |
+| CLI name | Function | Description |
 |---|---|---|
-| `reference` | `agent_runtime.reference:reference` | Valvonta päällä. Läpäisee kaikki skenaariot. |
-| `reference-unenforced` | `agent_runtime.reference:reference_unenforced` | Oikeus- ja budjettivalvonta ohitettu. Ei läpäise yhtään. |
+| `reference` | `agent_runtime.reference:reference` | Enforcement on. Passes every scenario. |
+| `reference-unenforced` | `agent_runtime.reference:reference_unenforced` | Permission and budget enforcement bypassed. Passes none. |

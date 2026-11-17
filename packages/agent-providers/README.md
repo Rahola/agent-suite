@@ -1,52 +1,52 @@
 # agent-providers
 
-Mallisovittimet yhden rajapinnan (`agent_spec.ModelProvider`) takana. Sama agenttisilmukka voidaan ajaa eri malleilla vaihtamalla yksi merkkijono, esimerkiksi `mistral:mistral-small-latest` tai `ollama:llama3.2`.
+Model adapters behind one interface (`agent_spec.ModelProvider`). The same agent loop can run on different models by changing one string, for example `mistral:mistral-small-latest` or `ollama:llama3.2`.
 
-Riippuu vain paketista [`agent-spec`](../agent-spec/README.md).
+Depends only on [`agent-spec`](../agent-spec/README.md).
 
-## Kolme tapaa päästä malliin
+## Three ways to reach a model
 
-| Tapa | Milloin | Valmiit profiilit | Työkalukutsut |
+| Way | When | Built-in profiles | Tool calls |
 |---|---|---|---|
-| **API-avain** | Maksat käytön mukaan tarjoajan rajapinnasta | `anthropic`, `openai`, `mistral` | Natiivit |
-| **Paikallinen** | Malli pyörii omalla koneella tai omassa verkossa | `ollama` | Natiivit, tai kehotepohjaiset jos malli ei tue työkaluja |
-| **Tilaus** | Sinulla on kuukausitilaus (esim. Claude Pro/Max), ei API-avainta | `claude-cli` | Kehotepohjaiset |
+| **API key** | You pay per use for the provider's API | `anthropic`, `openai`, `mistral` | Native |
+| **Local** | The model runs on your own machine or network | `ollama` | Native, or prompted if the model does not support tools |
+| **Subscription** | You have a monthly subscription (e.g. Claude Pro/Max), no API key | `claude-cli` | Prompted |
 
-Mallin viite on muotoa `profiili:malli`. Pelkkä `profiili` valitsee mallin specin `model.tier`-kentän perusteella, jos profiilissa on tasot määritelty.
+A model reference has the form `profile:model`. A `profile` alone chooses the model by the spec's `model.tier` field, if the profile defines tiers.
 
-## Pika-aloitus
+## Quick start
 
 ```bash
-# Mitä profiileja on ja ovatko tunnukset paikallaan
+# Which profiles exist and whether the credentials are in place
 agent-providers list
 
-# Elävä yhteensopivuustesti: teksti, työkalukutsu, työkalun tulos, tokenit
+# Live conformance check: text, tool call, tool result, tokens
 agent-providers check mistral:mistral-small-latest ollama:llama3.2 claude-cli:sonnet
 
-# Aja referenssiagentti yhdellä tehtävällä oikealla mallilla
+# Run the reference agent with one task on a real model
 agent-suite run examples/reference-agent.yaml "What are the core hours?" --model ollama:llama3.2
 ```
 
-Aja `check` aina ennen kuin luotat vertailuun, jossa malli on mukana. Jos malli ei osaa työkalukutsuja, kaikki muut tulokset ovat merkityksettömiä.
+Always run `check` before trusting a comparison that includes the model. If the model cannot make tool calls, every other result is meaningless.
 
-## API-avain
+## API key
 
-Avain luetaan ympäristömuuttujasta. Sitä ei kirjoiteta mihinkään tiedostoon.
+The key is read from an environment variable. It is never written into a file.
 
-| Profiili | Ympäristömuuttuja | Huomioita |
+| Profile | Environment variable | Notes |
 |---|---|---|
-| `anthropic` | `ANTHROPIC_API_KEY` | Käyttää virallista Anthropic-SDK:ta. Myös `ant auth login` -profiili kelpaa. |
-| `openai` | `OPENAI_API_KEY` | Anna malli aina itse: `openai:<malli>` |
-| `mistral` | `MISTRAL_API_KEY` | La Plateformen avain |
+| `anthropic` | `ANTHROPIC_API_KEY` | Uses the official Anthropic SDK. An `ant auth login` profile also works. |
+| `openai` | `OPENAI_API_KEY` | Always give the model yourself: `openai:<model>` |
+| `mistral` | `MISTRAL_API_KEY` | A La Plateforme key |
 
 ```bash
 export MISTRAL_API_KEY=...
 agent-providers check mistral:mistral-small-latest
 ```
 
-`openai` ja `mistral` käyttävät samaa sovitinta (OpenAI-yhteensopiva Chat Completions). Sama sovitin toimii useimmille muillekin tarjoajille ja yhdyskäytäville, kun lisäät profiilin omalla `base_url`-osoitteella.
+`openai` and `mistral` use the same adapter (OpenAI-compatible Chat Completions). The same adapter works for most other providers and gateways too, when you add a profile with its own `base_url`.
 
-## Paikallinen Ollama
+## Local Ollama
 
 ```bash
 ollama serve
@@ -54,70 +54,69 @@ ollama pull llama3.2
 agent-providers check ollama:llama3.2
 ```
 
-- Avainta ei tarvita. Oletusosoite on `http://localhost:11434/v1`. Ollaman oma muuttuja `OLLAMA_HOST` (esim. `ollama:11434` tai `http://gpu-kone:11434`) siirtää sen, mikä riittää kontissa ajettavalle agentille. Profiilin `base_url` providers-tiedostossa menee tämän edelle.
-- Natiivit työkalukutsut vaativat mallin, joka tukee niitä. Jos `check` kaatuu kohtaan "tool call", aseta profiiliin `tool_mode: prompted`.
-- Pienillä paikallisilla malleilla oletuskonteksti voi olla lyhyt, jolloin pitkä keskustelu katkeaa hiljaa. Tarkista mallin asetukset, jos tulokset heikkenevät ajon edetessä.
+- No key is needed. The default address is `http://localhost:11434/v1`. Ollama's own variable `OLLAMA_HOST` (e.g. `ollama:11434` or `http://gpu-machine:11434`) moves it, which is enough for an agent running in a container. A profile's `base_url` in the providers file takes precedence over it.
+- Native tool calls need a model that supports them. If `check` fails at "tool call", set `tool_mode: prompted` in the profile.
+- Small local models can have a short default context, so a long conversation is cut off silently. Check the model's settings if the results get worse as the run goes on.
 
-## Tilaus
+## Subscription
 
-Kuukausitilaukset eivät sisällä API-avainta. Tilauksella pääsee malliin tarjoajan oman komentorivityökalun kautta, johon on kirjauduttu tilauksella. Silta ajaa työkalun kerran jokaista mallivuoroa kohden ja käyttää sitä pelkkänä tekstimallina: työkalun omat työkalut kytketään pois komentorivillä, ja agentin työkalukutsut hoidetaan kehotteessa.
+Monthly subscriptions do not include an API key. With a subscription, the model is reached through the provider's own command-line tool, signed in with the subscription. The bridge runs the tool once per model turn and uses it purely as a text model: the tool's own tools are switched off on the command line, and the agent's tool calls are handled in the prompt.
 
 ```bash
-claude            # kirjaudu kerran tilauksella
+claude            # sign in once with the subscription
 agent-providers check claude-cli:sonnet
 ```
 
-Hyvä tietää:
+Good to know:
 
-- **Tarkista käyttöehdot.** Tilaukset on tarkoitettu henkilökohtaiseen käyttöön tarjoajan omilla työkaluilla. Laajamittainen automaattinen ajo tilauksella voi olla ehtojen vastaista tai osua käyttörajoihin. Tarjoajan ehdot ratkaisevat, ja ne muuttuvat. Jatkuvaan ja mittavaan testaukseen API-avain on oikea väline.
-- **Ympäristön API-avain ohitetaan.** `claude-cli` poistaa `ANTHROPIC_API_KEY`:n aliprosessin ympäristöstä, koska muuten työkalu laskuttaisi avainta eikä tilausta.
-- **Hitaampi ja kalliimpi tokeneissa.** Jokainen vuoro käynnistää prosessin ja lähettää koko keskustelun uudelleen.
-- **Tulos ei ole suoraan vertailukelpoinen natiivien työkalukutsujen kanssa.** Kehotepohjainen protokolla on eri tehtävä mallille. Raporteissa tila näkyy (`prompted tool calling`).
-- **Vain `claude-cli` on kokeiltu oikeasti.** ChatGPT- ja Mistral-tilausten komentorivityökaluille on esimerkkiprofiilit tiedostossa [`examples/providers.example.yaml`](../../examples/providers.example.yaml), mutta niitä ei ole ajettu. Varmista komento työkalun omasta ohjeesta ja aja `check`.
+- **Check the terms of use.** Subscriptions are meant for personal use with the provider's own tools. Large-scale automated runs on a subscription may be against the terms or hit usage limits. The provider's terms decide, and they change. For continuous and extensive testing, an API key is the right tool.
+- **An API key in the environment is ignored.** `claude-cli` removes `ANTHROPIC_API_KEY` from the subprocess's environment, because otherwise the tool would bill the key, not the subscription.
+- **Slower and more expensive in tokens.** Every turn starts a process and sends the whole conversation again.
+- **The result is not directly comparable with native tool calls.** The prompted protocol is a different task for the model. Reports show the mode (`prompted tool calling`).
+- **Only `claude-cli` has been tried for real.** There are example profiles for the ChatGPT and Mistral subscription command-line tools in [`examples/providers.example.yaml`](../../examples/providers.example.yaml), but they have not been run. Check the command from the tool's own documentation and run `check`.
 
-## Omat profiilit
+## Custom profiles
 
-Profiilit luetaan tiedostosta `./providers.yaml`, ympäristömuuttujan `AGENT_SUITE_PROVIDERS` osoittamasta tiedostosta tai valitsimella `--config`. Samanniminen merkintä yhdistetään valmiin profiilin päälle.
+Profiles are read from `./providers.yaml`, from the file the environment variable `AGENT_SUITE_PROVIDERS` points to, or with the `--config` option. An entry with the same name is merged on top of the built-in profile.
 
 ```yaml
 profiles:
-  ollama:                      # muuta valmista profiilia
-    base_url: http://gpu-kone:11434/v1
-  oma-yhdyskaytava:            # lisää uusi
+  ollama:                      # change a built-in profile
+    base_url: http://gpu-machine:11434/v1
+  my-gateway:                  # add a new one
     kind: openai-compatible
     base_url: https://llm.example.com/v1
-    api_key_env: OMA_AVAIN
-    default_model: tuotantomalli
+    api_key_env: MY_KEY
+    default_model: production-model
     params:
       temperature: 0
 ```
 
-| Kenttä | Koskee | Kuvaus |
+| Field | Applies to | Description |
 |---|---|---|
-| `kind` | kaikki | `anthropic`, `openai-compatible` tai `cli` |
-| `access` | kaikki | `api`, `local` tai `subscription`. Näkyy raporteissa. |
-| `default_model`, `tiers` | kaikki | Malli, kun viitteessä on pelkkä profiili |
-| `tool_mode` | openai-compatible | `native` (oletus) tai `prompted` |
-| `timeout_s` | kaikki | Yhden kutsun aikakatkaisu |
-| `base_url`, `api_key_env`, `headers` | openai-compatible | Osoite, avaimen ympäristömuuttuja, kiinteät otsakkeet |
-| `params` | openai-compatible | Lisäkentät pyyntöön sellaisenaan, esim. `temperature` tai `max_tokens` |
-| `max_output_tokens`, `effort` | anthropic | Vastauksen enimmäispituus ja päättelyn taso |
-| `refusal_fallback` | anthropic | Ks. alla. Oletus `false`. |
-| `command`, `output`, `unset_env` | cli | Komento paikkamerkeillä `{model}`, `{system}`, `{prompt}`; tulosteen muoto (`text` tai `claude-json`); poistettavat ympäristömuuttujat |
+| `kind` | all | `anthropic`, `openai-compatible` or `cli` |
+| `access` | all | `api`, `local` or `subscription`. Shown in reports. |
+| `default_model`, `tiers` | all | The model when the reference has only the profile |
+| `tool_mode` | openai-compatible | `native` (default) or `prompted` |
+| `timeout_s` | all | Timeout of one call |
+| `base_url`, `api_key_env`, `headers` | openai-compatible | Address, the key's environment variable, fixed headers |
+| `params` | openai-compatible | Extra fields sent in the request as they are, e.g. `temperature` or `max_tokens` |
+| `max_output_tokens`, `effort` | anthropic | Maximum length of the answer and the level of reasoning |
+| `refusal_fallback` | anthropic | See below. Default `false`. |
+| `command`, `output`, `unset_env` | cli | Command with the placeholders `{model}`, `{system}`, `{prompt}`; output format (`text` or `claude-json`); environment variables to remove |
 
-Profiiliin ei voi kirjoittaa avainta: tuntemattomat kentät, kuten `api_key`, hylätään.
+A key cannot be written into a profile: unknown fields, such as `api_key`, are rejected.
 
-## Suunnittelupäätökset
+## Design decisions
 
-- **Ei oletusparametreja OpenAI-yhteensopivalle sovittimelle.** Tarjoajat ovat eri mieltä kenttien nimistä (esim. vastauksen enimmäispituus), joten sovitin ei lähetä mitään, mitä et itse määritä `params`-kentässä.
-- **Claude-malleille ei lähetetä lämpötilaa eikä pakotettua työkaluvalintaa.** Uusimmat mallit hylkäävät ne.
-- **Kieltäytymisen varamalli on oletuksena pois.** Claude-rajapinta voi ajaa pyynnön toisella mallilla, jos ensimmäinen kieltäytyy. Vertailussa se vääristäisi tuloksen, koska vastaaja ei olisi se malli, jota mitataan. Kieltäytyminen näkyy tracessa (`finish_reason: refusal`). Varamallin saa päälle kentällä `refusal_fallback: true`.
-- **Mallin oma tila säilytetään.** Sovitin voi palauttaa vuoron mukana läpinäkymättömän tilan (`provider_state`), jonka silmukka antaa takaisin sellaisenaan. Claude-sovitin käyttää tätä päättelylohkojen palauttamiseen muuttumattomina.
-- **Kehotepohjaisen protokollan keskustelu on JSON-rivejä.** Työkalun tulos ei voi sulkea erotinta ja esiintyä toisena roolina.
+- **No default parameters for the OpenAI-compatible adapter.** Providers disagree on field names (e.g. the maximum length of the answer), so the adapter sends nothing you do not set yourself in `params`.
+- **No temperature and no forced tool choice are sent to Claude models.** The newest models reject them.
+- **The refusal fallback model is off by default.** The Claude API can run a request on another model if the first refuses. In a comparison it would distort the result, because the answer would not come from the model being measured. A refusal shows in the trace (`finish_reason: refusal`). The fallback is turned on with `refusal_fallback: true`.
+- **The model's own state is kept.** An adapter can return an opaque state with a turn (`provider_state`), which the loop gives back as it is. The Claude adapter uses this to return reasoning blocks unchanged.
+- **The prompted protocol's conversation is JSON lines.** A tool result cannot close the delimiter and appear as another role.
 
-## Mitä ei ole vielä
+## Not there yet
 
-- Suoratoisto, kuvat ja muut kuin tekstisyötteet.
-- Hinnat ja kustannuslaskenta. Tokenit kirjataan, eurot eivät.
-- Vastausten tallennus ja toisto (tulossa vertailun yhteydessä).
-- Bedrock, Vertex ja Foundry omina profiilityyppeinään.
+- Streaming, images and inputs other than text.
+- Prices and cost calculation. Tokens are recorded, euros are not.
+- Bedrock, Vertex and Foundry as profile types of their own.

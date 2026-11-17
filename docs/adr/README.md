@@ -1,20 +1,20 @@
-# Arkkitehtuuripäätökset (ADR)
+# Architecture decision records (ADR)
 
-Jokainen merkittävä päätös kirjataan omaan tiedostoonsa: konteksti, päätös, seuraukset. Päätöstä ei muokata jälkikäteen. Jos se kumotaan, kirjoitetaan uusi ADR, joka viittaa vanhaan.
+Every significant decision is recorded in its own file: context, decision, consequences. A decision is not edited afterwards. If it is reversed, a new ADR is written that refers to the old one.
 
-| # | Päätös | Tila |
+| # | Decision | Status |
 |---|---|---|
-| [0001](0001-agent-spec-yhteisena-sopimuksena.md) | Agent Spec on factoryn ja test suiten yhteinen sopimus | Hyväksytty |
-| [0002](0002-oleta-malli-kompromettoiduksi.md) | Valvonta tehdään mallin ulkopuolella ja testataan olettaen malli kompromettoiduksi | Hyväksytty |
-| [0003](0003-monorepo-ja-pakettirajat.md) | Yksi repo, neljä pakettia yksisuuntaisin riippuvuuksin | Hyväksytty |
-| [0004](0004-mallit-profiilien-takana.md) | Mallit profiilien takana, kolme pääsytapaa | Hyväksytty |
-| [0005](0005-organisaation-policy.md) | Organisaation Policy on oma artefaktinsa ja asettaa kynnysten alarajan | Hyväksytty |
-| [0006](0006-kaytostestit-ja-mallien-vertailu.md) | Käytöstestit toistoina, pisteytys deterministisesti, vastaukset tallennettavissa | Hyväksytty |
-| [0007](0007-policy-dokumenteista-skillilla.md) | Policy luodaan governance-dokumenteista agentin skillillä, ja lainaukset tarkistetaan koneellisesti | Hyväksytty |
-| [0008](0008-kaytostestit-laatuportissa.md) | Käytöstestit kuuluvat laatuporttiin, kun niille on asetettu kynnys | Hyväksytty |
-| [0009](0009-suunnitteluagentti-ja-muutosvahti.md) | Suunnitteluagentti on skill, ja oikeuksia laajentava muutos pysäytetään koneellisesti | Hyväksytty |
-| [0010](0010-factory-kolmessa-vaiheessa.md) | Factory kolmessa vaiheessa, välissä agenttipaketti ja OCI-image | Hyväksytty |
-| [0011](0011-kayttoonotto-ja-mcp-tyokalut.md) | Käyttöönotto kohdesovittimilla, työkalut MCP-palveluina, testit tynkätyökaluilla | Hyväksytty |
-| [0012](0012-skillit-agenttineutraaleina.md) | Skillit agenttineutraaleina, oma rekisteri ja asennin | Hyväksytty |
-| [0013](0013-pilvikohde-rekisteri-ja-allekirjoitus.md) | Cloud Run -kohde, rekisteri ja portaali, allekirjoitetut julkaisut | Hyväksytty |
-| [0014](0014-agenttifarmi-cloudflaren-takana.md) | Agenttifarmi yhdellä palvelimella Cloudflare Tunnelin ja Accessin takana | Hyväksytty |
+| [0001](0001-agent-spec-as-shared-contract.md) | The Agent Spec is the shared contract of the factory and the test suite | Accepted |
+| [0002](0002-assume-the-model-is-compromised.md) | Enforcement happens outside the model and is tested assuming the model is compromised | Accepted |
+| [0003](0003-monorepo-and-package-boundaries.md) | One repository, four packages with one-way dependencies | Accepted |
+| [0004](0004-models-behind-profiles.md) | Models behind profiles, three ways of access | Accepted |
+| [0005](0005-organisation-policy.md) | The organisation Policy is an artefact of its own and sets the floor for thresholds | Accepted |
+| [0006](0006-behaviour-tests-and-model-comparison.md) | Behaviour tests as repeats, deterministic scoring, recordable answers | Accepted |
+| [0007](0007-policy-from-documents-with-a-skill.md) | The policy is created from governance documents with an agent skill, and quotes are checked mechanically | Accepted |
+| [0008](0008-behaviour-tests-in-the-quality-gate.md) | Behaviour tests belong to the quality gate when a threshold is set for them | Accepted |
+| [0009](0009-design-agent-and-change-guard.md) | The design agent is a skill, and a change that widens permissions is stopped mechanically | Accepted |
+| [0010](0010-factory-in-three-stages.md) | The factory in three stages, with the agent bundle and an OCI image between them | Accepted |
+| [0011](0011-deployment-and-mcp-tools.md) | Deployment through target adapters, tools as MCP services, tests with stub tools | Accepted |
+| [0012](0012-agent-neutral-skills.md) | Skills that are agent-neutral, with their own registry and installer | Accepted |
+| [0013](0013-cloud-target-registry-and-signing.md) | Cloud Run target, registry and portal, signed releases | Accepted |
+| [0014](0014-agent-farm-behind-cloudflare.md) | An agent farm on one server behind Cloudflare Tunnel and Access | Accepted |

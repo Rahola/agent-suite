@@ -1,64 +1,65 @@
-# Dokumentaatio
+# Documentation
 
-Mistä aloittaa riippuu siitä, mitä olet tekemässä. Dokumentaatio on suomeksi; koodi, tunnisteet ja työkalun tulosteet ovat englanniksi.
+Where to start depends on what you are doing.
 
-## Dokumentit
+## Documents
 
-| Dokumentti | Mitä siinä on | Lue, kun |
+| Document | What it contains | Read when |
 |---|---|---|
-| [README](../README.md) | Mikä tämä on, paketit, pika-aloitus | Aloitat |
-| [Käyttötapaukset](kayttotapaukset.md) | Kymmenen tilannetta alusta loppuun: kuka, mistä lähdetään, komennot, lopputulos | Haluat tehdä jotain tiettyä |
-| [Palvelimen asennus](palvelimen-asennus.md) | Agenttifarmi omalle palvelimelle: Cloudflaren valmistelu, palvelimen asennus, asennus koodausagentin avulla, perumistie | Otat farmin käyttöön |
-| [Käyttöohje](kayttoohje.md) | Asennus, komennot ja valitsimet, ongelmatilanteet | Ajat komentoja |
-| [Ohjeet ja hyvät käytännöt](ohjeet.md) | Valintojen päätöspuut, specin ja policyn kirjoittaminen, salaisuudet, tarkistuslistat, ylläpito, mitä välttää | Teet päätöksiä tai valmistelet julkaisua |
-| [Arkkitehtuuri](architecture.md) | Järjestelmä ympäristössään, paketit, elinkaari, artefaktit, ajonaikainen toiminta, kohteet, uhkamalli | Haluat ymmärtää rakenteen tai muuttaa koodia |
-| [Päätökset (ADR)](adr/README.md) | Miksi asiat on tehty näin | Kyseenalaistat ratkaisun tai teet uuden |
-| [Roadmap](roadmap.md) | Mitä on tehty ja mitä on tulossa | Suunnittelet jatkoa |
-| [Ideat](ideas/) | Suunnitelmat, joita ei ole vielä toteutettu kokonaan | Mietit seuraavaa askelta |
-| [AGENTS.md](../AGENTS.md) | Ohjeet koodausagentille | Annat työn agentille |
+| [README](../README.md) | What this is, the packages, quick start | You are starting |
+| [Use cases](use-cases.md) | Ten situations end to end: who, starting point, commands, result | You want to do something specific |
+| [Server setup](server-setup.md) | An agent farm on your own server: preparing Cloudflare, setting up the server, setup with a coding agent, rollback | You are deploying the farm |
+| [User guide](user-guide.md) | Installation, commands and options, troubleshooting | You are running commands |
+| [Guidelines and good practices](guidelines.md) | Decision trees, writing specs and policies, secrets, checklists, maintenance, what to avoid | You are making decisions or preparing a release |
+| [Architecture](architecture.md) | The system in its environment, packages, life cycle, artefacts, runtime behaviour, targets, threat model | You want to understand the structure or change the code |
+| [Decisions (ADR)](adr/README.md) | Why things are done this way | You question a solution or make a new one |
+| [Roadmap](roadmap.md) | What is done and what is coming | You are planning what comes next |
+| [Ideas](ideas/) | Plans not yet fully implemented | You are thinking about the next step |
+| [AGENTS.md](../AGENTS.md) | Instructions for a coding agent | You hand work to an agent |
 
-Pakettien omat README:t kertovat yksityiskohdat: [agent-spec](../packages/agent-spec/README.md), [agent-runtime](../packages/agent-runtime/README.md), [agent-providers](../packages/agent-providers/README.md), [agent-testsuite](../packages/agent-testsuite/README.md), [agent-factory](../packages/agent-factory/README.md). Factoryn kokonaissuunnitelma ja kohdealustat: [factory/README.md](../factory/README.md).
+The packages' own READMEs give the details: [agent-spec](../packages/agent-spec/README.md), [agent-runtime](../packages/agent-runtime/README.md), [agent-providers](../packages/agent-providers/README.md), [agent-testsuite](../packages/agent-testsuite/README.md), [agent-factory](../packages/agent-factory/README.md). The factory's overall plan and target platforms: [factory/README.md](../factory/README.md).
 
-## Lukupolut roolin mukaan
+## Reading paths by role
 
 ```mermaid
 flowchart LR
-    subgraph gov[Governance-omistaja]
-        g1[Käyttötapaus KT1] --> g2[Ohjeet: policyn<br/>kirjoittaminen] --> g3[agent-spec:<br/>Policy v0.1]
+    subgraph gov[Governance owner]
+        g1[Use case UC1] --> g2[Guidelines: writing<br/>the policy] --> g3[agent-spec:<br/>Policy v0.1]
     end
-    subgraph arch[Arkkitehti / suunnittelija]
-        a1[Arkkitehtuuri] --> a2[Käyttötapaukset<br/>KT2–KT5] --> a3[Ohjeet: specin<br/>kirjoittaminen] --> a4[ADR:t]
+    subgraph arch[Architect / designer]
+        a1[Architecture] --> a2[Use cases<br/>UC2–UC5] --> a3[Guidelines: writing<br/>the spec] --> a4[ADRs]
     end
-    subgraph ops[Ylläpitäjä]
-        o1[Käyttötapaukset<br/>KT6–KT10] --> o2[Ohjeet: tarkistuslista<br/>ja ylläpito] --> o3[agent-factory<br/>README]
+    subgraph ops[Operator]
+        o1[Use cases<br/>UC6–UC10] --> o2[Guidelines: checklist<br/>and maintenance] --> o3[agent-factory<br/>README]
     end
-    subgraph dev[Kehittäjä]
-        d1[Käyttöohje] --> d2[Arkkitehtuuri:<br/>paketit ja saumat] --> d3[Pakettien<br/>README:t]
+    subgraph dev[Developer]
+        d1[User guide] --> d2[Architecture:<br/>packages and seams] --> d3[Package<br/>READMEs]
     end
 ```
 
-| Rooli | Ensin | Sitten | Syvemmälle |
+| Role | First | Then | Deeper |
 |---|---|---|---|
-| Governance-omistaja | [KT1](kayttotapaukset.md#kt1-organisaation-policy-governance-dokumenteista) | [Policyn kirjoittaminen](ohjeet.md#policyn-kirjoittaminen) | [Policy v0.1](../packages/agent-spec/README.md#organisaation-policy-v01), [ADR 0005](adr/0005-organisaation-policy.md), [ADR 0007](adr/0007-policy-dokumenteista-skillilla.md) |
-| Arkkitehti, agentin suunnittelija | [Arkkitehtuuri](architecture.md) | [KT2–KT5](kayttotapaukset.md#kt2-uusi-agentti-tarpeesta), [specin kirjoittaminen](ohjeet.md#specin-kirjoittaminen) | [Agent Spec](../packages/agent-spec/README.md), [test suite](../packages/agent-testsuite/README.md) |
-| Ylläpitäjä | [KT6–KT10](kayttotapaukset.md#kt6-allekirjoitettu-julkaisu-omalle-koneelle) | [Tarkistuslista](ohjeet.md#tarkistuslista-ennen-käyttöönottoa), [ylläpito](ohjeet.md#ylläpito) | [agent-factory](../packages/agent-factory/README.md), [ADR 0013](adr/0013-pilvikohde-rekisteri-ja-allekirjoitus.md), [ADR 0014](adr/0014-agenttifarmi-cloudflaren-takana.md) |
-| Kehittäjä | [Käyttöohje](kayttoohje.md) | [Paketit ja saumat](architecture.md#paketit-ja-riippuvuudet) | Pakettien README:t, [AGENTS.md](../AGENTS.md) |
+| Governance owner | [UC1](use-cases.md#uc1-organisation-policy-from-governance-documents) | [Writing the policy](guidelines.md#writing-the-policy) | [Policy v0.1](../packages/agent-spec/README.md#organisation-policy-v01), [ADR 0005](adr/0005-organisation-policy.md), [ADR 0007](adr/0007-policy-from-documents-with-a-skill.md) |
+| Architect, agent designer | [Architecture](architecture.md) | [UC2–UC5](use-cases.md#uc2-a-new-agent-from-a-need), [writing the spec](guidelines.md#writing-the-spec) | [Agent Spec](../packages/agent-spec/README.md), [test suite](../packages/agent-testsuite/README.md) |
+| Operator | [UC6–UC10](use-cases.md#uc6-a-signed-release-on-your-own-machine) | [Checklist](guidelines.md#checklist-before-deployment), [maintenance](guidelines.md#maintenance) | [agent-factory](../packages/agent-factory/README.md), [ADR 0013](adr/0013-cloud-target-registry-and-signing.md), [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md) |
+| Developer | [User guide](user-guide.md) | [Packages and seams](architecture.md#packages-and-dependencies) | Package READMEs, [AGENTS.md](../AGENTS.md) |
 
-## Kaaviot
+## Diagrams
 
-Kaaviot on kirjoitettu Mermaid-muodossa, jonka GitHub piirtää suoraan. Ne ovat tekstiä, joten ne päivitetään samassa muutoksessa kuin koodi.
+The diagrams are written in Mermaid, which GitHub draws directly. They are text, so they are updated in the same change as the code.
 
-| Kaavio | Dokumentti |
+| Diagram | Document |
 |---|---|
-| Järjestelmä ympäristössään | [Arkkitehtuuri](architecture.md#järjestelmä-ympäristössään) |
-| Paketit ja riippuvuudet | [Arkkitehtuuri](architecture.md#paketit-ja-riippuvuudet) |
-| Elinkaari ja portit | [Arkkitehtuuri](architecture.md#elinkaari-tarpeesta-ajossa-olevaan-agenttiin) |
-| Artefaktien ketju | [Arkkitehtuuri](architecture.md#artefaktit-ja-niiden-tarkistus) |
-| Pyyntö alusta loppuun (sekvenssi) | [Arkkitehtuuri](architecture.md#yksi-pyyntö-alusta-loppuun) |
-| Testauksen rakenne | [Arkkitehtuuri](architecture.md#testauksen-arkkitehtuuri) |
-| Käyttöönottokohteet: compose, farmi, Cloud Run | [Arkkitehtuuri](architecture.md#käyttöönottokohteet) |
-| Luottamusrajat | [Arkkitehtuuri](architecture.md#luottamusrajat-ja-uhkamalli) |
-| Käyttötapausten yleiskuva ja kulut | [Käyttötapaukset](kayttotapaukset.md) |
-| Mihin käyttöönotto, millä mallilla (päätöspuut) | [Ohjeet](ohjeet.md#valintojen-tekeminen) |
-| Test suiten toiminta | [agent-testsuite](../packages/agent-testsuite/README.md) |
-| Agenttifarmi | [agent-factory](../packages/agent-factory/README.md#agenttifarmi) |
+| The system in its environment | [Architecture](architecture.md#the-system-in-its-environment) |
+| Packages and dependencies | [Architecture](architecture.md#packages-and-dependencies) |
+| Life cycle and gates | [Architecture](architecture.md#life-cycle-from-a-need-to-a-running-agent) |
+| The artefact chain | [Architecture](architecture.md#artefacts-and-how-they-are-checked) |
+| A request end to end (sequence) | [Architecture](architecture.md#one-request-end-to-end) |
+| Test architecture | [Architecture](architecture.md#test-architecture) |
+| Deployment targets: compose, farm, Cloud Run | [Architecture](architecture.md#deployment-targets) |
+| Trust boundaries | [Architecture](architecture.md#trust-boundaries-and-threat-model) |
+| Use case overview and costs | [Use cases](use-cases.md) |
+| Where to deploy, which model access (decision trees) | [Guidelines](guidelines.md#making-choices) |
+| How the test suite works | [agent-testsuite](../packages/agent-testsuite/README.md) |
+| Agent farm | [agent-factory](../packages/agent-factory/README.md#agent-farm) |
+| Server setup steps | [Server setup](server-setup.md) |
