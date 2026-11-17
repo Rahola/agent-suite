@@ -42,6 +42,7 @@ Agentin oikeudet, rajat ja laatuvaatimukset kirjataan yhteen paikkaan. Sama tied
 | Dokumentti | Lue, kun |
 |---|---|
 | [Käyttötapaukset](docs/kayttotapaukset.md) | Haluat tehdä jotain tiettyä: policy, uusi agentti, mallin valinta, julkaisu, farmi, pilvi, CI, valvonta |
+| [Palvelimen asennus](docs/palvelimen-asennus.md) | Otat agenttifarmin käyttöön omalla palvelimella |
 | [Käyttöohje](docs/kayttoohje.md) | Ajat komentoja |
 | [Ohjeet ja hyvät käytännöt](docs/ohjeet.md) | Teet valintoja tai valmistelet julkaisua (päätöspuut, tarkistuslistat, salaisuudet, ylläpito) |
 | [Arkkitehtuuri](docs/architecture.md) | Haluat ymmärtää rakenteen: kaaviot järjestelmästä, paketeista, elinkaaresta, ajosta, kohteista ja uhkamallista |
