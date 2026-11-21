@@ -27,10 +27,16 @@ portal:
 
 # public_key: keys/signing.pub  # require a signed attestation for every agent
 
+# Optional: the portal's front page becomes a skill catalog (agents move to /agents.html).
+# skills:
+#   results: skill-results          # written by `agent-suite skill-test`
+#   collections:
+#     - {name: my-skills, path: ../my-skills, repo: https://github.com/you/my-skills}   # a directory with registry.yaml
+
 agents:
-  - bundle: ../dist/handbook    # agent-factory build ... --out dist/handbook
+  - bundle: bundles/handbook     # agent-factory build ... --out <runtime dir>/bundles/handbook
     hostname: handbook          # https://handbook.example.dev
     model: mistral:mistral-small-latest
     pass_env: [MISTRAL_API_KEY]
     # image: handbook-assistant:0.1.0   # default: <name>:<version>
-    # attestation: ../dist/attestation.json
+    # attestation: bundles/attestation.json

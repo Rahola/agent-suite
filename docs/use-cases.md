@@ -308,7 +308,7 @@ sequenceDiagram
     F-->>O: verified, portal refreshed
 ```
 
-1. Make your own private repository for the installation (e.g. `homelab-infra`) and copy [examples/farm.example.yaml](../examples/farm.example.yaml) into it as `farm.yaml`. Fill in the domain, the Cloudflare ids, the allowed e-mail addresses and the agents.
+1. Make your own private directory for the installation, outside the development repositories (e.g. `~/runtimes/agent-suite`, a private git repository) and copy [examples/farm.example.yaml](../examples/farm.example.yaml) into it as `farm.yaml`. Fill in the domain, the Cloudflare ids, the allowed e-mail addresses and the agents.
 2. Render and create the Cloudflare side:
 
    ```bash
@@ -429,6 +429,8 @@ flowchart LR
 ```
 
 The recorded result is the only evidence the [portal](design/portal/README.md) shows for a skill: a skill is marked as passed there only after such a run.
+
+Implemented in part: `agent-suite skill-test` runs **triggering** and **tasks** from a cases file and records a result per skill; injection and spoof are still missing. `agent-factory skills portal` shows the results ([skill catalog](../packages/agent-factory/README.md#skill-catalog)). A changed skill (version or `SKILL.md`) counts as untested again.
 
 ### Agent calls agent
 

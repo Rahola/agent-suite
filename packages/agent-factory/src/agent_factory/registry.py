@@ -141,10 +141,17 @@ def _card(e: dict[str, Any]) -> str:
             "<dl>" + "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in rows) + "</dl></article>")
 
 
-def portal(registry: str | Path, title: str = "Agents") -> str:
+def portal(registry: str | Path, title: str = "Agents", *, nav: bool = False) -> str:
+    """The agent view. With ``nav`` it is a page of the combined portal (skills first), in its visual language."""
     found = entries(registry)
     verified = sum(e.get("status", {}).get("state") == "verified" for e in found)
     cards = "".join(_card(e) for e in found) or "<p>No agents registered.</p>"
+    if nav:
+        from .skills_portal import shell
+
+        body = (f'<main><div class="wrap sect"><h2 class="t">{html.escape(title)}</h2><p class="sub">{len(found)} agent(s), {verified} verified against '
+                f'the running service. Generated {_now()} from the agent registry.</p><div class="agents">{cards}</div></div></main>')
+        return shell(title, body, "agents")
     return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             f"<title>{html.escape(title)}</title><style>{STYLE}</style></head><body><main>"

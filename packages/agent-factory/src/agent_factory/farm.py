@@ -89,7 +89,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     base = path.parent
     problems: list[str] = []
 
-    known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "agents"}
+    known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "skills", "agents"}
     problems += [f"unknown setting {key!r}" for key in raw if key not in known]
     name, domain = str(raw.get("name", "")), str(raw.get("domain", "")).lower()
     if not NAME.match(name):
@@ -124,6 +124,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         if "url" in ollama and not isinstance(ollama["url"], str):
             problems.append("ollama.url must be a string")
     public_key = _path(base, _typed(raw, "public_key", str, None, problems))
+    skills = _skills(raw, base, problems)
 
     agents = _typed(raw, "agents", list, [], problems)
     if not agents:
@@ -184,7 +185,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     if problems:
         raise FactoryError(f"{path}: the farm is not valid", problems)
     farm = {"format": FORMAT, "name": name, "domain": domain, "cloudflare": {**cf, "allow": list(allow)},
-            "portal": portal, "ollama": ollama, "images": images, "signed": public_key is not None}
+            "portal": portal, "ollama": ollama, "images": images, "signed": public_key is not None, "skills": skills}
     return farm, deployments
 
 
@@ -351,11 +352,43 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
     return farm, deployments, sorted(files) + ["portal/index.html"]
 
 
+def _skills(raw: dict[str, Any], base: Path, problems: list[str]) -> dict[str, Any] | None:
+    """Optional skill catalog for the portal: collections (name, path, repo) and a directory of recorded results."""
+    if "skills" not in raw:
+        return None
+    s = _typed(raw, "skills", dict, {}, problems)
+    problems += [f"skills: unknown setting {key!r}" for key in s if key not in ("collections", "results")]
+    collections = []
+    for i, c in enumerate(_typed(s, "collections", list, [], problems)):
+        if not isinstance(c, dict) or not NAME.match(str(c.get("name", ""))) or not isinstance(c.get("path"), str):
+            problems.append(f"skills.collections[{i}] needs a name (lowercase letters, digits, hyphens) and a path")
+            continue
+        unknown = [k for k in c if k not in ("name", "path", "repo", "public")]
+        if unknown or not isinstance(c.get("repo", ""), str) or not isinstance(c.get("public", False), bool):
+            problems.append(f"skills.collections[{i}]: only name, path, repo (a URL) and public (true or false) are allowed")
+            continue
+        collections.append({"name": c["name"], "path": str(_path(base, c["path"]).resolve()), "public": c.get("public", False),
+                            **({"repo": c["repo"]} if c.get("repo") else {})})
+    if not collections:
+        problems.append("skills.collections: list at least one skill collection")
+    results = _path(base, _typed(s, "results", str, None, problems))
+    return {"collections": collections, "results": str(results.resolve()) if results else None}
+
+
 def _write_portal(farm: dict[str, Any], out: Path) -> None:
-    page = out / "portal" / "index.html"
-    page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text(registry.portal(out / "registry", farm["portal"]["title"]), encoding="utf-8")
-    page.chmod(0o644)
+    portal_dir = out / "portal"
+    portal_dir.mkdir(parents=True, exist_ok=True)
+    title, skills = farm["portal"]["title"], farm.get("skills")
+    pages = {"index.html": registry.portal(out / "registry", title)}
+    if skills:
+        from .skills_portal import load_catalog, skills_page
+
+        catalog = load_catalog(skills["collections"], skills["results"], portal_dir / "downloads")
+        pages = {"index.html": skills_page(catalog, skills["collections"], len(registry.entries(out / "registry")), title),
+                 "agents.html": registry.portal(out / "registry", "Agents", nav=True)}
+    for name, text in pages.items():
+        (portal_dir / name).write_text(text, encoding="utf-8")
+        (portal_dir / name).chmod(0o644)
 
 
 def check(farm_dir: str | Path, environ: dict[str, str]) -> list[tuple[str, str, list[str]]]:

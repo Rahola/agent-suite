@@ -33,7 +33,7 @@ It is split in two depending on whether it is a **reusable part** or **your own 
 | What | Where | Why |
 |---|---|---|
 | Terraform module: the tunnel, DNS records and Access applications for the farm's agents and portal | **agent-suite** (shipped with the factory, like the Cloud Run module) | The module is generic: anyone can deploy a farm with their own domain. The factory renders it into the deployment directory, and CI checks it with `fmt` and `validate`. |
-| Your own installation: the domain, account and zone ids, the e-mail addresses allowed to sign in, the Terraform state | **A separate private repository** (e.g. `homelab-infra`) | These are the details of one environment and do not belong in a public tool. The state (`terraform.tfstate`) contains the tunnel secret, so it belongs in neither repository. |
+| Your own installation: the domain, account and zone ids, the e-mail addresses allowed to sign in, the Terraform state | **A separate private directory** (e.g. `~/runtimes/agent-suite`, its own git repository, outside `~/Github`) | These are the details of one environment and do not belong in a public tool. The state (`terraform.tfstate`) contains the tunnel secret, so it belongs in neither repository. |
 
 The separate repository is small: the rendered root (`main.tf`), a variables file without secrets and a README. The module is updated by rendering again with a newer version of agent-suite.
 
