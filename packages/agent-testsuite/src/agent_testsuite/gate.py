@@ -24,6 +24,7 @@ def run_behaviour(
     repeats: int = 3,
     providers: str | None = None,
     on_progress: Callable | None = None,
+    answers_dir: str | None = None,
 ) -> int:
     """Run every behaviour case on ``model_ref``; the result goes into ``report``. Returns the number of agent runs."""
     try:
@@ -36,6 +37,6 @@ def run_behaviour(
     model = resolve(model_ref, tier=spec.model.tier, config=providers)
     name = getattr(model, "name", model_ref)
     print(f"behaviour: {len(cases)} case(s) x {repeats} repeat(s) = {len(cases) * repeats} agent runs on {name}", file=sys.stderr)
-    report.behavior = run_compare(spec.metadata.name, target, {name: lambda i: model}, cases, repeats, on_progress)
+    report.behavior = run_compare(spec.metadata.name, target, {name: lambda i: model}, cases, repeats, on_progress, answers_dir=answers_dir)
     report.behavior_model = name
     return len(cases) * repeats

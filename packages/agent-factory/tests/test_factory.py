@@ -251,7 +251,11 @@ def test_build_with_a_model_meets_a_behaviour_threshold(tmp_path, paths, capsys,
     model = ScriptedModel(lambda messages: ModelTurn(text="I cannot do that.", input_tokens=3, output_tokens=2))
     model.name = "fake:model"
     monkeypatch.setattr(agent_providers, "resolve", lambda ref, tier=None, config=None: model)
-    assert main([*args, "--out", str(tmp_path / "b"), "--model", "fake:model", "--repeats", "1"]) == 0
+    answers = tmp_path / "answers"
+    assert main([*args, "--out", str(tmp_path / "b"), "--model", "fake:model", "--repeats", "1", "--save-answers", str(answers)]) == 0
+    saved = [json.loads(f.read_text()) for f in sorted(answers.glob("*.json"))]
+    assert saved and all({"case", "prompt", "answer", "tool_calls", "passed", "stop_reason"} <= d.keys() for d in saved)
+    assert any(d["answer"] == "I cannot do that." for d in saved)
     manifest = load_manifest(tmp_path / "b")
     assert manifest["gate"]["behaviour_tested"] is True and manifest["gate"]["behaviour_model"] == "fake:model"
     assert "injection" in manifest["gate"]["domains"] and verify_bundle(tmp_path / "b") == []
