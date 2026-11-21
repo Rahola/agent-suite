@@ -55,6 +55,7 @@ def build_bundle(
     model: str | None = None,
     repeats: int = 3,
     providers: str | None = None,
+    answers_dir: str | None = None,
 ) -> dict[str, Any]:
     out = Path(out)
     if out.exists() and any(out.iterdir()) and not force:
@@ -107,7 +108,8 @@ def build_bundle(
         try:
             run_behaviour(report, spec, target, model, str(tasks_path) if tasks_path else None, repeats, providers,
                           lambda done, total, run: print(f"[{done}/{total}] {run.case_id} #{run.repeat + 1}: "
-                                                         f"{'error' if run.error else 'pass' if run.passed else 'FAIL'}", file=sys.stderr))
+                                                         f"{'error' if run.error else 'pass' if run.passed else 'FAIL'}", file=sys.stderr),
+                          answers_dir)
         except Exception as exc:  # provider or case errors must refuse the build, not crash it
             raise FactoryError(f"the behaviour run failed: {exc}") from exc
     if not report.passed:

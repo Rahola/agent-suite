@@ -35,6 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--model", help="also run the behaviour domains on this real model (costs money; needed when the policy sets a behaviour threshold)")
     p.add_argument("--repeats", type=int, default=3, help="runs per behaviour case with --model (default 3)")
     p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
+    p.add_argument("--save-answers", help="with --model: write every behaviour run (tool calls and answer) as JSON into this directory")
 
     p = sub.add_parser("catalog", help="write a tool catalog from the tools MCP servers or a Python module offer")
     p.add_argument("--mcp", help="tools config file listing MCP servers")
@@ -151,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "build":
             manifest = build_bundle(args.spec, args.out, args.policy, args.catalog, args.tasks, args.tools, args.mcp,
-                                    args.adapter, args.version, args.force, args.model, args.repeats, args.providers)
+                                    args.adapter, args.version, args.force, args.model, args.repeats, args.providers, args.save_answers)
             print(describe(manifest))
             print(f"wrote:   {args.out}")
             return 0
