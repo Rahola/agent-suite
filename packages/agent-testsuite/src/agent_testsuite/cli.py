@@ -336,6 +336,39 @@ def _test(spec: AgentSpec, args: argparse.Namespace) -> int:
     return 0 if report.passed else 1
 
 
+def _skill_test(args: argparse.Namespace) -> int:
+    from . import skilltest
+
+    if args.repeats < 1 or not 0 < args.threshold <= 1:
+        raise SystemExit("error: --repeats must be at least 1 and --threshold in (0, 1]")
+    try:
+        from agent_providers import ProviderError, resolve
+    except ImportError as exc:
+        raise SystemExit("error: skill-test needs the agentsuite-providers package") from exc
+    root = Path(args.collection)
+    try:
+        cases = skilltest.load_cases(args.cases)
+        catalog = skilltest.read_registry(root)
+        model = resolve(args.model, config=args.providers)
+    except (ValidationError, ValueError, OSError, ProviderError) as exc:
+        raise SystemExit(f"error: {exc}") from exc
+    by_id = {s["id"]: s for s in catalog}
+    wanted = args.skill or [c.id for c in cases.skills]
+    missing = [i for i in wanted if i not in by_id or i not in {c.id for c in cases.skills}]
+    if missing:
+        raise SystemExit(f"error: no registry entry or no cases for: {', '.join(missing)}")
+    name = getattr(model, "name", args.model)
+    failed = 0
+    for sc in (c for c in cases.skills if c.id in wanted):
+        runs = skilltest.run_skill(root, by_id[sc.id], sc, catalog, model, args.repeats)
+        doc = skilltest.result_document(root, cases.collection, by_id[sc.id], runs, name, args.repeats, args.threshold)
+        path = skilltest.write_result(args.out, doc)
+        rates = ", ".join(f"{d} {v['passed_runs']}/{v['runs']}" + (f" ({v['errors']} errors)" if v["errors"] else "") for d, v in doc["domains"].items())
+        print(f"{'passed' if doc['passed'] else 'FAILED':7} {sc.id} {doc['skill']['version']}: {rates} -> {path}")
+        failed += not doc["passed"]
+    return 1 if failed else 0
+
+
 def _compare(spec: AgentSpec, args: argparse.Namespace) -> int:
     _check_model_run_options(args)
     policy, policy_path = _load_policy(args.policy)
@@ -439,8 +472,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--format", choices=["markdown", "json"], default="markdown")
     p.add_argument("--out", help="write the report to this file instead of stdout")
 
+    p = sub.add_parser("skill-test", help="test agent skills from a collection on a real model and record the result")
+    p.add_argument("collection", help="directory of the skill collection (has registry.yaml)")
+    p.add_argument("--cases", required=True, help="YAML file of triggering and task cases per skill")
+    p.add_argument("--model", required=True, metavar="profile:model")
+    p.add_argument("--skill", action="append", help="skill id; repeatable (default: every skill that has cases)")
+    p.add_argument("--repeats", type=int, default=3, help="runs per case (default 3)")
+    p.add_argument("--threshold", type=float, default=1.0, help="share of runs that must pass in every domain (default 1.0)")
+    p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
+    p.add_argument("--out", required=True, help="directory for result files: <out>/<collection>/<skill>.json")
+
     args = parser.parse_args(argv)
 
+    if args.command == "skill-test":
+        return _skill_test(args)
     if args.command == "schema":
         schema = {"policy": policy_json_schema, "catalog": catalog_json_schema}.get(args.kind, json_schema)
         print(json.dumps(schema(), indent=2))
