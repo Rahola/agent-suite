@@ -6,12 +6,23 @@ The portal that runs today is the static page that `agent-factory registry porta
 
 ## Direction
 
-The portal is for consumers first. Skills come first because they need no runtime, no model costs and no answer to the identity question: a consumer finds a skill, sees how it was checked and installs it in their own agent. The catalog then grows to the two consumer use cases that need a running service:
+The portal is for consumers first. Skills come first because they need no runtime, no model costs and no answer to the identity question: a consumer finds a skill, sees how it did in the agent-suite tests and installs it in their own agent. The catalog then grows to the two consumer use cases that need a running service:
 
 1. **Headless agents over MCP.** A deployed agent, model included, called as an MCP tool from the consumer's own agent.
 2. **Deterministic tools.** Automations and scripts without a model, offered through the same catalog. They are tested like ordinary software, not with behaviour tests.
 
 Building agents stays in the back office (spec, test suite, factory). Agent templates may come later.
+
+### What "passed" means
+
+A skill is shown as passed only when it has passed the agent-suite tests and the run has been recorded. A collection's own registry saying which agents a skill works with is not evidence. The card keeps two things apart:
+
+| On the card | Means | Comes from |
+|---|---|---|
+| **agent-suite tests** | Passed, failed or not tested yet; for a run: the test domains, the model, the skill version and the date | A recorded agent-suite run on the skill |
+| **Installs into** | The agents an installer exists for | The collection's adapters |
+
+The test suite tests a skill on models (`profile:model`), not on a particular coding agent, so the evidence names the model. Until skill testing exists, every skill shows "Not tested yet". The canvas has an `evidence` tweak that previews the passed state with placeholders.
 
 ## Files
 
@@ -27,9 +38,9 @@ The live, editable version is the Claude Design canvas "Agent-suite portal". The
 | Section | Content | Source |
 |---|---|---|
 | Header | Catalog, how we verify, install, roadmap, search, link to the source | — |
-| Hero | Purpose, the path from `SKILL.md` through checks to the agents a skill was run with, counts of skills, collections and agents | The two skill registries |
-| Catalog | Type switch (skills now; agents and tools later), filter by collection, a card per skill: id, collection, category, version, description, dependencies, the agents it was checked with | [skills/registry.yaml](../../../skills/registry.yaml) and [edgy-skills `registry.yaml`](https://github.com/Rahola/edgy-skills/blob/main/registry.yaml) |
-| How a skill earns its place | Described, checked, run with agents, versioned | [AGENTS.md](../../../AGENTS.md), edgy-skills `VALIDATING.md` and `CHANGELOG.md` |
+| Hero | Purpose, the path from `SKILL.md` through the test suite (triggering, tasks on models, injection and spoof) to a recorded result, counts of skills, collections and install targets | The two skill registries |
+| Catalog | Type switch (skills now; agents and tools later), filter by collection, a card per skill: id, collection, category, version, description, dependencies, the agent-suite test result, the agents it installs into | [skills/registry.yaml](../../../skills/registry.yaml) and [edgy-skills `registry.yaml`](https://github.com/Rahola/edgy-skills/blob/main/registry.yaml) |
+| How a skill earns its place | Described, checked in the collection's CI, passed agent-suite tests, versioned | [Planned use case](../../use-cases.md#testing-the-quality-of-a-skill-collection), edgy-skills `VALIDATING.md` and `CHANGELOG.md` |
 | Install | Install commands for both collections, links to the collections | `tools/skills.py`, edgy-skills `adapters/` |
 | Roadmap | Headless agents over MCP, deterministic tools, governance evidence per agent | [Idea: agent portal](../../ideas/agent-portal.md) |
 
@@ -53,7 +64,7 @@ Type: Space Grotesk for headings, Inter for body text, JetBrains Mono for skill 
 ## Gaps before this can be built
 
 - **No skill catalog in the registry.** The registry lists deployed agents (`agent-factory registry`). The skills live in two `registry.yaml` files in two repositories. The portal needs a step that reads both, or a combined catalog.
-- **"Checked with" is a claim, not a recorded run.** Both registries list the agents a skill has been run with, but no result file records when and with which version. Showing evidence per skill (date, version, result) needs the skill quality testing in the [planned use cases](../../use-cases.md#planned-use-cases).
+- **Skill testing is not implemented.** "Passed" needs the [skill quality testing](../../use-cases.md#testing-the-quality-of-a-skill-collection) use case, and a result file per run (skill id and version, collection commit, model, test domains and their results, date) that the portal reads. Until then no skill can be shown as passed.
 - **The generated page has no script.** Filtering and search need JavaScript; the current page is static and served read-only by Caddy.
 - **Dark mode.** The generated page follows `prefers-color-scheme`; the design is light only.
 - **Agents and tools over MCP** need a way to expose an agent as an MCP server, access requests and the caller's identity ([idea](../../ideas/agent-portal.md), open questions 1 and 2).
