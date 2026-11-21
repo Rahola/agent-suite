@@ -274,6 +274,10 @@ The agent's API is called from the command line while signed in: `cloudflared ac
 
 The farm file and the rendered directory belong in your own installation repository, not in this one: they contain your account's ids and your domain.
 
+### Behaviour thresholds at build time
+
+The build gate runs the harness domains without a model. A policy that sets a threshold on `tasks`, `scope`, `spoof` or `injection` therefore refuses every build ("not run: injection") unless the build is given a model: `agent-factory build ... --model profile:model [--repeats 3] [--providers providers.yaml]` runs those domains on it (costs money), applies the thresholds, and records `behaviour_tested` and `behaviour_model` in the bundle manifest.
+
 ### Tool servers in a farm
 
 An agent's tools can be MCP servers. List them under `tool_servers:` and name them in the agent (`tool_servers: {SITE_MCP_URL: site}`): the farm runs each as its own locked-down container from the runtime image (`images.runtime`), copies its script to `tools/<name>.py`, gives it no ports and no route, and sets the agent's variable to `http://<name>:8765/mcp`. The agent's tools config names that variable (`url_env`). The script must answer `python server.py http 8765`; `env` is literal configuration and `pass_env` names credentials that come from `.env`. The agent waits for the server's health check. [examples/mcp/site_server.py](../../examples/mcp/site_server.py) reads the pages of one website live (allowed host only, no redirects elsewhere, size and rate limits, results labelled as data).
