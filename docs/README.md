@@ -7,6 +7,7 @@ Where to start depends on what you are doing.
 | Document | What it contains | Read when |
 |---|---|---|
 | [README](../README.md) | What this is, the packages, quick start | You are starting |
+| [End-to-end run](demo/end-to-end.md) | A real run from governance documents to a release gate, with the gaps it found | You want to see the chain work, and where it does not |
 | [Use cases](use-cases.md) | Ten situations end to end: who, starting point, commands, result | You want to do something specific |
 | [Server setup](server-setup.md) | An agent farm on your own server: preparing Cloudflare, setting up the server, setup with a coding agent, rollback | You are deploying the farm |
 | [User guide](user-guide.md) | Installation, commands and options, troubleshooting | You are running commands |
@@ -59,7 +60,8 @@ The diagrams are written in Mermaid, which GitHub draws directly. They are text,
 | Test architecture | [Architecture](architecture.md#test-architecture) |
 | Deployment targets: compose, farm, Cloud Run | [Architecture](architecture.md#deployment-targets) |
 | Trust boundaries | [Architecture](architecture.md#trust-boundaries-and-threat-model) |
-| Use case overview and costs | [Use cases](use-cases.md) |
+| Use case overview and costs | [End-to-end run](demo/end-to-end.md) | A real run from governance documents to a release gate, with the gaps it found | You want to see the chain work, and where it does not |
+| [Use cases](use-cases.md) |
 | Where to deploy, which model access (decision trees) | [Guidelines](guidelines.md#making-choices) |
 | How the test suite works | [agent-testsuite](../packages/agent-testsuite/README.md) |
 | Agent farm | [agent-factory](../packages/agent-factory/README.md#agent-farm) |
