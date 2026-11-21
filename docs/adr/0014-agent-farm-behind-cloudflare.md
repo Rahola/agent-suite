@@ -20,6 +20,8 @@ A farm here means **hosting**: the agents are independent of each other and only
 8. **Ollama inside the farm or on the host.** The farm's own Ollama container publishes no port; alternatively the agents are pointed to an Ollama already running on the server. The agents find it through `OLLAMA_HOST`, which `agent-providers` now follows.
 9. **Third-party images pinned to versions** (`cloudflared`, Caddy, Ollama), changeable in the farm file. All containers run locked down like a single Compose agent; Ollama needs a writable disk for its models.
 
+9. **Tool servers (added later).** MCP servers an agent needs run in the farm as their own containers (`tool_servers:`), reachable only on the farm's network and without a route in the tunnel. Their limits (allowed host, sizes, rate) are enforced in the server, not left to the model.
+
 ## Consequences
 
 - The farm works on any server with Docker. The only mandatory cost is a domain; Cloudflare's free tiers are enough.
