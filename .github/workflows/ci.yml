@@ -69,6 +69,7 @@ jobs:
           agent-factory attest second-assistant:0.1.0 --bundle dist/second --key "$RUNNER_TEMP/keys/signing.key" \
             --out dist/second-attestation.json
           sed -e 's|# public_key: keys/signing.pub|public_key: '"$RUNNER_TEMP"'/keys/signing.pub|' \
+              -e 's|bundle: bundles/handbook|bundle: ../dist/handbook|' \
               -e 's|    # attestation: ../dist/attestation.json|    attestation: ../dist/attestation.json|' \
               examples/farm.example.yaml > examples/ci-farm.yaml
           cat >> examples/ci-farm.yaml <<'YAML'
@@ -112,7 +113,9 @@ jobs:
           terraform validate
       - name: Render a farm and validate its Cloudflare root
         run: |
-          agent-factory farm render examples/farm.example.yaml --out deploy/farm
+          # the example names bundles/handbook (a runtime directory); CI builds it into dist/
+          sed 's|bundle: bundles/handbook|bundle: ../dist/handbook|' examples/farm.example.yaml > examples/ci-farm.yaml
+          agent-factory farm render examples/ci-farm.yaml --out deploy/farm
           cd deploy/farm/cloudflare
           terraform fmt -check -recursive
           terraform init -backend=false -input=false
