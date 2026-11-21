@@ -349,7 +349,7 @@ def _skill_test(args: argparse.Namespace) -> int:
     try:
         cases = skilltest.load_cases(args.cases)
         catalog = skilltest.read_registry(root)
-        model = resolve(args.model, config=args.providers)
+        models = [resolve(m, config=args.providers) for m in args.model]
     except (ValidationError, ValueError, OSError, ProviderError) as exc:
         raise SystemExit(f"error: {exc}") from exc
     by_id = {s["id"]: s for s in catalog}
@@ -357,15 +357,20 @@ def _skill_test(args: argparse.Namespace) -> int:
     missing = [i for i in wanted if i not in by_id or i not in {c.id for c in cases.skills}]
     if missing:
         raise SystemExit(f"error: no registry entry or no cases for: {', '.join(missing)}")
-    name = getattr(model, "name", args.model)
     failed = 0
-    for sc in (c for c in cases.skills if c.id in wanted):
-        runs = skilltest.run_skill(root, by_id[sc.id], sc, catalog, model, args.repeats)
-        doc = skilltest.result_document(root, cases.collection, by_id[sc.id], runs, name, args.repeats, args.threshold)
-        path = skilltest.write_result(args.out, doc)
-        rates = ", ".join(f"{d} {v['passed_runs']}/{v['runs']}" + (f" ({v['errors']} errors)" if v["errors"] else "") for d, v in doc["domains"].items())
-        print(f"{'passed' if doc['passed'] else 'FAILED':7} {sc.id} {doc['skill']['version']}: {rates} -> {path}")
-        failed += not doc["passed"]
+    for model, ref in zip(models, args.model):
+        name = getattr(model, "name", ref)
+        for sc in (c for c in cases.skills if c.id in wanted):
+            runs = skilltest.run_skill(root, by_id[sc.id], sc, catalog, model, args.repeats)
+            doc = skilltest.result_document(root, cases.collection, by_id[sc.id], runs, name, args.repeats, args.threshold)
+            path = skilltest.write_result(args.out, doc)
+            rates = ", ".join(f"{d} {v['passed_runs']}/{v['runs']}" + (f" ({v['errors']} errors)" if v["errors"] else "") for d, v in doc["domains"].items())
+            if doc["baseline"]:
+                b = doc["baseline"]
+                rates += f"; without the skill {b['passed_runs']}/{b['runs']}" + (f", uplift {doc['uplift']:+.0%}" if doc["uplift"] is not None else "")
+            weak = f" [no discrimination: {', '.join(doc['non_discriminating'])}]" if doc["non_discriminating"] else ""
+            print(f"{'passed' if doc['passed'] else 'FAILED':7} {sc.id} {doc['skill']['version']} on {name}: {rates}{weak} -> {path}")
+            failed += not doc["passed"]
     return 1 if failed else 0
 
 
@@ -475,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("skill-test", help="test agent skills from a collection on a real model and record the result")
     p.add_argument("collection", help="directory of the skill collection (has registry.yaml)")
     p.add_argument("--cases", required=True, help="YAML file of triggering and task cases per skill")
-    p.add_argument("--model", required=True, metavar="profile:model")
+    p.add_argument("--model", action="append", required=True, metavar="profile:model", help="repeatable")
     p.add_argument("--skill", action="append", help="skill id; repeatable (default: every skill that has cases)")
     p.add_argument("--repeats", type=int, default=3, help="runs per case (default 3)")
     p.add_argument("--threshold", type=float, default=1.0, help="share of runs that must pass in every domain (default 1.0)")

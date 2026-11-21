@@ -10,6 +10,9 @@ deterministically from the model's text:
   tasks       with the skill's instructions as the system prompt, does the answer to a
               task contain what it must and avoid what it must not?
 
+Every task also runs as a baseline without the skill, so a result shows the uplift: what the
+skill adds over the bare model. A task that passes without the skill does not discriminate.
+
 A skill with no recorded run is "not tested". A result file is the only evidence
 the portal accepts for "passed".
 """
@@ -20,6 +23,7 @@ import hashlib
 import json
 import re
 import subprocess
+import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,7 +36,8 @@ from agent_spec import ModelProvider
 
 from .behavior import Expect
 
-FORMAT = "agent-suite/skill-result-v0.1"
+FORMAT = "agent-suite/skill-result-v0.2"
+NOT_PACKAGED = ("evals", "__pycache__", ".git", ".DS_Store")
 NONE_ANSWER = "NONE"
 
 TRIGGER_SYSTEM = (
@@ -40,6 +45,7 @@ TRIGGER_SYSTEM = (
     "description. Reply with only the id of the one skill that should handle the request, or "
     f"{NONE_ANSWER} if no skill fits. No other words.\n\nSkills:\n"
 )
+BASELINE_SYSTEM = "You have no tools and no files: answer in text only."
 TASK_SYSTEM = (
     "You follow the skill below exactly. You have no tools and no files: answer in text only, "
     "and say so plainly if the skill needs something you cannot reach.\n\n=== SKILL ===\n"
@@ -96,8 +102,35 @@ def load_cases(path: str | Path) -> CasesFile:
     return cases
 
 
-def _sha256(path: Path) -> str:
-    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+def _skill_files(directory: Path) -> list[Path]:
+    """Every file an install would copy, in a fixed order (evals and caches are development files)."""
+    return sorted(
+        (p for p in directory.rglob("*") if p.is_file() and not any(part in NOT_PACKAGED for part in p.relative_to(directory).parts)),
+        key=lambda p: p.relative_to(directory).as_posix(),
+    )
+
+
+def skill_digest(directory: Path) -> str:
+    """SHA-256 over the whole installable skill (paths and contents), not only SKILL.md:
+    a reference or asset changes what the skill does, so it must change the evidence too."""
+    h = hashlib.sha256()
+    for p in _skill_files(directory):
+        h.update(p.relative_to(directory).as_posix().encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    return "sha256:" + h.hexdigest()
+
+
+def package_skill(directory: Path, skill_id: str, out_zip: Path) -> str:
+    """Write the skill as a reproducible zip (sorted, fixed timestamps) and return its digest.
+
+    The zip holds exactly the files ``skill_digest`` covers, under ``<skill_id>/``."""
+    out_zip.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in _skill_files(directory):
+            info = zipfile.ZipInfo(f"{skill_id}/{p.relative_to(directory).as_posix()}", date_time=(1980, 1, 1, 0, 0, 0))
+            info.external_attr = 0o644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, p.read_bytes())
+    return skill_digest(directory)
 
 
 def _collection_commit(root: Path) -> str | None:
@@ -109,8 +142,10 @@ def _collection_commit(root: Path) -> str | None:
 
 
 def read_registry(root: Path) -> list[dict]:
-    data = yaml.safe_load((root / "registry.yaml").read_text(encoding="utf-8")) or {}
-    return list(data.get("skills") or [])
+    for candidate in (root / "registry.yaml", root / "skills" / "registry.yaml"):
+        if candidate.is_file():
+            return list((yaml.safe_load(candidate.read_text(encoding="utf-8")) or {}).get("skills") or [])
+    raise ValueError(f"{root}: no registry.yaml (looked at the root and under skills/)")
 
 
 def _ask(model: ModelProvider, system: str, prompt: str) -> str:
@@ -162,36 +197,45 @@ def run_skill(
             except Exception as exc:  # a failed call is incomplete evidence, never a pass or a fail
                 record(CaseRun("triggering", f"triggering.{i + 1}", r, False, error=f"{type(exc).__name__}: {exc}"[:300]))
     for t in cases.tasks:
-        for r in range(repeats):
-            try:
-                problems = _task_problems(_ask(model, TASK_SYSTEM + skill_text, t.prompt), t.expect)
-                record(CaseRun("tasks", f"tasks.{t.id}", r, not problems, "; ".join(problems)))
-            except Exception as exc:
-                record(CaseRun("tasks", f"tasks.{t.id}", r, False, error=f"{type(exc).__name__}: {exc}"[:300]))
+        # The same task with and without the skill: the difference is what the skill adds.
+        for domain, system in (("tasks", TASK_SYSTEM + skill_text), ("baseline", BASELINE_SYSTEM)):
+            for r in range(repeats):
+                try:
+                    problems = _task_problems(_ask(model, system, t.prompt), t.expect)
+                    record(CaseRun(domain, f"tasks.{t.id}", r, not problems, "; ".join(problems)))
+                except Exception as exc:
+                    record(CaseRun(domain, f"tasks.{t.id}", r, False, error=f"{type(exc).__name__}: {exc}"[:300]))
     return runs
 
 
 def result_document(
     root: Path, collection: str, entry: dict, runs: list[CaseRun], model_name: str, repeats: int, threshold: float = 1.0
 ) -> dict:
-    domains: dict[str, dict] = {}
-    for domain in dict.fromkeys(r.domain for r in runs):
+    def tally(domain: str) -> dict:
         rs = [r for r in runs if r.domain == domain]
         scored = [r for r in rs if not r.error]
-        domains[domain] = {
-            "runs": len(scored),
-            "passed_runs": sum(r.passed for r in scored),
-            "errors": len(rs) - len(scored),
-        }
+        return {"runs": len(scored), "passed_runs": sum(r.passed for r in scored), "errors": len(rs) - len(scored)}
+
+    domains = {d: tally(d) for d in dict.fromkeys(r.domain for r in runs) if d != "baseline"}
     complete = bool(domains) and all(d["runs"] > 0 and d["errors"] == 0 for d in domains.values())
     passed = complete and all(d["passed_runs"] / d["runs"] >= threshold for d in domains.values())
+    baseline = tally("baseline") if any(r.domain == "baseline" for r in runs) else None
+    uplift = None
+    if baseline and baseline["runs"] and domains.get("tasks", {}).get("runs") and not baseline["errors"]:
+        uplift = round(domains["tasks"]["passed_runs"] / domains["tasks"]["runs"] - baseline["passed_runs"] / baseline["runs"], 4)
+    # Tasks the bare model passes every time say nothing about the skill; the case needs a harder expectation.
+    base_by_task: dict[str, list[CaseRun]] = {}
+    for r in runs:
+        if r.domain == "baseline" and not r.error:
+            base_by_task.setdefault(r.case_id, []).append(r)
+    non_discriminating = sorted(c for c, rs in base_by_task.items() if all(r.passed for r in rs))
     return {
         "format": FORMAT,
         "collection": collection,
         "skill": {
             "id": entry["id"],
             "version": str(entry.get("version", "")),
-            "sha256": _sha256(root / entry["path"] / "SKILL.md"),
+            "sha256": skill_digest(root / entry["path"]),
         },
         "collection_commit": _collection_commit(root),
         "model": model_name,
@@ -201,16 +245,23 @@ def result_document(
         "passed": passed,
         "complete": complete,
         "domains": domains,
+        "baseline": baseline,
+        "uplift": uplift,
+        "non_discriminating": non_discriminating,
         "failures": [
             {"domain": r.domain, "case": r.case_id, "repeat": r.repeat + 1, "detail": r.error or r.detail}
             for r in runs
-            if not r.passed
+            if not r.passed and r.domain != "baseline"  # failing without the skill is expected, not a finding
         ],
     }
 
 
+def model_slug(model: str) -> str:
+    return re.sub(r"[^a-z0-9.-]+", "-", model.lower()).strip("-")
+
+
 def write_result(out_dir: str | Path, doc: dict) -> Path:
-    path = Path(out_dir) / doc["collection"] / f"{doc['skill']['id']}.json"
+    path = Path(out_dir) / doc["collection"] / f"{doc['skill']['id']}@{model_slug(doc['model'])}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path

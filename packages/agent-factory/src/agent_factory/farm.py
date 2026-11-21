@@ -363,11 +363,12 @@ def _skills(raw: dict[str, Any], base: Path, problems: list[str]) -> dict[str, A
         if not isinstance(c, dict) or not NAME.match(str(c.get("name", ""))) or not isinstance(c.get("path"), str):
             problems.append(f"skills.collections[{i}] needs a name (lowercase letters, digits, hyphens) and a path")
             continue
-        unknown = [k for k in c if k not in ("name", "path", "repo")]
-        if unknown or not isinstance(c.get("repo", ""), str):
-            problems.append(f"skills.collections[{i}]: only name, path and repo (a URL) are allowed")
+        unknown = [k for k in c if k not in ("name", "path", "repo", "public")]
+        if unknown or not isinstance(c.get("repo", ""), str) or not isinstance(c.get("public", False), bool):
+            problems.append(f"skills.collections[{i}]: only name, path, repo (a URL) and public (true or false) are allowed")
             continue
-        collections.append({"name": c["name"], "path": str(_path(base, c["path"]).resolve()), **({"repo": c["repo"]} if c.get("repo") else {})})
+        collections.append({"name": c["name"], "path": str(_path(base, c["path"]).resolve()), "public": c.get("public", False),
+                            **({"repo": c["repo"]} if c.get("repo") else {})})
     if not collections:
         problems.append("skills.collections: list at least one skill collection")
     results = _path(base, _typed(s, "results", str, None, problems))
@@ -382,7 +383,7 @@ def _write_portal(farm: dict[str, Any], out: Path) -> None:
     if skills:
         from .skills_portal import load_catalog, skills_page
 
-        catalog = load_catalog(skills["collections"], skills["results"])
+        catalog = load_catalog(skills["collections"], skills["results"], portal_dir / "downloads")
         pages = {"index.html": skills_page(catalog, skills["collections"], len(registry.entries(out / "registry")), title),
                  "agents.html": registry.portal(out / "registry", "Agents", nav=True)}
     for name, text in pages.items():

@@ -128,10 +128,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("skills", help="a catalog page of agent skills with their recorded agent-suite results")
     ssub = p.add_subparsers(dest="skills_command", required=True)
     q = ssub.add_parser("portal", help="write the static skill catalog page")
-    q.add_argument("--collection", action="append", required=True, metavar="NAME=PATH[,repo=URL]",
-                   help="a skill collection: a directory with registry.yaml; repeatable")
+    q.add_argument("--collection", action="append", required=True, metavar="NAME=PATH[,repo=URL][,public]",
+                   help="a skill collection: a directory with registry.yaml; `public` marks a repository readers can clone; repeatable")
     q.add_argument("--results", help="directory of results written by `agent-suite skill-test`")
     q.add_argument("--registry", help="agent registry, only to show the number of running agents")
+    q.add_argument("--downloads", help="also package every skill here as <collection>/<id>-<version>.zip and link it from its card")
     q.add_argument("--out", default="portal/index.html")
     q.add_argument("--title", default="Agent-suite")
 
@@ -335,14 +336,18 @@ def main(argv: list[str] | None = None) -> int:
             for spec_ in args.collection:
                 head, *rest = spec_.split(",")
                 name, sep, path = head.partition("=")
-                if not sep or not name or not path or any(not r.startswith("repo=") for r in rest):
-                    raise FactoryError(f"--collection {spec_!r}: expected NAME=PATH or NAME=PATH,repo=URL")
-                collections.append({"name": name, "path": path, **({"repo": rest[0][5:]} if rest else {})})
-            catalog = load_catalog(collections, args.results)
-            agents = len(registry.entries(args.registry)) if args.registry else 0
+                extra = [r for r in rest if r != "public" and not r.startswith("repo=")]
+                if not sep or not name or not path or extra:
+                    raise FactoryError(f"--collection {spec_!r}: expected NAME=PATH[,repo=URL][,public]")
+                repo = next((r[5:] for r in rest if r.startswith("repo=")), None)
+                collections.append({"name": name, "path": path, "public": "public" in rest, **({"repo": repo} if repo else {})})
             out = Path(args.out)
+            downloads = Path(args.downloads) if args.downloads else None
+            catalog = load_catalog(collections, args.results, downloads)
+            agents = len(registry.entries(args.registry)) if args.registry else 0
+            href = os.path.relpath(downloads, out.parent).replace(os.sep, "/") if downloads else "downloads"
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(skills_page(catalog, collections, agents, args.title), encoding="utf-8")
+            out.write_text(skills_page(catalog, collections, agents, args.title, href), encoding="utf-8")
             print(f"wrote {out}: {len(catalog)} skill(s), {sum(s['evidence']['state'] == 'passed' for s in catalog)} passed")
             return 0
 

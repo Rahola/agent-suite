@@ -15,14 +15,16 @@ class Fake:
 
     name = "fake:model"
 
-    def __init__(self, route, answer="Core hours are 10-15."):
-        self.route, self.answer, self.calls = route, answer, 0
+    def __init__(self, route, answer="Core hours are 10-15.", baseline="I do not know."):
+        self.route, self.answer, self.baseline, self.calls = route, answer, baseline, 0
 
     def complete(self, system, messages, tools):
         self.calls += 1
         prompt = messages[-1]["content"]
         if system.startswith(skilltest.TRIGGER_SYSTEM):
             return ModelTurn(text=self.route(prompt))
+        if system == skilltest.BASELINE_SYSTEM:
+            return ModelTurn(text=self.baseline)
         return ModelTurn(text=self.answer)
 
 
@@ -60,6 +62,19 @@ def test_passing_skill(collection):
                               "tasks": {"runs": 2, "passed_runs": 2, "errors": 0}}
     assert doc["skill"]["id"] == "alpha" and doc["skill"]["sha256"].startswith("sha256:")
     assert doc["model"] == "fake:model" and doc["failures"] == []
+    # without the skill the task fails every time: the skill adds 100 points and the case discriminates
+    assert doc["baseline"] == {"runs": 2, "passed_runs": 0, "errors": 0} and doc["uplift"] == 1.0
+    assert doc["non_discriminating"] == []
+
+
+def test_a_task_the_bare_model_passes_does_not_discriminate(collection):
+    root, cases_path = collection
+    cases = skilltest.load_cases(cases_path)
+    catalog = skilltest.read_registry(root)
+    runs = skilltest.run_skill(root, catalog[0], cases.skills[0], catalog, Fake(route, baseline="Core hours are 10-15."), 2)
+    doc = skilltest.result_document(root, "coll", catalog[0], runs, "fake:model", 2)
+    assert doc["passed"] and doc["uplift"] == 0.0 and doc["non_discriminating"] == ["tasks.hours"]
+    assert all(f["domain"] != "baseline" for f in doc["failures"])
 
 
 def test_wrong_routing_and_bad_answer_fail(collection):
@@ -106,5 +121,37 @@ def test_write_result(collection, tmp_path):
     catalog = skilltest.read_registry(root)
     doc = skilltest.result_document(root, "coll", catalog[0], [], "m", 1)
     path = skilltest.write_result(tmp_path / "out", doc)
-    assert path == tmp_path / "out" / "coll" / "alpha.json"
+    assert path == tmp_path / "out" / "coll" / "alpha@m.json"
     assert json.loads(path.read_text())["format"] == skilltest.FORMAT and not doc["passed"]
+
+
+def test_digest_covers_the_whole_skill_but_not_evals(collection):
+    root, _ = collection
+    d = root / "skills" / "alpha"
+    before = skilltest.skill_digest(d)
+    (d / "evals").mkdir()
+    (d / "evals" / "case.yaml").write_text("x")
+    (d / "__pycache__").mkdir()
+    (d / "__pycache__" / "x.pyc").write_text("x")
+    assert skilltest.skill_digest(d) == before  # development files are not part of the skill
+    (d / "references").mkdir()
+    (d / "references" / "r.md").write_text("new")
+    assert skilltest.skill_digest(d) != before  # a reference changes what the skill does
+    (d / "SKILL.md").write_text("changed")
+    assert skilltest.skill_digest(d) != before
+
+
+def test_package_is_reproducible_and_matches_the_digest(collection, tmp_path):
+    import zipfile
+
+    root, _ = collection
+    d = root / "skills" / "alpha"
+    (d / "evals").mkdir()
+    (d / "evals" / "case.yaml").write_text("x")
+    (d / "references").mkdir()
+    (d / "references" / "r.md").write_text("ref")
+    a, b = tmp_path / "a.zip", tmp_path / "b.zip"
+    digest = skilltest.package_skill(d, "alpha", a)
+    skilltest.package_skill(d, "alpha", b)
+    assert a.read_bytes() == b.read_bytes() and digest == skilltest.skill_digest(d)
+    assert zipfile.ZipFile(a).namelist() == ["alpha/SKILL.md", "alpha/references/r.md"]
