@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="fi">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Agent-suite – portaali</title>
+<title>Agent-suite – portal</title>
 <script src="./support.js"></script>
 </head>
 <body>
 <x-dc>
 <helmet>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#F4F8F5}
 a{color:#1A7A50}a:hover{color:#0F5132}
@@ -23,18 +23,17 @@ a{color:#1A7A50}a:hover{color:#0F5132}
 <svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0E3B2A"></rect><circle cx="17" cy="17" r="4" fill="#7FD8A8"></circle><circle cx="8.5" cy="10" r="2.4" stroke="#7FD8A8" stroke-width="1.6"></circle><circle cx="25.5" cy="10" r="2.4" stroke="#7FD8A8" stroke-width="1.6"></circle><circle cx="17" cy="27" r="2.4" stroke="#7FD8A8" stroke-width="1.6"></circle><path d="M10.5 11.4 14 14.6M23.5 11.4 20 14.6M17 21v3.6" stroke="#7FD8A8" stroke-width="1.6" stroke-linecap="round"></path></svg>
 <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.01em">Agent-suite</span>
 </a>
-<nav aria-label="Päävalikko" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
-<a href="#top" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px; color: #0F5132; background: #E3F2E9">Yleiskatsaus</a>
-<a href="#katalogi" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Agenttikatalogi</a>
-<a href="#governance" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Governance</a>
-<a href="#elinkaari" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Testaus</a>
-<a href="#elinkaari" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Julkaisut</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
+<a href="#catalog" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px; color: #0F5132; background: #E3F2E9">Catalog</a>
+<a href="#evidence" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">How we verify</a>
+<a href="#install" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Install</a>
+<a href="#next" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Roadmap</a>
 </nav>
 <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
-<label for="haku" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Hae agentteja</label>
-<input id="haku" type="search" placeholder="Hae agentteja…" style="height: 44px; width: 220px; box-sizing: border-box; padding: 0 14px; border: 1px solid #C9D8CF; border-radius: 10px; font: inherit; font-size: 15px; color: #0E2A20; background: #F7FAF8">
-<button type="button" aria-label="Ilmoitukset" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #C9D8CF; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E4A3D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></button>
-<div aria-label="Käyttäjä" style="width: 44px; height: 44px; border-radius: 50%; background: #0E3B2A; color: #7FD8A8; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px">RO</div>
+<label for="search" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search skills</label>
+<input id="search" type="search" placeholder="Search skills…" style="height: 44px; width: 220px; box-sizing: border-box; padding: 0 14px; border: 1px solid #C9D8CF; border-radius: 10px; font: inherit; font-size: 15px; color: #0E2A20; background: #F7FAF8">
+<a href="https://github.com/Rahola/agent-suite" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9D8CF; background: #FFFFFF; color: #0E2A20; text-decoration: none; font-weight: 600; font-size: 15px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.7 16 2.5a13.4 13.4 0 0 0-7 0C6.3.7 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22"></path></svg>Source</a>
 </div>
 </div>
 </header>
@@ -43,121 +42,92 @@ a{color:#1A7A50}a:hover{color:#0F5132}
 <section style="max-width: 1280px; margin: 0 auto; padding: 56px 32px 40px; display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch">
 <div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px">
 <span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #E3F2E9; color: #0F5132; font-size: 13px; font-weight: 600; letter-spacing: 0.02em">
-<span style="width: 8px; height: 8px; border-radius: 50%; background: #1A7A50"></span>Agenttien elinkaaren hallinta</span>
-<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 56px; line-height: 1.04; letter-spacing: -0.025em; font-weight: 700; color: #0E2A20">Määrittele, hallitse ja julkaise agentit yhdestä paikasta.</h1>
-<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3A4F45; max-width: 560px">Agent-suite kokoaa agenttien määrittelyn, governancen, rakentamisen, testauksen ja julkaisun yhteen näkymään – jotta jokainen agentti on tunnettu, hyväksytty ja jäljitettävä.</p>
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #1A7A50"></span>Verified agent skills</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 56px; line-height: 1.04; letter-spacing: -0.025em; font-weight: 700; color: #0E2A20">Skills for your agents, with the evidence to trust them.</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3A4F45; max-width: 560px">Browse agent skills, see which agents each one has been run and checked with, and install it in your own agent. Agents and tools served over MCP come next.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 6px">
-<a href="#katalogi" style="display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 10px; background: {{accent}}; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 16px">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Uusi agentti</a>
-<a href="#katalogi" style="display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 10px; background: #FFFFFF; border: 1px solid #C9D8CF; color: #0E2A20; text-decoration: none; font-weight: 600; font-size: 16px">Selaa katalogia</a>
+<a href="#catalog" style="display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 10px; background: {{accent}}; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 16px">Browse skills
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a href="#evidence" style="display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 10px; background: #FFFFFF; border: 1px solid #C9D8CF; color: #0E2A20; text-decoration: none; font-weight: 600; font-size: 16px">How we verify</a>
 </div>
 </div>
 
-<div style="flex: 1 1 440px; min-width: 0; background: #0E3B2A; border-radius: 20px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; min-height: 400px">
+<div style="flex: 1 1 440px; min-width: 0; background: #0E3B2A; border-radius: 20px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
-<span style="color: #CFEADB; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase">Agenttiverkko</span>
-<span style="display: inline-flex; align-items: center; gap: 8px; color: #7FD8A8; font-size: 13px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #7FD8A8"></span>Orkestrointi aktiivinen</span>
+<span style="color: #CFEADB; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase">From SKILL.md to release</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; color: #7FD8A8; font-size: 13px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #7FD8A8"></span>Checked in CI</span>
 </div>
-<svg viewBox="0 0 480 300" style="width: 100%; height: auto; display: block" role="img" aria-label="Orkestroija-agentti yhdistettynä viiteen erikoistuneeseen agenttiin">
+<svg viewBox="0 0 480 280" style="width: 100%; height: auto; display: block" role="img" aria-label="A skill is checked, then run with Claude Code, Cursor, Mistral Vibe and generic agents, then released as a versioned bundle">
 <g stroke="#2F6B52" stroke-width="1.5" fill="none">
-<path d="M240 150 L92 62"></path><path d="M240 150 L388 62"></path><path d="M240 150 L70 200"></path><path d="M240 150 L410 200"></path><path d="M240 150 L240 268"></path>
-<path d="M92 62 L70 200" stroke-dasharray="4 6"></path><path d="M388 62 L410 200" stroke-dasharray="4 6"></path>
+<path d="M112 140 H150"></path>
+<path d="M232 140 C 262 140, 262 46, 292 46"></path><path d="M232 140 C 262 140, 262 108, 292 108"></path><path d="M232 140 C 262 140, 262 172, 292 172"></path><path d="M232 140 C 262 140, 262 234, 292 234"></path>
 </g>
-<g stroke="#7FD8A8" stroke-width="2" fill="none" stroke-linecap="round">
-<path d="M240 150 L166 106"></path><path d="M240 150 L325 175"></path><path d="M240 150 L240 210"></path>
-</g>
-<circle cx="240" cy="150" r="58" fill="#7FD8A8" fill-opacity="0.08"></circle>
-<circle cx="240" cy="150" r="40" fill="#123F2E" stroke="#7FD8A8" stroke-width="2"></circle>
-<g stroke="#7FD8A8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="226" y="138" width="28" height="22" rx="6"></rect><path d="M240 132v6"></path><circle cx="240" cy="130" r="2.5"></circle><circle cx="234" cy="149" r="1.6" fill="#7FD8A8"></circle><circle cx="246" cy="149" r="1.6" fill="#7FD8A8"></circle></g>
+<g stroke="#7FD8A8" stroke-width="2" fill="none" stroke-linecap="round"><path d="M112 140 H150"></path><path d="M232 140 C 262 140, 262 46, 292 46"></path></g>
+<rect x="20" y="104" width="92" height="72" rx="12" fill="#123F2E" stroke="#7FD8A8" stroke-width="2"></rect>
+<g stroke="#7FD8A8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M56 118h14l8 8v18a3 3 0 0 1-3 3H56a3 3 0 0 1-3-3v-23a3 3 0 0 1 3-3z"></path><path d="M70 118v8h8M60 133h12M60 139h8"></path></g>
+<text x="66" y="166" font-family="JetBrains Mono, monospace" font-size="11" fill="#E6F5EC" text-anchor="middle">SKILL.md</text>
+<rect x="150" y="110" width="82" height="60" rx="12" fill="#0E3B2A" stroke="#4FA47C" stroke-width="1.5"></rect>
+<g stroke="#7FD8A8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M191 121l-9 4v5c0 4 4 7 9 8 5-1 9-4 9-8v-5z"></path><path d="m187 130 3 3 5-5"></path></g>
+<text x="191" y="160" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#E6F5EC" text-anchor="middle">Checks</text>
 <g fill="#0E3B2A" stroke="#4FA47C" stroke-width="1.5">
-<rect x="46" y="40" width="92" height="44" rx="12"></rect><rect x="342" y="40" width="92" height="44" rx="12"></rect><rect x="22" y="178" width="96" height="44" rx="12"></rect><rect x="362" y="178" width="96" height="44" rx="12"></rect><rect x="192" y="250" width="96" height="40" rx="12"></rect>
+<rect x="292" y="28" width="150" height="36" rx="10"></rect><rect x="292" y="90" width="150" height="36" rx="10"></rect><rect x="292" y="154" width="150" height="36" rx="10"></rect><rect x="292" y="216" width="150" height="36" rx="10"></rect>
 </g>
-<g font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#E6F5EC" text-anchor="middle">
-<text x="92" y="67">Haku</text><text x="388" y="67">Luokittelu</text><text x="70" y="205">Integraatio</text><text x="410" y="205">Raportointi</text><text x="240" y="275">Valvonta</text>
+<g fill="#7FD8A8"><circle cx="312" cy="46" r="7"></circle><circle cx="312" cy="108" r="7"></circle><circle cx="312" cy="172" r="7"></circle><circle cx="312" cy="234" r="7"></circle></g>
+<g stroke="#0E3B2A" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m309 46 2 2 4-4"></path><path d="m309 108 2 2 4-4"></path><path d="m309 172 2 2 4-4"></path><path d="m309 234 2 2 4-4"></path></g>
+<g font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#E6F5EC">
+<text x="328" y="51">Claude Code</text><text x="328" y="113">Cursor</text><text x="328" y="177">Mistral Vibe</text><text x="328" y="239">Generic agent</text>
 </g>
-<text x="240" y="208" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#7FD8A8" text-anchor="middle">Orkestroija</text>
 </svg>
 <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
-<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Tuotannossa</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">[N]</div></div>
-<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Testauksessa</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">[N]</div></div>
-<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Odottaa hyväksyntää</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">[N]</div></div>
+<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Skills</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">8</div></div>
+<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Collections</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">2</div></div>
+<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Agents checked with</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">4</div></div>
 </div>
 </div>
 </section>
 
-<section id="elinkaari" style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 48px">
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 20px">
-<div>
-<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600">Agentin elinkaari</h2>
-<p style="margin: 6px 0 0; color: #3A4F45; font-size: 16px">Jokainen agentti kulkee samat vaiheet ideasta tuotantoon.</p>
-</div>
-<a href="#governance" style="font-weight: 600; font-size: 15px">Lue prosessikuvaus →</a>
-</div>
-<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
-<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h4"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">01</span></div>
-<h3 style="margin: 0; font-size: 18px; font-weight: 600">Määrittely</h3>
-<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">Tarkoitus, omistaja, käyttäjät, työkalut ja datalähteet kuvataan agenttikorttiin.</p>
-</li>
-<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">02</span></div>
-<h3 style="margin: 0; font-size: 18px; font-weight: 600">Governance</h3>
-<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">Riskiluokitus, tietosuoja ja hyväksyntä ennen kuin rakentaminen alkaa.</p>
-</li>
-<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">03</span></div>
-<h3 style="margin: 0; font-size: 18px; font-weight: 600">Rakentaminen</h3>
-<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">Promptit, työkalut ja integraatiot versionhallintaan yhteisten mallipohjien avulla.</p>
-</li>
-<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"></path><path d="M7 15h10"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">04</span></div>
-<h3 style="margin: 0; font-size: 18px; font-weight: 600">Testaus</h3>
-<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">Evaluaatiot, turvallisuustestit ja hyväksymistestaus todellisilla skenaarioilla.</p>
-</li>
-<li style="background: #0E3B2A; border: 1px solid #0E3B2A; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
-<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #164A37; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD8A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.2 2.2 0 0 0-2.9-.1z"></path><path d="m12 15-3-3a22 22 0 0 1 2-3.9A12.9 12.9 0 0 1 22 2c0 2.7-.8 7.5-6 11a22 22 0 0 1-4 2z"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #9FD9BA; font-size: 14px">05</span></div>
-<h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #FFFFFF">Julkaisu</h3>
-<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Hallittu käyttöönotto, versiointi ja jatkuva valvonta tuotannossa.</p>
-</li>
-</ol>
-</section>
-
-<section id="katalogi" style="background: #FFFFFF; border-top: 1px solid #DCE7E0; border-bottom: 1px solid #DCE7E0">
+<section id="catalog" style="background: #FFFFFF; border-top: 1px solid #DCE7E0; border-bottom: 1px solid #DCE7E0">
 <div style="max-width: 1280px; margin: 0 auto; padding: 48px 32px">
-<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px">
 <div>
-<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600">Agenttikatalogi</h2>
-<p style="margin: 6px 0 0; color: #3A4F45; font-size: 16px">Kaikki organisaation agentit, niiden omistajat ja elinkaaren vaihe.</p>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600">Catalog</h2>
+<p style="margin: 6px 0 0; color: #3A4F45; font-size: 16px">Every entry lists the agents it has actually been run and checked with.</p>
 </div>
-<div role="group" aria-label="Suodata tilan mukaan" style="display: flex; flex-wrap: wrap; gap: 8px">
-<sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+<div role="group" aria-label="Type" style="display: flex; gap: 4px; padding: 4px; background: #EEF4F0; border-radius: 12px">
+<button type="button" aria-pressed="true" style="height: 40px; padding: 0 16px; border-radius: 9px; border: none; background: #FFFFFF; color: #0E2A20; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(14,42,32,0.12); cursor: pointer">Skills</button>
+<button type="button" disabled style="height: 40px; padding: 0 14px; border-radius: 9px; border: none; background: transparent; color: #4F665A; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px">Agents <span style="font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #DCE7E0; color: #2E4A3D">Soon</span></button>
+<button type="button" disabled style="height: 40px; padding: 0 14px; border-radius: 9px; border: none; background: transparent; color: #4F665A; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px">Tools <span style="font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #DCE7E0; color: #2E4A3D">Soon</span></button>
+</div>
+</div>
+<div role="group" aria-label="Filter by collection" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="3">
 <button type="button" onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="{{f.style}}">{{f.label}}</button>
 </sc-for>
 </div>
-</div>
 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px">
-<sc-for list="{{agents}}" as="a" hint-placeholder-count="6">
+<sc-for list="{{skills}}" as="s" hint-placeholder-count="8">
 <article style="border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #FBFDFC">
 <div style="display: flex; align-items: flex-start; gap: 14px">
-<span style="width: 46px; height: 46px; flex: none; border-radius: 12px; background: #0E3B2A; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7FD8A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"></rect><path d="M12 4v4"></path><circle cx="12" cy="3" r="1"></circle><path d="M9 14h.01M15 14h.01"></path></svg></span>
+<span style="width: 46px; height: 46px; flex: none; border-radius: 12px; background: #0E3B2A; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD8A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h4"></path></svg></span>
 <div style="flex: 1; min-width: 0">
-<h3 style="margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3">{{a.name}}</h3>
-<div style="font-size: 13px; color: #5A7266; margin-top: 2px">Omistaja: {{a.owner}}</div>
+<h3 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere">{{s.id}}</h3>
+<div style="font-size: 13px; color: #5A7266; margin-top: 3px">{{s.collection}} · {{s.category}}</div>
 </div>
-<span style="{{a.badgeStyle}}">{{a.status}}</span>
+<span style="flex: none; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #E3F2E9; color: #0F5132">v{{s.version}}</span>
 </div>
-<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">{{a.desc}}</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45; flex: 1">{{s.desc}}</p>
+<sc-if value="{{s.hasRequires}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; color: #3A4F45">Requires <code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: #EEF4F0; padding: 2px 6px; border-radius: 4px">{{s.requires}}</code></div>
+</sc-if>
 <div>
-<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5A7266; margin-bottom: 6px"><span>Elinkaari</span><span>{{a.stageLabel}}</span></div>
-<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px">
-<sc-for list="{{a.steps}}" as="s" hint-placeholder-count="5"><span style="{{s.style}}"></span></sc-for>
+<div style="font-size: 12px; color: #5A7266; margin-bottom: 6px">Checked with</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{s.agents}}" as="a" hint-placeholder-count="2"><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 6px; background: #E3F2E9; color: #0F5132"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>{{a}}</span></sc-for>
 </div>
 </div>
-<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid #E6EEE9">
-<div style="display: flex; gap: 6px; flex-wrap: wrap; padding-top: 10px">
-<sc-for list="{{a.tags}}" as="t" hint-placeholder-count="2"><span style="font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #EEF4F0; color: #2E4A3D">{{t}}</span></sc-for>
-</div>
-<a href="#katalogi" style="padding-top: 10px; font-size: 14px; font-weight: 600">Avaa →</a>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid #E6EEE9">
+<a href="#evidence" style="font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center">Evidence</a>
+<a href="#install" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: #0E3B2A; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Install</a>
 </div>
 </article>
 </sc-for>
@@ -165,42 +135,86 @@ a{color:#1A7A50}a:hover{color:#0F5132}
 </div>
 </section>
 
-<section id="governance" style="max-width: 1280px; margin: 0 auto; padding: 48px 32px 64px; display: flex; flex-wrap: wrap; gap: 20px">
-<div style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 20px; padding: 28px">
-<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px">
-<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600">Odottaa hyväksyntää</h2>
-<a href="#governance" style="font-size: 14px; font-weight: 600">Näytä kaikki</a>
+<section id="evidence" style="max-width: 1280px; margin: 0 auto; padding: 56px 32px 48px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 20px">
+<div>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600">How a skill earns its place</h2>
+<p style="margin: 6px 0 0; color: #3A4F45; font-size: 16px; max-width: 640px">A skill is plain Markdown any agent can read. It is listed only after it has passed these steps, and an agent is named only after the skill has been run with it.</p>
 </div>
-<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
-<li style="display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #E6EEE9; flex-wrap: wrap">
-<span style="width: 10px; height: 10px; border-radius: 50%; background: #B7791F; flex: none"></span>
-<div style="flex: 1 1 220px; min-width: 0"><div style="font-weight: 600; font-size: 15px">Hankinta-avustaja · v0.3</div><div style="font-size: 13px; color: #5A7266">Riskiluokitus: Korkea · Tietosuoja-arvio kesken</div></div>
-<span style="font-size: 13px; color: #5A7266">Governance</span>
-<button type="button" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9D8CF; background: #FFFFFF; font: inherit; font-weight: 600; font-size: 14px; color: #0E2A20; cursor: pointer">Arvioi</button>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px">
+<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h4"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">01</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Described</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">One SKILL.md per skill, and a registry entry whose id, version and description must match its front matter.</p>
 </li>
-<li style="display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #E6EEE9; flex-wrap: wrap">
-<span style="width: 10px; height: 10px; border-radius: 50%; background: #1A7A50; flex: none"></span>
-<div style="flex: 1 1 220px; min-width: 0"><div style="font-weight: 600; font-size: 15px">Dokumenttien luokittelija · v1.2</div><div style="font-size: 13px; color: #5A7266">Testit läpäisty · Valmis julkaisuun</div></div>
-<span style="font-size: 13px; color: #5A7266">Julkaisu</span>
-<button type="button" style="height: 44px; padding: 0 16px; border-radius: 10px; border: none; background: {{accent}}; font: inherit; font-weight: 600; font-size: 14px; color: #FFFFFF; cursor: pointer">Hyväksy julkaisu</button>
+<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">02</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Checked</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">The validator, registry sync and example checks run on every change in CI, with a privacy scan before commit.</p>
 </li>
-<li style="display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid #E6EEE9; flex-wrap: wrap">
-<span style="width: 10px; height: 10px; border-radius: 50%; background: #B7791F; flex: none"></span>
-<div style="flex: 1 1 220px; min-width: 0"><div style="font-weight: 600; font-size: 15px">Raportointiagentti · v0.9</div><div style="font-size: 13px; color: #5A7266">Uusi datalähde lisätty · Vaatii uudelleenarvion</div></div>
-<span style="font-size: 13px; color: #5A7266">Governance</span>
-<button type="button" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9D8CF; background: #FFFFFF; font: inherit; font-weight: 600; font-size: 14px; color: #0E2A20; cursor: pointer">Arvioi</button>
+<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"></rect><path d="M12 4v4"></path><circle cx="12" cy="3" r="1"></circle><path d="M9 14h.01M15 14h.01"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">03</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Run with agents</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">The skill is run with each agent it claims to support. Only the agents it was run and checked with are listed.</p>
 </li>
-</ul>
+<li style="background: #0E3B2A; border: 1px solid #0E3B2A; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #164A37; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD8A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #9FD9BA; font-size: 14px">04</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #FFFFFF">Versioned</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Each skill carries its own semantic version, releases are git tags, and you can pin an install to a release.</p>
+</li>
+</ol>
+</section>
+
+<section id="install" style="max-width: 1280px; margin: 0 auto; padding: 0 32px 56px; display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600">Install in your agent</h2>
+<p style="margin: 6px 0 0; font-size: 14px; line-height: 1.55; color: #3A4F45">Skills install into your agent's skills folder. Dependencies are installed first.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600; color: #2E4A3D">EDGY skills · Claude Code, pinned to a release</div>
+<pre style="margin: 0; padding: 14px 16px; border-radius: 12px; background: #0E2A20; color: #D8F0E2; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto"><code>EDGY_SKILLS_REF=v2.5.1 bash adapters/claude-code/install.sh --all</code></pre>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600; color: #2E4A3D">Agent-suite skills · Claude Code</div>
+<pre style="margin: 0; padding: 14px 16px; border-radius: 12px; background: #0E2A20; color: #D8F0E2; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto"><code>python tools/skills.py install --all --agent claude-code</code></pre>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5A7266">Cursor, Mistral Vibe and generic agents have their own adapters. See each collection's README.</p>
 </div>
 <div style="flex: 1 1 320px; min-width: 0; background: #E3F2E9; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
-<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600; color: #0E2A20">Ohjeet ja periaatteet</h2>
-<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #2E4A3D">Yhteiset pelisäännöt, joiden mukaan agentit määritellään ja hyväksytään.</p>
-<nav aria-label="Ohjeet" style="display: flex; flex-direction: column; gap: 8px">
-<a href="#governance" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20; font-weight: 600; font-size: 15px">Agenttipolitiikka<span aria-hidden="true" style="color: #1A7A50">→</span></a>
-<a href="#governance" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20; font-weight: 600; font-size: 15px">Riskiluokitusmalli<span aria-hidden="true" style="color: #1A7A50">→</span></a>
-<a href="#governance" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20; font-weight: 600; font-size: 15px">Tietosuoja ja datan käyttö<span aria-hidden="true" style="color: #1A7A50">→</span></a>
-<a href="#governance" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20; font-weight: 600; font-size: 15px">Testaus- ja julkaisukriteerit<span aria-hidden="true" style="color: #1A7A50">→</span></a>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600; color: #0E2A20">Collections</h2>
+<nav aria-label="Collections" style="display: flex; flex-direction: column; gap: 8px">
+<a href="https://github.com/Rahola/edgy-skills" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20">
+<span style="display: flex; justify-content: space-between; font-weight: 600; font-size: 15px">EDGY skills<span aria-hidden="true" style="color: #1A7A50">→</span></span>
+<span style="font-size: 13px; color: #4F665A">EDGY 23 enterprise design analysis and diagrams · Apache-2.0</span></a>
+<a href="https://github.com/Rahola/agent-suite" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20">
+<span style="display: flex; justify-content: space-between; font-weight: 600; font-size: 15px">Agent-suite<span aria-hidden="true" style="color: #1A7A50">→</span></span>
+<span style="font-size: 13px; color: #4F665A">Agent design and AI governance policy</span></a>
 </nav>
+</div>
+</section>
+
+<section id="next" style="background: #0E3B2A">
+<div style="max-width: 1280px; margin: 0 auto; padding: 48px 32px; display: flex; flex-direction: column; gap: 20px">
+<div>
+<span style="color: #7FD8A8; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase">Roadmap</span>
+<h2 style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600; color: #FFFFFF">Next: agents and tools you can call</h2>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px">
+<div style="background: #164A37; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; font-weight: 600; color: #FFFFFF">Headless agents over MCP</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Call a deployed agent, model included, as an MCP tool from your own agent.</p>
+</div>
+<div style="background: #164A37; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; font-weight: 600; color: #FFFFFF">Deterministic tools</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Automations and scripts without a model, offered through the same catalog.</p>
+</div>
+<div style="background: #164A37; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; font-weight: 600; color: #FFFFFF">Governance evidence per agent</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Policy, quality gate results, manual controls and the release signature for every running agent.</p>
+</div>
+</div>
 </div>
 </section>
 </main>
@@ -209,57 +223,52 @@ a{color:#1A7A50}a:hover{color:#0F5132}
 <div style="max-width: 1280px; margin: 0 auto; padding: 28px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px">
 <span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #FFFFFF">Agent-suite</span>
 <div style="display: flex; gap: 20px; flex-wrap: wrap">
-<a href="#top" style="color: #CFEADB">Tuki</a><a href="#governance" style="color: #CFEADB">Ohjeet</a><a href="#top" style="color: #CFEADB">Muutosloki</a>
+<a href="https://github.com/Rahola/agent-suite" style="color: #CFEADB">GitHub</a><a href="#evidence" style="color: #CFEADB">How we verify</a><a href="#next" style="color: #CFEADB">Roadmap</a>
 </div>
 </div>
 </footer>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1A7A50","options":["#1A7A50","#15664A","#2D6A3E","#0F5C5C"]},"$preview":{"width":1440,"height":2280}}'>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1A7A50","options":["#1A7A50","#15664A","#2D6A3E","#0F5C5C"]},"$preview":{"width":1440,"height":2600}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { filter: 'all' };
+    this.state = { collection: 'all' };
   }
   renderVals() {
     const accent = this.props.accent ?? '#1A7A50';
-    const stageNames = ['Määrittely', 'Governance', 'Rakentaminen', 'Testaus', 'Julkaisu'];
+    const names = { 'claude-code': 'Claude Code', cursor: 'Cursor', vibe: 'Mistral Vibe', generic: 'Generic' };
     const all = [
-      { name: 'Asiakaspalvelu-agentti', owner: 'Asiakaspalvelu', key: 'prod', stage: 5, desc: 'Vastaa yleisimpiin asiakaskysymyksiin ja ohjaa vaativat tapaukset ihmiselle.', tags: ['Chat', 'CRM'] },
-      { name: 'Dokumenttien luokittelija', owner: 'Tiedonhallinta', key: 'test', stage: 4, desc: 'Luokittelee saapuvat asiakirjat ja ehdottaa arkistointisääntöä.', tags: ['Dokumentit', 'Arkisto'] },
-      { name: 'Hankinta-avustaja', owner: 'Hankinnat', key: 'draft', stage: 2, desc: 'Tukee hankinta-asiakirjojen laadintaa ja tarjousten vertailua.', tags: ['Hankinnat'] },
-      { name: 'Integraatiovalvoja', owner: 'IT-palvelut', key: 'prod', stage: 5, desc: 'Seuraa integraatioiden virheitä ja tiivistää poikkeamat päivystäjälle.', tags: ['Integraatiot', 'Valvonta'] },
-      { name: 'Raportointiagentti', owner: 'Talous', key: 'test', stage: 4, desc: 'Kokoaa kuukausiraportin luonnoksen sovituista tietolähteistä.', tags: ['Raportointi', 'BI'] },
-      { name: 'Koodikatselmoija', owner: 'Kehitys', key: 'draft', stage: 1, desc: 'Antaa ensimmäisen katselmointikierroksen palautteen pull requesteihin.', tags: ['Kehitys', 'Git'] }
+      { id: 'edgy-assessment', col: 'edgy', version: '1.11.0', category: 'architecture', agents: ['claude-code', 'cursor', 'vibe', 'generic'], desc: 'A full EDGY 23 assessment: analysis, diagrams and recommendations in a fixed PDF report layout.' },
+      { id: 'edgy-framework', col: 'edgy', version: '1.8.0', category: 'architecture', agents: ['claude-code', 'cursor', 'vibe', 'generic'], desc: 'Reframe a challenge, analyse facet intersections and identify EDGY elements from natural language.' },
+      { id: 'edgy-diagram', col: 'edgy', version: '2.10.0', category: 'documentation', agents: ['claude-code', 'cursor', 'vibe', 'generic'], desc: 'EDGY diagrams as draw.io or PlantUML, with a linter, a preview and architecture views from one model.' },
+      { id: 'edgy-deep-dive', col: 'edgy', version: '1.1.2', category: 'architecture', agents: ['claude-code', 'cursor', 'vibe', 'generic'], desc: 'A focused analysis of one element pair or facet combination in an existing assessment model.' },
+      { id: 'edgy-target-state', col: 'edgy', version: '1.3.0', category: 'architecture', agents: ['claude-code', 'cursor', 'vibe', 'generic'], desc: 'Target-state architecture: purpose and capability maps, guardrails, work packages and a role model.' },
+      { id: 'edgy-c4', col: 'edgy', version: '0.1.0', category: 'documentation', agents: ['claude-code', 'generic'], requires: 'edgy-diagram', desc: 'C4 system context and container pages for one application, linked to the EDGY model.' },
+      { id: 'policy-from-governance', col: 'suite', version: '1.0.0', category: 'governance', agents: ['claude-code', 'generic'], desc: 'Turn AI governance documents into an organisation Policy proposal with a traceability report.' },
+      { id: 'agent-spec-from-need', col: 'suite', version: '1.0.0', category: 'design', agents: ['claude-code', 'generic'], desc: 'Design an agent from a stated need: an Agent Spec, acceptance tasks and design notes.' }
     ];
-    const statusMap = {
-      prod: { label: 'Tuotannossa', bg: '#DDF3E6', fg: '#0F5132' },
-      test: { label: 'Testauksessa', bg: '#FDF0D5', fg: '#6B4200' },
-      draft: { label: 'Luonnos', bg: '#ECEFED', fg: '#3D4A44' }
-    };
-    const f = this.state.filter;
-    const defs = [['all', 'Kaikki'], ['prod', 'Tuotannossa'], ['test', 'Testauksessa'], ['draft', 'Luonnos']];
+    const colNames = { edgy: 'EDGY skills', suite: 'Agent-suite' };
+    const f = this.state.collection;
+    const defs = [['all', 'All collections · 8'], ['edgy', 'EDGY skills · 6'], ['suite', 'Agent-suite · 2']];
     const filters = defs.map(([id, label]) => {
       const on = f === id;
       return {
         label,
         pressed: on ? 'true' : 'false',
-        pick: () => this.setState({ filter: id }),
+        pick: () => this.setState({ collection: id }),
         style: 'height: 44px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; ' +
           (on ? 'background: #0E3B2A; color: #FFFFFF; border: 1px solid #0E3B2A' : 'background: #FFFFFF; color: #2E4A3D; border: 1px solid #C9D8CF')
       };
     });
-    const agents = all.filter((a) => f === 'all' || a.key === f).map((a) => {
-      const s = statusMap[a.key];
-      return {
-        ...a,
-        status: s.label,
-        badgeStyle: 'flex: none; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: ' + s.bg + '; color: ' + s.fg,
-        stageLabel: a.stage + '/5 · ' + stageNames[a.stage - 1],
-        steps: [1, 2, 3, 4, 5].map((i) => ({ style: 'display: block; height: 6px; border-radius: 3px; background: ' + (i <= a.stage ? accent : '#DCE7E0') }))
-      };
-    });
-    return { accent, filters, agents };
+    const skills = all.filter((s) => f === 'all' || s.col === f).map((s) => ({
+      ...s,
+      collection: colNames[s.col],
+      agents: s.agents.map((a) => names[a]),
+      hasRequires: Boolean(s.requires),
+      requires: s.requires || ''
+    }));
+    return { accent, filters, skills };
   }
 }
 </script>
