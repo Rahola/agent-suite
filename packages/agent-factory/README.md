@@ -1,227 +1,227 @@
 # agent-factory
 
-Rakentaa Agent Specistä testatun agenttipaketin, paketoi sen kontti-imageksi ja ottaa sen käyttöön. Factory on jaettu kolmeen vaiheeseen. Kokonaiskuva ja kohdealustat: [factory/README.md](../../factory/README.md).
+Builds a tested agent bundle from an Agent Spec, packages it as a container image and deploys it. The factory is split into three stages. Overall picture and target platforms: [factory/README.md](../../factory/README.md).
 
-| Vaihe | Komento | Tuotos | Tila |
+| Stage | Command | Output | Status |
 |---|---|---|---|
-| 1. Agentin teko | `agent-factory catalog`, `agent-factory build` | Työkaluluettelo ja agenttipaketti (hakemisto) | Toteutettu |
-| 2. Kontitus | `agent-factory image` | Kontin rakennuskonteksti ja image | Toteutettu |
-| 3. Käyttöönotto | `agent-factory deploy`, `agent-factory smoke` | Ajossa oleva, todennettu agentti | Toteutettu: Docker Compose ja Google Cloud Run (Terraform) |
-| Julkaisun todisteet | `agent-factory sbom`, `keygen`, `attest`, `verify-attestation` | Sisältöluettelo ja allekirjoitettu attestaatio | Toteutettu |
-| Rekisteri ja portaali | `agent-factory registry add / list / remove / portal` | Luettelo ajossa olevista agenteista ja portaalisivu | Toteutettu |
-| Agenttifarmi | `agent-factory farm render / check` | Useampi agentti yhdellä palvelimella Cloudflare Tunnelin ja Accessin takana | Toteutettu |
+| 1. Building the agent | `agent-factory catalog`, `agent-factory build` | Tool catalog and agent bundle (a directory) | Implemented |
+| 2. Containerisation | `agent-factory image` | Container build context and image | Implemented |
+| 3. Deployment | `agent-factory deploy`, `agent-factory smoke` | A running, verified agent | Implemented: Docker Compose and Google Cloud Run (Terraform) |
+| Release evidence | `agent-factory sbom`, `keygen`, `attest`, `verify-attestation` | Bill of materials and a signed attestation | Implemented |
+| Registry and portal | `agent-factory registry add / list / remove / portal` | A list of running agents and a portal page | Implemented |
+| Agent farm | `agent-factory farm render / check` | Several agents on one server behind Cloudflare Tunnel and Access | Implemented |
 
-Riippuu paketeista `agent-spec` ja `agent-testsuite`. Ajoympäristöä se ei tuo, vaan lataa sen sovittimen nimellä.
+Depends on `agent-spec` and `agent-testsuite`. It does not import the runtime, but loads its adapter by name.
 
-## Pika-aloitus
+## Quick start
 
 ```bash
-# 1. Tarkista ja testaa spec, kirjoita paketti
+# 1. Check and test the spec, write the bundle
 agent-factory build examples/reference-agent.yaml --out dist/handbook \
   --policy examples/org-policy.yaml --catalog examples/tool-catalog.yaml --tasks examples/reference-tasks.yaml
 
-# 2. Rakenna yhteinen ajoympäristö-image kerran (repon juuressa)
+# 2. Build the shared runtime image once (in the repository root)
 agent-factory runtime-dockerfile > Dockerfile.runtime
 docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
 
-# 3. Rakenna agentin image paketista
+# 3. Build the agent's image from the bundle
 agent-factory image dist/handbook --out dist/handbook-image --build
 
-# 4. Aja kontti testitilassa ja aja sama laatuportti sitä vasten
+# 4. Run the container in test mode and run the same quality gate against it
 docker run --rm -d -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
 AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --policy examples/org-policy.yaml --target http
 ```
 
-## Omat työkalut MCP-palveluina
+## Your own tools as MCP services
 
-Agentin työkalut voivat olla erillisiä MCP-palveluita. Agentin image ei silloin sisällä työkalujen koodia.
+The agent's tools can be separate MCP services. The agent's image then contains no tool code.
 
 ```yaml
 # tools.yaml
 servers:
   - name: docs
     transport: http
-    url_env: DOCS_MCP_URL        # osoite vaihtuu ympäristöittäin, joten se annetaan muuttujan nimellä
-    token_env: DOCS_MCP_TOKEN    # valinnainen bearer-tunniste
-  - name: paikallinen
-    transport: stdio             # palvelin aliprosessina; sopii kehitykseen
+    url_env: DOCS_MCP_URL        # the address changes per environment, so it is given by variable name
+    token_env: DOCS_MCP_TOKEN    # optional bearer token
+  - name: local
+    transport: stdio             # the server as a subprocess; suits development
     command: ["python", "docs_server.py"]
-    pass_env: [DOCS_API_KEY]     # aliprosessi näkee vain nämä muuttujat
+    pass_env: [DOCS_API_KEY]     # the subprocess sees only these variables
 ```
 
 ```bash
-# 1. Työkaluluettelo palvelimien tarjoamista työkaluista (katselmoidaan ja viedään versionhallintaan)
+# 1. A tool catalog from the tools the servers offer (reviewed and committed)
 agent-factory catalog --mcp tools.yaml --name docs-tools --out catalog.yaml
 
-# 2. Paketti: työkalut tulevat MCP-palvelimilta ja kiinnitetään luetteloon
-agent-factory build agent.yaml --out dist/agentti --mcp tools.yaml --catalog catalog.yaml --policy policy.yaml
+# 2. The bundle: the tools come from the MCP servers and are pinned to the catalog
+agent-factory build agent.yaml --out dist/agent --mcp tools.yaml --catalog catalog.yaml --policy policy.yaml
 ```
 
-Toimiva esimerkki: [`examples/mcp/`](../../examples/mcp) (palvelin, työkalukonfiguraatio ja spec).
+A working example: [`examples/mcp/`](../../examples/mcp) (server, tools configuration and spec).
 
-Kolme asiaa, jotka kannattaa tietää:
+Three things worth knowing:
 
-- **Valvonta ei muutu.** Jokainen kutsu tarkistetaan specistä ennen kuin se lähtee palvelimelle. Hylätty kutsu ei koskaan saavu sinne.
-- **Testit eivät kutsu oikeita työkaluja.** Rakennusvaiheen portti ja testitilan skriptatut ajot käyttävät tynkätyökaluja. Oikeita kutsuja tekevät vain oikean mallin ajot.
-- **Työkalut kiinnitetään luetteloon.** Jos palvelin muuttaa myönnetyn työkalun kuvausta tai skeemaa luettelon tekemisen jälkeen, rakennus kieltäytyy ja kontti ei käynnisty. Malli lukee kuvaukset, joten muutettu kuvaus voisi ohjata agenttia. Päivitä luettelo, katselmoi muutos ja rakenna uudelleen.
+- **Enforcement does not change.** Every call is checked against the spec before it goes to the server. A denied call never reaches it.
+- **The tests do not call real tools.** The build stage's gate and the scripted runs of test mode use stub tools. Only runs with a real model make real calls.
+- **Tools are pinned to the catalog.** If a server changes a granted tool's description or schema after the catalog was made, the build is refused and the container does not start. The model reads the descriptions, so a changed description could steer the agent. Update the catalog, review the change and rebuild.
 
-Stdio-palvelin toimii rakennuksessa ja kehityksessä. Kontissa ajettavalle agentille käytä HTTP-palvelinta, koska stdio-palvelimen koodin pitäisi muuten olla imagessa.
+A stdio server works for building and development. For an agent running in a container, use an HTTP server, because otherwise the stdio server's code would have to be in the image.
 
-## Vaihe 1: agenttipaketti
+## Stage 1: agent bundle
 
-`agent-factory build` ei kirjoita mitään, ellei kaikki mene läpi:
+`agent-factory build` writes nothing unless everything passes:
 
-1. Spec, policy, työkaluluettelo ja tehtävätiedosto ovat kelvollisia.
-2. Spec täyttää policyn ja työkaluluettelon (sama tarkistus kuin `agent-suite lint`).
-3. Agentti läpäisee valvontatestit sellaisena kuin ajoympäristö sen tarjoilee.
+1. The spec, the policy, the tool catalog and the tasks file are valid.
+2. The spec meets the policy and the tool catalog (the same check as `agent-suite lint`).
+3. The agent passes the harness tests as the runtime serves it.
 
-Jos jokin kaatuu, komento kertoo syyt ja palauttaa virhekoodin.
+If something fails, the command tells why and returns an error code.
 
-Paketin sisältö:
+Contents of the bundle:
 
-| Tiedosto | Sisältö |
+| File | Contents |
 |---|---|
-| `agent.yaml` | Spec |
-| `policy.yaml`, `catalog.yaml`, `tasks.yaml` | Mitä vasten spec tarkistettiin ja millä se mitataan (jos annettu) |
-| `report.json`, `report.md` | Laatuportin raportti |
-| `bundle.json` | Manifesti: jokaisen tiedoston tiiviste, paketin tiiviste, ajoympäristö, portin tulos |
+| `agent.yaml` | The spec |
+| `policy.yaml`, `catalog.yaml`, `tasks.yaml` | What the spec was checked against and what it is measured with (if given) |
+| `report.json`, `report.md` | The quality gate's report |
+| `bundle.json` | Manifest: the digest of every file, the bundle's digest, the runtime, the gate result |
 
-Paketti on toistettava: sama syöte tuottaa saman tiivisteen. Siinä ei ole aikaleimoja.
+The bundle is reproducible: the same input produces the same digest. It has no timestamps.
 
-`agent-factory verify dist/handbook` tarkistaa, että paketti on koskematon ja läpäissyt porttinsa. Muutettu, lisätty tai puuttuva tiedosto kaataa tarkistuksen.
+`agent-factory verify dist/handbook` checks that the bundle is intact and passed its gate. A changed, added or missing file fails the check.
 
-Manifesti kertoo myös, mitä portti **ei** kattanut: manuaaliset kontrollit, jotka odottavat ihmistä, ja sen, ettei mallin käytöstä ole testattu. Läpäisty portti ei ole valmis julkaisu.
+The manifest also says what the gate did **not** cover: manual controls waiting for a person, and the fact that the model's behaviour has not been tested. A passed gate is not a finished release.
 
-## Vaihe 2: kontti-image
+## Stage 2: container image
 
-Image on kaksikerroksinen:
+The image has two layers:
 
-| Kerros | Sisältö | Rakennetaan |
+| Layer | Contents | Built |
 |---|---|---|
-| Ajoympäristö (`agentsuite-runtime`) | Python, agenttisilmukka, valvonta, mallisovittimet, HTTP-palvelin | Kerran, ja uudelleen tietoturvapäivityksissä |
-| Agentti | Agenttipaketti hakemistossa `/agent` | Jokaiselle agentille ja versiolle |
+| Runtime (`agentsuite-runtime`) | Python, the agent loop, enforcement, model adapters, HTTP server | Once, and again on security updates |
+| Agent | The agent bundle in the directory `/agent` | For every agent and version |
 
-`agent-factory image` tarkistaa paketin ja kirjoittaa rakennuskontekstin: `Dockerfile` ja paketin kopio. Specin ja policyn vapaat tekstikentät (esim. omistaja) suojataan ennen kuin ne päätyvät Dockerfileen, ja rivinvaihdon tai muun ohjausmerkin sisältävä arvo hylätään. Valitsin `--build` ajaa myös `docker build`. Imageen tulevat tunnisteet (labels) paketin ja specin tiivisteistä sekä policysta, joten ajossa olevasta kontista näkee, mistä se on rakennettu.
+`agent-factory image` checks the bundle and writes the build context: a `Dockerfile` and a copy of the bundle. Free-text fields of the spec and the policy (e.g. the owner) are escaped before they end up in the Dockerfile, and a value containing a line break or another control character is rejected. The option `--build` also runs `docker build`. The image gets labels from the bundle and spec digests and the policy, so a running container shows what it was built from.
 
-Kontti ajetaan käyttäjänä 10001, ei rootina.
+The container runs as user 10001, not as root.
 
-**Yritysverkon välityspalvelin:** jos verkossasi on TLS-liikennettä avaava välityspalvelin, anna sen varmenne ajoympäristön rakennukselle salaisuutena. Se ei tallennu imageen:
+**Corporate proxy:** if your network has a proxy that opens TLS traffic, give its certificate to the runtime build as a secret. It is not stored in the image:
 
 ```bash
-docker build --secret id=pip_ca,src=/polku/ca.crt -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
+docker build --secret id=pip_ca,src=/path/ca.crt -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
 ```
 
-## Vaihe 3: käyttöönotto
+## Stage 3: deployment
 
 ```bash
 agent-factory deploy dist/handbook --target compose --out deploy/handbook \
   --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY
 
 cd deploy/handbook
-cp .env.example .env          # täytä AGENT_TOKEN ja MISTRAL_API_KEY
+cp .env.example .env          # fill in AGENT_TOKEN and MISTRAL_API_KEY
 docker compose up -d
-agent-factory smoke .         # lukee tunnisteen ympäristömuuttujasta AGENT_TOKEN
+agent-factory smoke .         # reads the token from the environment variable AGENT_TOKEN
 ```
 
-`deploy` kirjoittaa:
+`deploy` writes:
 
-| Tiedosto | Sisältö |
+| File | Contents |
 |---|---|
-| `compose.yaml` | Agentin palvelu lukittuna: vain luku -tiedostojärjestelmä, ei Linux-oikeuksia, ei pääkäyttäjää, muisti- ja suoritinrajat, elossaolotarkistus |
-| `.env.example` | Täytettävät arvot. `.env` on `.gitignore`ssa. |
-| `deployment.json` | Alustaneutraali käyttöönottokuvaus: image, paketin tiiviste, malli, portti |
+| `compose.yaml` | The agent's service locked down: read-only file system, no Linux capabilities, no root user, memory and CPU limits, health check |
+| `.env.example` | The values to fill in. `.env` is in `.gitignore`. |
+| `deployment.json` | The platform-neutral deployment description: image, bundle digest, model, port |
 
-Oletukset ovat varovaisia: portti julkaistaan vain omalle koneelle (`--bind 127.0.0.1`), kutsuilta vaaditaan tunniste, eikä testitilaa voi kytkeä käyttöönottoon. `--bind 0.0.0.0` ja `--no-token` toimivat, mutta komento varoittaa niistä.
+The defaults are cautious: the port is published only on the local machine (`--bind 127.0.0.1`), callers must send a token, and test mode cannot be enabled in a deployment. `--bind 0.0.0.0` and `--no-token` work, but the command warns about them.
 
-Tunnukset annetaan nimellä (`--pass-env NIMI`), ja arvot ovat vain `.env`-tiedostossa. MCP-palvelimen osoite annetaan samalla tavalla, esim. `--pass-env DOCS_MCP_URL`.
+Credentials are given by name (`--pass-env NAME`), and the values are only in the `.env` file. An MCP server's address is given the same way, e.g. `--pass-env DOCS_MCP_URL`.
 
-`agent-factory smoke` tarkistaa ajossa olevasta agentista:
+`agent-factory smoke` checks that the running agent:
 
-- vastaa ja on oikea agentti
-- ajaa juuri sen paketin, joka rakennettiin ja testattiin (tiiviste)
-- käyttää oikeaa mallia
-- testitila on pois päältä
-- ei vastaa ilman tunnistetta, jos tunniste vaaditaan
+- answers and is the right agent
+- runs exactly the bundle that was built and tested (digest)
+- uses the right model
+- has test mode off
+- does not answer without a token, if a token is required
 
-`--task "kysymys"` lähettää lisäksi yhden oikean tehtävän ja vaatii vastauksen. Se kutsuu mallia.
+`--task "question"` also sends one real task and requires an answer. It calls the model.
 
-Käytöstestit ajossa olevaa agenttia vasten sen omalla mallilla:
+Behaviour tests against the running agent with its own model:
 
 ```bash
 AGENT_URL=http://localhost:8080 agent-suite test dist/handbook/agent.yaml --target http \
-  --model deployed --domain tasks --tasks tehtavat.yaml
+  --model deployed --domain tasks --tasks tasks.yaml
 ```
 
-Nämä ajot kutsuvat agentin oikeita työkaluja, joten aja ne testi- tai staging-ympäristöä vasten.
+These runs call the agent's real tools, so run them against a test or staging environment.
 
 ### Google Cloud Run
 
 ```bash
-# Image rekisteriin ja tiiviste talteen
-docker tag handbook-assistant:0.1.0 europe-north1-docker.pkg.dev/PROJEKTI/agents/handbook-assistant:0.1.0
-docker push europe-north1-docker.pkg.dev/PROJEKTI/agents/handbook-assistant:0.1.0
-IMAGE=$(docker inspect --format '{{index .RepoDigests 0}}' europe-north1-docker.pkg.dev/PROJEKTI/agents/handbook-assistant:0.1.0)
+# The image to the registry and its digest
+docker tag handbook-assistant:0.1.0 europe-north1-docker.pkg.dev/PROJECT/agents/handbook-assistant:0.1.0
+docker push europe-north1-docker.pkg.dev/PROJECT/agents/handbook-assistant:0.1.0
+IMAGE=$(docker inspect --format '{{index .RepoDigests 0}}' europe-north1-docker.pkg.dev/PROJECT/agents/handbook-assistant:0.1.0)
 
-# Tunnukset Secret Manageriin (arvo ei koskaan kulje Terraformin kautta)
+# Credentials to Secret Manager (the value never passes through Terraform)
 printf %s "$MISTRAL_API_KEY" | gcloud secrets create mistral-key --data-file=-
 
 agent-factory deploy dist/handbook --target cloudrun --out deploy/handbook-cr \
-  --project PROJEKTI --region europe-north1 --image "$IMAGE" \
+  --project PROJECT --region europe-north1 --image "$IMAGE" \
   --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY --secret MISTRAL_API_KEY=mistral-key \
-  --invoker group:ai-tiimi@example.com
+  --invoker group:ai-team@example.com
 
 cd deploy/handbook-cr && terraform init && terraform apply
 AGENT_TOKEN=$(gcloud auth print-identity-token) agent-factory smoke . --url "$(terraform output -raw url)"
 ```
 
-`deploy` kirjoittaa Terraform-juuren (`main.tf`) ja kopion moduulista (`modules/cloud-run/`). Moduuli luo:
+`deploy` writes a Terraform root (`main.tf`) and a copy of the module (`modules/cloud-run/`). The module creates:
 
-| Resurssi | Mitä |
+| Resource | What |
 |---|---|
-| Palvelutili | Agentin oma identiteetti. Ei oikeuksia muuhun kuin omiin salaisuuksiinsa. |
-| Salaisuuksien lukuoikeus | Vain `--pass-env`-muuttujien salaisuuksiin |
-| Cloud Run -palvelu | Image tiivisteellä, malli `AGENT_MODEL`-muuttujassa, salaisuudet Secret Managerista, elossaolotarkistus, instanssien ylä- ja alaraja |
-| Kutsuoikeudet | Vain `--invoker`-jäsenille. Julkinen pääsy (`allUsers`) on estetty. |
+| Service account | The agent's own identity. No rights to anything but its own secrets. |
+| Read access to secrets | Only to the secrets of the `--pass-env` variables |
+| Cloud Run service | Image by digest, the model in `AGENT_MODEL`, secrets from Secret Manager, health check, upper and lower limits for instances |
+| Invoke rights | Only for the `--invoker` members. Public access (`allUsers`) is blocked. |
 
-Erot Compose-kohteeseen:
+Differences from the Compose target:
 
-- **Kutsuja tunnistetaan Googlen identiteetillä**, ei jaetulla tunnisteella. `--no-token` ei ole käytettävissä.
-- **Liikenne oletuksena vain sisäverkosta ja kuormantasaajan kautta** (`--ingress internal-and-lb`). Vaihtoehdot: `internal`, `all`.
-- **Image pitää kiinnittää tiivisteellä** (`…@sha256:…`), muuten käyttöönotto hylätään.
-- **Savutesti tarvitsee osoitteen** (`--url`) ja identiteettitunnisteen muuttujassa `AGENT_TOKEN`.
+- **The caller is authenticated with a Google identity**, not a shared token. `--no-token` is not available.
+- **By default, traffic only from the internal network and through a load balancer** (`--ingress internal-and-lb`). Alternatives: `internal`, `all`.
+- **The image must be pinned by digest** (`…@sha256:…`), otherwise the deployment is rejected.
+- **The smoke test needs the address** (`--url`) and an identity token in the variable `AGENT_TOKEN`.
 
-Moduuli on validoitu Google-providerin skeemaa vasten (`terraform validate`, myös CI:ssä). Sitä ei ole ajettu oikeaa projektia vasten.
+The module is validated against the Google provider's schema (`terraform validate`, also in CI). It has not been run against a real project.
 
-## Agenttifarmi
+## Agent farm
 
-Farmi on joukko toisistaan riippumattomia agentteja yhdellä palvelimella saman domainin alla. Ne jakavat palvelimen, Cloudflare Tunnelin, kirjautumisen ja portaalin. Agentit eivät kutsu toisiaan. Päätös ja perustelut: [ADR 0014](../../docs/adr/0014-agenttifarmi-cloudflaren-takana.md).
+A farm is a set of independent agents on one server under the same domain. They share the server, the Cloudflare Tunnel, the sign-in and the portal. The agents do not call each other. Decision and reasons: [ADR 0014](../../docs/adr/0014-agent-farm-behind-cloudflare.md). Setup step by step: [server setup](../../docs/server-setup.md).
 
 ```mermaid
 flowchart LR
-    user[Käyttäjä] --> access[Cloudflare Access] --> cf[cloudflared]
-    subgraph host[Palvelin: ei avoimia portteja]
+    user[User] --> access[Cloudflare Access] --> cf[cloudflared]
+    subgraph host[Server: no open ports]
         cf --> portal[portal]
-        cf --> a1[agentti 1]
-        cf --> a2[agentti 2]
-        a1 & a2 -.-> ollama[(Ollama, valinnainen)]
-        timer[systemd-ajastin: farm check] -->|127.0.0.1| a1 & a2
+        cf --> a1[agent 1]
+        cf --> a2[agent 2]
+        a1 & a2 -.-> ollama[(Ollama, optional)]
+        timer[systemd timer: farm check] -->|127.0.0.1| a1 & a2
         timer --> portal
     end
 ```
 
-Farmi kuvataan tiedostolla; malli: [examples/farm.example.yaml](../../examples/farm.example.yaml).
+A farm is described in a file; template: [examples/farm.example.yaml](../../examples/farm.example.yaml).
 
 ```yaml
 name: home
 domain: example.dev
 cloudflare:
-  account_id: <32 merkkiä>
-  zone_id: <32 merkkiä>
-  team_name: <tiimi>            # <tiimi>.cloudflareaccess.com
-  allow: [you@example.com]       # ketkä pääsevät sisään; ei voi olla tyhjä
+  account_id: <32 characters>
+  zone_id: <32 characters>
+  team_name: <team>             # <team>.cloudflareaccess.com
+  allow: [you@example.com]       # who may sign in; cannot be empty
 portal: {hostname: agents, title: Agents}
-ollama: {gpu: true}              # valinnainen: Ollama farmin sisällä; tai {url: http://host.docker.internal:11434}
-public_key: keys/signing.pub     # valinnainen: jokainen agentti tarvitsee attestaation
+ollama: {gpu: true}              # optional: Ollama inside the farm; or {url: http://host.docker.internal:11434}
+public_key: keys/signing.pub     # optional: every agent then needs an attestation
 agents:
   - bundle: dist/handbook
     hostname: handbook           # https://handbook.example.dev
@@ -240,128 +240,129 @@ cd ..
 cp .env.example .env && chmod 600 .env   # TUNNEL_TOKEN = terraform -chdir=cloudflare output -raw tunnel_token
 docker compose up -d
 set -a; . ./.env; set +a
-agent-factory farm check .               # tarkistaa agentit ja päivittää portaalin
+agent-factory farm check .               # checks the agents and refreshes the portal
 
-# Tarkistus tunnin välein (käyttäjän systemd, ei rootia)
+# Check every hour (user-level systemd, no root)
 mkdir -p ~/.config/systemd/user && cp systemd/* ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now agent-farm-home-check.timer
-loginctl enable-linger "$USER"           # ajastin toimii myös uloskirjautuneena
+loginctl enable-linger "$USER"           # the timer also runs while you are logged out
 ```
 
-| Hakemistossa | Sisältö |
+| In the directory | Contents |
 |---|---|
-| `compose.yaml` | Agentit, `portal` (Caddy, staattinen sivu), `cloudflared` ja valinnaisesti `ollama` |
-| `.env.example` | `TUNNEL_TOKEN`, agenttien tokenit (`AGENT_TOKEN_<AGENTTI>`) ja tunnukset nimellä |
-| `agents/<agentti>/deployment.json` | Käyttöönottokuvaus; `smoke` ja rekisteri lukevat sen |
-| `cloudflare/` | Terraform-juuri ja moduuli `cloudflare-tunnel`: tunneli, DNS-tietueet, Access-sovellukset ja -sääntö |
-| `systemd/` | Palvelu ja ajastin, jotka ajavat `farm check` -komennon |
-| `registry/`, `portal/` | Rekisteri ja portaalisivu; eivät kuulu versionhallintaan |
+| `compose.yaml` | The agents, `portal` (Caddy, a static page), `cloudflared` and optionally `ollama` |
+| `.env.example` | `TUNNEL_TOKEN`, the agents' tokens (`AGENT_TOKEN_<AGENT>`) and credentials by name |
+| `agents/<agent>/deployment.json` | The deployment description; read by `smoke` and the registry |
+| `cloudflare/` | Terraform root and the module `cloudflare-tunnel`: tunnel, DNS records, Access applications and policy |
+| `systemd/` | A service and a timer that run `farm check` |
+| `registry/`, `portal/` | The registry and the portal page; not committed |
 
-**Tietoturva:**
+**Security:**
 
-- Palvelimella ei julkaista porttia ulospäin. Agentit kuuntelevat lisäksi osoitteessa `127.0.0.1` tarkistusta varten.
-- Jokainen osoite (portaali ja agentit) on oma Access-sovelluksensa, ja `cloudflared` hylkää pyynnön, jossa ei ole sen sovelluksen Access-tunnistetta. Reitti ei siis aukea julkiseksi, vaikka Accessin tai DNS:n asetuksia muutettaisiin käsin.
-- Agentit vaativat lisäksi omat tokeninsa.
-- Kaikki kontit ajetaan lukittuina (vain luku, ei Linux-kyvykkyyksiä); Ollama tarvitsee kirjoitettavan levyn malleille.
-- Terraformin tila sisältää tunnelin tokenin: pidä se poissa versionhallinnasta ja varmuuskopioi se.
+- No port is published outwards on the server. The agents also listen on `127.0.0.1` for the checks.
+- Every address (the portal and the agents) is its own Access application, and `cloudflared` denies a request that does not carry that application's Access token. A route therefore does not open to the public even if the Access or DNS settings are changed by hand.
+- The agents also require their own tokens.
+- All containers run locked down (read-only, no Linux capabilities); Ollama needs a writable disk for its models.
+- The Terraform state contains the tunnel token: keep it out of version control and back it up.
 
-Agentin rajapintaa kutsutaan komentoriviltä kirjautuneena: `cloudflared access login https://handbook.example.dev`, sitten `cloudflared access curl https://handbook.example.dev/run -H "Authorization: Bearer ..." -d '{"task": "..."}'`.
+The agent's API is called from the command line while signed in: `cloudflared access login https://handbook.example.dev`, then `cloudflared access curl https://handbook.example.dev/run -H "Authorization: Bearer ..." -d '{"task": "..."}'`.
 
-Farmitiedosto ja renderöity hakemisto kuuluvat omaan asennusrepoosi, eivät tähän repoon: ne sisältävät tilisi tunnisteet ja domainin.
+The farm file and the rendered directory belong in your own installation repository, not in this one: they contain your account's ids and your domain.
 
-## Rekisteri ja portaali
+## Registry and portal
 
-Rekisteri kertoo, mitä agentteja on ajossa, ja portaali näyttää sen sivuna.
+The registry tells which agents are running, and the portal shows it as a page.
 
 ```bash
-# Lisää agentti käyttöönottokuvauksesta ja tarkista samalla ajossa oleva agentti
+# Add an agent from its deployment description and check the running agent at the same time
 AGENT_TOKEN=... agent-factory registry add deploy/handbook --registry registry/
 agent-factory registry add deploy/handbook-cr --registry registry/ --url https://... # Cloud Run
 agent-factory registry list --registry registry/
-agent-factory registry portal --registry registry/ --out portal/index.html --title "Agentit"
+agent-factory registry portal --registry registry/ --out portal/index.html --title "Agents"
 ```
 
-| Tila | Merkitys |
+| State | Meaning |
 |---|---|
-| `verified` | Ajossa oleva agentti täsmäsi tarkistushetkellä: oikea paketti, oikea malli, testitila pois, tunnistautuminen vaaditaan |
-| `failed` | Tarkistus löysi poikkeaman; syyt näkyvät merkinnässä ja portaalissa |
-| `unverified` | Lisätty ilman tarkistusta (`--no-check`) |
+| `verified` | The running agent matched at the time of the check: the right bundle, the right model, test mode off, authentication required |
+| `failed` | The check found a deviation; the reasons show in the entry and the portal |
+| `unverified` | Added without a check (`--no-check`) |
 
-Merkintä tallentuu tiedostoon `registry/agents/<agentti>@<kohde>.json`, joten sama agentti voi olla rekisterissä usealla kohteella.
+The entry is stored in `registry/agents/<agent>@<target>.json`, so the same agent can be in the registry with several targets.
 
-Portaali on yksi staattinen HTML-sivu ilman JavaScriptiä. Se näyttää jokaisesta agentista kuvauksen, omistajan, kohteen ja osoitteen, mallin, työkalut (ja mitkä vaativat hyväksynnän), rajaukset, budjetit, policyn, portin tuloksen, avoimet manuaaliset kontrollit, sen onko käytös testattu oikealla mallilla, paketin tiivisteen ja allekirjoituksen. Sivun voi julkaista minkä tahansa yhdyskäytävän takana.
+The portal is a single static HTML page without JavaScript. For every agent it shows the description, owner, target and address, model, tools (and which need approval), exclusions, budgets, policy, gate result, open manual controls, whether the behaviour was tested on a real model, the bundle digest and the signature. The page can be published behind any gateway.
 
-## Allekirjoitus ja sisältöluettelo
+## Signing and bill of materials
 
 ```bash
-agent-factory keygen --out keys/                      # Ed25519-avainpari; yksityinen avain tilassa 600
+agent-factory keygen --out keys/                      # Ed25519 key pair; the private key in mode 600
 agent-factory sbom handbook-assistant:0.1.0 --out dist/sbom.json
 agent-factory attest handbook-assistant:0.1.0 --bundle dist/handbook --key keys/signing.key \
   --sbom dist/sbom.json --out dist/attestation.json
 agent-factory verify-attestation dist/attestation.json --public-key keys/signing.pub \
   --bundle dist/handbook --image handbook-assistant:0.1.0 --local
 
-# Käyttöönotto vain, jos attestaatio kattaa paketin ja imagen
+# Deploy only if the attestation covers the bundle and the image
 agent-factory deploy dist/handbook --target compose --out deploy/handbook --model ... \
   --attestation dist/attestation.json --public-key keys/signing.pub
 ```
 
-| Tiedosto | Muoto | Sisältö |
+| File | Format | Contents |
 |---|---|---|
-| `sbom.json` | CycloneDX 1.5 | Imagen Debian- ja Python-paketit versioineen |
-| `attestation.json` | in-toto Statement v1 DSSE-kuoressa, Ed25519 | Imagen tiivisteet; paketin tiiviste, spec, policy, portin tulos ja SBOM:n tiiviste |
+| `sbom.json` | CycloneDX 1.5 | The image's Debian and Python packages with versions |
+| `attestation.json` | in-toto Statement v1 in a DSSE envelope, Ed25519 | The image's digests; the bundle digest, spec, policy, gate result and the SBOM's digest |
 
-Käyttöönotto, jolle annetaan attestaatio, tarkistaa allekirjoituksen, sen että attestaatio koskee juuri tätä pakettia, ja imagen: tiivisteellä kiinnitetyn imagen pitää olla attestaation aiheena, ja Compose-kohteessa paikallisen imagen tiivisteen pitää täsmätä. Muuten käyttöönottoa ei kirjoiteta.
+A deployment given an attestation checks the signature, that the attestation is for exactly this bundle, and the image: an image pinned by digest must be a subject of the attestation, and on the Compose target the local image's digest must match. Otherwise the deployment is not written.
 
-Cloud Runissa käytetään rekisteritiivistettä, joten tee attestaatio pushauksen jälkeen, jolloin rekisteritiiviste on sen aiheena. Järjestys: rakenna → pushaa → attestoi → ota käyttöön.
+Cloud Run uses the registry digest, so make the attestation after the push, which makes the registry digest its subject. Order: build → push → attest → deploy.
 
-Cloud Run -käyttöönotto varoittaa `domain:`-kutsujista (koko domainin tilit) ja `--ingress all` -asetuksesta (liikenne internetistä; kutsuoikeus vaaditaan silti).
+A Cloud Run deployment warns about `domain:` callers (every account of the domain) and about `--ingress all` (traffic from the internet; invoke rights are still required).
 
-## Kontin rajapinta
+## The container's API
 
-| Polku | Kuvaus |
+| Path | Description |
 |---|---|
-| `GET /healthz` | Elossaolotarkistus |
-| `GET /agent` | Agentin kortti: nimi, tarkoitus, myönnetyt työkalut, budjetit, paketin tiiviste, policy, malli |
+| `GET /healthz` | Health check |
+| `GET /agent` | The agent's card: name, purpose, granted tools, budgets, bundle digest, policy, model |
 | `POST /run` | `{"task": "..."}` → `{"output": "...", "trace": {...}}` |
-| `GET /tools` | Ajoympäristön työkalut. Vain testitilassa. |
+| `GET /tools` | The runtime's tools. Only in test mode. |
 
-| Ympäristömuuttuja | Merkitys |
+| Environment variable | Meaning |
 |---|---|
-| `AGENT_MODEL` | Malli muodossa `profiili:malli`, tai pelkkä profiili, jolloin taso tulee specistä. Tunnukset profiilin ympäristömuuttujista (esim. `MISTRAL_API_KEY`). |
-| `AGENT_PROVIDERS` | Polku omaan profiilitiedostoon |
-| `AGENT_TOKEN` | Jos asetettu, kutsuilta vaaditaan `Authorization: Bearer <token>` |
-| `AGENT_TEST_MODE` | `1` sallii testisuiten korvata mallin skriptillä ja avaa `/tools`-polun |
-| `PORT` | Kuunneltava portti (oletus 8080) |
+| `AGENT_MODEL` | The model as `profile:model`, or a profile alone, in which case the tier comes from the spec. Credentials from the profile's environment variables (e.g. `MISTRAL_API_KEY`). |
+| `AGENT_PROVIDERS` | Path to your own profiles file |
+| `AGENT_TOKEN` | If set, callers must send `Authorization: Bearer <token>` |
+| `AGENT_TEST_MODE` | `1` lets the test suite replace the model with a script and opens the `/tools` path |
+| `OLLAMA_HOST` | Where Ollama answers, e.g. `ollama:11434` (for the built-in `ollama` profile) |
+| `PORT` | The port to listen on (default 8080) |
 
-Kontti tarkistaa paketin käynnistyessään ja kieltäytyy käynnistymästä, jos pakettia on muutettu rakennuksen jälkeen tai se ei läpäissyt porttiaan. Myös ylimääräinen tiedosto lasketaan muutokseksi, joten älä liitä (bind mount) mitään hakemistoon `/agent`.
+The container checks the bundle when it starts and refuses to start if the bundle was changed after the build or did not pass its gate. An extra file also counts as a change, so do not bind-mount anything into `/agent`.
 
-### Tietoturvahuomiot
+### Security notes
 
-- **Palvelimessa ei ole käyttäjähallintaa eikä TLS:ää.** Se on tarkoitettu yhdyskäytävän taakse tai yksityiseen verkkoon. `AGENT_TOKEN` on yksi jaettu salaisuus, ei käyttäjäkohtainen tunnistautuminen.
-- **Testitila pois tuotannossa.** Testitilassa kutsuja voi korvata mallin skriptillä. Skriptattu ajo käyttää tynkätyökaluja eikä pääse oikeisiin työkaluihin, mutta testitila paljastaa koko työkalulistan ja sen, miten valvonta päättää. Kortti (`/agent`) näyttää, onko testitila päällä, ja `agent-factory smoke` hylkää käyttöönoton, jossa se on.
-- **Sama image testiin ja tuotantoon.** Ero on vain ympäristömuuttujissa, joten testattu image on se, joka julkaistaan.
+- **The server has no user management and no TLS.** It is meant to be behind a gateway or on a private network. `AGENT_TOKEN` is one shared secret, not per-user authentication.
+- **Test mode off in production.** In test mode a caller can replace the model with a script. A scripted run uses stub tools and cannot reach real tools, but test mode reveals the whole tool list and how enforcement decides. The card (`/agent`) shows whether test mode is on, and `agent-factory smoke` rejects a deployment where it is.
+- **The same image for test and production.** The difference is only in environment variables, so the tested image is the one that is released.
 
-## Toisen ajoympäristön tuki
+## Support for another runtime
 
-Factory lataa ajoympäristön sovittimen nimellä (`--adapter`, oletus `agent_runtime.adapter`). Sovitin on moduuli, jossa on:
+The factory loads the runtime's adapter by name (`--adapter`, default `agent_runtime.adapter`). An adapter is a module with:
 
-| Nimi | Tarkoitus |
+| Name | Purpose |
 |---|---|
-| `NAME` | Ajoympäristön nimi manifestiin |
-| `DEFAULT_TOOLS` | Oletustyökalujen viite `moduuli:funktio` |
-| `target(spec, tools_ref)` | Agentti testattavana kohteena, sellaisena kuin se tarjoillaan |
-| `RUNTIME_DOCKERFILE` | Yhteisen ajoympäristö-imagen Dockerfile |
+| `NAME` | The runtime's name for the manifest |
+| `DEFAULT_TOOLS` | Reference to the default tools, `module:function` |
+| `target(spec, tools_ref)` | The agent as a test target, as it is served |
+| `RUNTIME_DOCKERFILE` | The Dockerfile of the shared runtime image |
 
-## Rajoitteet
+## Limitations
 
-- **Kolme käyttöönottokohdetta.** Compose hoitaa vain agentin, ei MCP-palveluita, niiden välistä verkkoa eikä TLS:ää. Farmi tuo TLS:n ja kirjautumisen Cloudflaren kautta, mutta ei MCP-palveluita. Cloud Run- ja Cloudflare-moduuleja ei ole ajettu oikeaa tiliä vasten.
-- **Avaimet ovat tiedostoja.** Rekisterissä julkaistaviin allekirjoituksiin Sigstore/cosign on vakiintunut tapa.
-- **SBOM ei kata staattisesti linkattuja binäärejä.**
-- **SBOM ei ole tavu tavulta toistettava**: sen metatiedoissa on luontiaika. Toistettava ankkuri on paketin tiiviste, ja attestaatio sitoo juuri tämän SBOM-tiedoston tiivisteellään.
-- **Rekisterin tila on hetkellinen**, paitsi farmissa, jossa ajastin tarkistaa agentit tunnin välein. Hälytys epäonnistuneesta tarkistuksesta puuttuu.
-- **Kiinnitys kattaa työkalun kuvauksen ja skeeman, ei toteutusta.** Palvelin voi muuttaa käytöstään muuttamatta kuvausta.
-- **Tynkätyökalut eivät paljasta työkalujen omia vikoja.** Niihin tarvitaan käytöstestit oikealla mallilla.
-- **Rakennus tarvitsee yhteyden MCP-palveluihin.**
-- **Katkennut MCP-yhteys:** jos palvelin käynnistyy uudelleen tai yhteys putoaa, se kutsu epäonnistuu ja seuraava kutsu avaa uuden yhteyden. Epäonnistunutta kutsua ei lähetetä uudelleen, koska työkalukutsu ei välttämättä ole toistettavissa.
-- **Paketin eheystarkistus ei yksin ole allekirjoitus.** Se huomaa vahingossa muutetun paketin. Tahallisen väärentämisen pysäyttää allekirjoitettu attestaatio, kun käyttöönotto vaatii sen.
+- **Three deployment targets.** Compose handles only the agent, not MCP services, the network between them or TLS. The farm brings TLS and sign-in through Cloudflare, but not MCP services. The Cloud Run and Cloudflare modules have not been run against a real account.
+- **The keys are files.** For signatures published in registries, Sigstore/cosign is the established way.
+- **The SBOM does not cover statically linked binaries.**
+- **The SBOM is not byte-for-byte reproducible**: its metadata has the creation time. The reproducible anchor is the bundle digest, and the attestation binds exactly this SBOM file by its digest.
+- **The registry state is momentary**, except in the farm, where the timer checks the agents every hour. An alert on a failed check is missing.
+- **Pinning covers the tool's description and schema, not its implementation.** A server can change its behaviour without changing the description.
+- **Stub tools do not reveal the tools' own faults.** That needs behaviour tests with a real model.
+- **Building needs a connection to the MCP services.**
+- **A broken MCP connection:** if the server restarts or the connection drops, that call fails and the next call opens a new connection. The failed call is not sent again, because a tool call is not necessarily repeatable.
+- **The bundle's integrity check alone is not a signature.** It notices a bundle changed by accident. Deliberate forgery is stopped by a signed attestation, when the deployment requires one.

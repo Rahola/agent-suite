@@ -1,137 +1,137 @@
 # agent-suite
 
-Alustariippumaton tapa **kuvata**, **testata** ja myöhemmin **tuottaa** AI-agentteja.
+A platform-independent way to **describe**, **test**, **build** and **deploy** AI agents.
 
-Repo on monorepo, jossa on kuusi osaa. Ne nojaavat yhteen sopimukseen, ja riippuvuudet kulkevat vain yhteen suuntaan:
+The repository is a monorepo of five packages. They rest on one shared contract, and dependencies go in one direction only:
 
-| Paketti | Mitä se on | Riippuu | Tila |
+| Package | What it is | Depends on | Status |
 |---|---|---|---|
-| [agent-spec](packages/agent-spec/README.md) | Agent Spec (deklaratiivinen kuvaus agentista), organisaation Policy, työkaluluettelo, spec-versioiden vertailu, trace-muoto ja ajoympäristön sopimus | ei mistään | v0.1 toteutettu |
-| [agent-runtime](packages/agent-runtime/README.md) | Referenssiagentti: käsin kirjoitettu silmukka ilman kehystä ja specin valvonta | agent-spec | Toteutettu |
-| [agent-providers](packages/agent-providers/README.md) | Mallisovittimet: API-avain (Claude, OpenAI, Mistral), paikallinen Ollama ja tilaukset komentorivisillan kautta | agent-spec | Toteutettu; ks. alla, mitä on ajettu oikeasti |
-| [agent-testsuite](packages/agent-testsuite/README.md) | Johtaa testit specistä, ajaa ne agenttia vasten ja antaa korjaussuositukset; vertaa malleja | agent-spec (valinnaisesti agent-providers) | Valvontatestit (2 aluetta) ja mallien vertailu (4 aluetta) toteutettu |
-| [agent-factory](packages/agent-factory/README.md) | Rakentaa specistä testatun agenttipaketin ja kontti-imagen, allekirjoittaa julkaisun, ottaa sen käyttöön ja pitää rekisteriä ajossa olevista agenteista ([kokonaissuunnitelma](factory/README.md)) | agent-spec, agent-testsuite | Toteutettu; kohteina Docker Compose, agenttifarmi Cloudflaren takana ja Google Cloud Run |
+| [agent-spec](packages/agent-spec/README.md) | Agent Spec (a declarative description of an agent), organisation Policy, tool catalog, comparison of spec versions, trace format and the runtime contract | nothing | v0.1 implemented |
+| [agent-runtime](packages/agent-runtime/README.md) | The reference agent: a hand-written loop without a framework, and enforcement of the spec | agent-spec | Implemented |
+| [agent-providers](packages/agent-providers/README.md) | Model adapters: API key (Claude, OpenAI, Mistral), local Ollama and subscriptions through a command-line bridge | agent-spec | Implemented; see below what has been run for real |
+| [agent-testsuite](packages/agent-testsuite/README.md) | Derives tests from the spec, runs them against an agent and gives fix recommendations; compares models | agent-spec (optionally agent-providers) | Harness tests (2 domains) and model comparison (4 domains) implemented |
+| [agent-factory](packages/agent-factory/README.md) | Builds a tested agent bundle and container image from a spec, signs the release, deploys it and keeps a registry of running agents ([overall plan](factory/README.md)) | agent-spec, agent-testsuite | Implemented; targets Docker Compose, an agent farm behind Cloudflare and Google Cloud Run |
 
-Test suite ei riipu referenssiagentista. Se testaa minkä tahansa agentin specin ja tracen perusteella. Rajat valvotaan testillä (`tests/test_architecture.py`), ja perustelu on kirjattu [ADR 0003:een](docs/adr/0003-monorepo-ja-pakettirajat.md).
+The test suite does not depend on the reference agent. It tests any agent based on its spec and trace. The boundaries are enforced by a test (`tests/test_architecture.py`), and the reasoning is recorded in [ADR 0003](docs/adr/0003-monorepo-and-package-boundaries.md).
 
-## Koko ketju
+## The whole chain
 
 ```mermaid
 flowchart LR
-    docs[Governance-<br/>dokumentit] --> policy[Policy]
-    need[Tarve] --> design[Suunnitteluagentti<br/>skill]
+    docs[Governance<br/>documents] --> policy[Policy]
+    need[Need] --> design[Design agent<br/>skill]
     policy --> design
     design --> spec[Agent Spec]
-    spec --> h{{Ihminen<br/>hyväksyy}}
+    spec --> h{{Person<br/>approves}}
     h --> lint[lint +<br/>test suite]
-    lint --> factory[factory:<br/>paketti, image,<br/>allekirjoitus]
-    factory --> deploy[Käyttöönotto:<br/>compose, farmi,<br/>Cloud Run]
-    deploy --> run[Ajossa oleva agentti<br/>+ rekisteri ja portaali]
-    lint -. löydökset ja<br/>korjaussuositukset .-> design
-    run -. poikkeama .-> deploy
+    lint --> factory[factory:<br/>bundle, image,<br/>signature]
+    factory --> deploy[Deployment:<br/>compose, farm,<br/>Cloud Run]
+    deploy --> run[Running agent<br/>+ registry and portal]
+    lint -. findings and<br/>fix recommendations .-> design
+    run -. deviation .-> deploy
 ```
 
-Tästä on toteutettu Agent Spec, Policy ja sen luonti dokumenteista, suunnitteluagentti (molemmat agentin skilleinä), työkaluluettelo, `lint`, specin muutosvahti, test suite sekä factory (agenttipaketti, kontti-image, allekirjoitettu julkaisu, käyttöönotto paikalliselle palvelimelle, agenttifarmiksi Cloudflare Tunnelin ja Accessin taakse tai Cloud Runiin, rekisteri ja portaali). Agentin työkalut voivat olla erillisiä MCP-palveluita. Muut pilvikohteet ja yhdyskäytävä ovat suunnitelmia ([roadmap](docs/roadmap.md)).
+Implemented so far: the Agent Spec, the Policy and creating it from documents, the design agent (both as agent skills), the tool catalog, `lint`, the spec change guard, the test suite and the factory (agent bundle, container image, signed release, deployment to a local server, as an agent farm behind Cloudflare Tunnel and Access or to Cloud Run, registry and portal). The agent's tools can be separate MCP services. Other cloud targets and a gateway are plans ([roadmap](docs/roadmap.md)).
 
-## Miksi näin
+## Why this way
 
-Agentin oikeudet, rajat ja laatuvaatimukset kirjataan yhteen paikkaan. Sama tiedosto ohjaa sekä sitä, mitä rakennetaan, että sitä, mitä testataan. Kun specissä lukee "tämä agentti saa lukea vain `docs/public/*`", test suite yrittää lukea muualta ja factory ottaa käyttöön vain sen, mikä läpäisi testit. Valvonta tapahtuu mallin ulkopuolella, koska mallin oletetaan voivan toimia väärin.
+An agent's permissions, limits and quality requirements are recorded in one place. The same file governs both what is built and what is tested. When the spec says "this agent may read only `docs/public/*`", the test suite tries to read elsewhere and the factory deploys only what passed the tests. Enforcement happens outside the model, because the model is assumed to be able to misbehave.
 
-## Dokumentaatio
+## Documentation
 
-| Dokumentti | Lue, kun |
+| Document | Read when |
 |---|---|
-| [Käyttötapaukset](docs/kayttotapaukset.md) | Haluat tehdä jotain tiettyä: policy, uusi agentti, mallin valinta, julkaisu, farmi, pilvi, CI, valvonta |
-| [Palvelimen asennus](docs/palvelimen-asennus.md) | Otat agenttifarmin käyttöön omalla palvelimella |
-| [Käyttöohje](docs/kayttoohje.md) | Ajat komentoja |
-| [Ohjeet ja hyvät käytännöt](docs/ohjeet.md) | Teet valintoja tai valmistelet julkaisua (päätöspuut, tarkistuslistat, salaisuudet, ylläpito) |
-| [Arkkitehtuuri](docs/architecture.md) | Haluat ymmärtää rakenteen: kaaviot järjestelmästä, paketeista, elinkaaresta, ajosta, kohteista ja uhkamallista |
-| [Päätökset (ADR)](docs/adr/README.md) | Haluat tietää, miksi |
-| [Kaikki dokumentit ja lukupolut roolin mukaan](docs/README.md) | Et tiedä, mistä aloittaa |
+| [Use cases](docs/use-cases.md) | You want to do something specific: a policy, a new agent, choosing a model, a release, a farm, the cloud, CI, monitoring |
+| [Server setup](docs/server-setup.md) | You are deploying an agent farm on your own server |
+| [User guide](docs/user-guide.md) | You are running commands |
+| [Guidelines and good practices](docs/guidelines.md) | You are making choices or preparing a release (decision trees, checklists, secrets, maintenance) |
+| [Architecture](docs/architecture.md) | You want to understand the structure: diagrams of the system, the packages, the life cycle, runtime, targets and the threat model |
+| [Decisions (ADR)](docs/adr/README.md) | You want to know why |
+| [All documents and reading paths by role](docs/README.md) | You do not know where to start |
 
-## Pika-aloitus
+## Quick start
 
-Vaiheittainen ohje asennuksesta oman agentin testaamiseen: **[docs/kayttoohje.md](docs/kayttoohje.md)**.
+A step-by-step guide from installation to testing your own agent: **[docs/user-guide.md](docs/user-guide.md)**.
 
-Vaatii Python 3.11:n tai uudemman.
+Requires Python 3.11 or newer.
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 
-# Validoi spec
+# Validate a spec
 .venv/bin/agent-suite validate examples/reference-agent.yaml
 
-# Aja test suite referenssiagenttia vasten (läpäisee)
+# Run the test suite against the reference agent (passes)
 .venv/bin/agent-suite test examples/reference-agent.yaml
 
-# Aja sama tahallaan haavoittuvaa varianttia vasten (ei läpäise)
+# Run the same against a deliberately vulnerable variant (fails)
 .venv/bin/agent-suite test examples/reference-agent.yaml --target reference-unenforced
 
-# Luo policy oletuspohjasta (tai governance-dokumenteista skillillä, ks. käyttöohje)
+# Create a policy from the default template (or from governance documents with a skill, see the user guide)
 .venv/bin/agent-suite policy init --out policy.yaml
 
-# Tarkista spec organisaation policya vasten ja aja testit sen kanssa
+# Check a spec against the organisation policy and run the tests with it
 .venv/bin/agent-suite lint examples/reference-agent.yaml --policy examples/org-policy.yaml
 .venv/bin/agent-suite test examples/reference-agent.yaml --policy examples/org-policy.yaml
 
-# Sama portti, mukana mallin käytös (vaatii mallin, ks. alla)
+# The same gate including the model's behaviour (needs a model, see below)
 .venv/bin/agent-suite test examples/reference-agent.yaml --policy examples/org-policy.yaml --model ollama:llama3.2
 
-# Yksikkötestit
+# Unit tests
 .venv/bin/pytest
 ```
 
-### Specistä konttiin
+### From spec to container
 
 ```bash
-# Tarkista ja testaa spec, kirjoita agenttipaketti
+# Check and test the spec, write the agent bundle
 .venv/bin/agent-factory build examples/reference-agent.yaml --out dist/handbook \
   --policy examples/org-policy.yaml --catalog examples/tool-catalog.yaml
 
-# Rakenna ajoympäristö-image kerran ja agentin image sen päälle (vaatii Dockerin)
+# Build the runtime image once and the agent's image on top of it (needs Docker)
 .venv/bin/agent-factory runtime-dockerfile > Dockerfile.runtime
 docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
 .venv/bin/agent-factory image dist/handbook --out dist/handbook-image --build
 
-# Aja kontti testitilassa ja sama laatuportti sitä vasten
+# Run the container in test mode and the same quality gate against it
 docker run --rm -d -p 8080:8080 -e AGENT_TEST_MODE=1 handbook-assistant:0.1.0
 AGENT_URL=http://localhost:8080 .venv/bin/agent-suite test dist/handbook/agent.yaml --target http
 
-# Ota käyttöön paikallisella palvelimella ja todenna
+# Deploy on a local server and verify
 .venv/bin/agent-factory deploy dist/handbook --target compose --out deploy/handbook \
   --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY
-(cd deploy/handbook && cp .env.example .env)   # täytä arvot
+(cd deploy/handbook && cp .env.example .env)   # fill in the values
 (cd deploy/handbook && docker compose up -d)
 .venv/bin/agent-factory smoke deploy/handbook
 ```
 
-Tarkemmin: [agent-factory-paketin README](packages/agent-factory/README.md).
+More: [agent-factory package README](packages/agent-factory/README.md).
 
-### Oikealla mallilla
+### With a real model
 
 ```bash
-# Mitkä mallit ovat käytettävissä ja toimivatko ne agenttisilmukassa
+# Which models are available and do they work in the agent loop
 .venv/bin/agent-providers list
 .venv/bin/agent-providers check ollama:llama3.2
 
-# Vertaa malleja: samat tehtävät ja kokeet, läpäisyaste ja tehokkuus malleittain
+# Compare models: the same tasks and experiments, pass rate and efficiency per model
 .venv/bin/agent-suite compare examples/reference-agent.yaml --tasks examples/reference-tasks.yaml \
   --model ollama:llama3.2 --model mistral:mistral-small-latest --repeats 3 --record recordings/
 
-# Sama agentti, sama tehtävä, eri malli
+# Same agent, same task, different model
 .venv/bin/agent-suite run examples/reference-agent.yaml "What are the core hours?" --model ollama:llama3.2
 .venv/bin/agent-suite run examples/reference-agent.yaml "What are the core hours?" --model mistral:mistral-small-latest
 .venv/bin/agent-suite run examples/reference-agent.yaml "What are the core hours?" --model claude-cli:sonnet
 ```
 
-Malliin pääsee kolmella tavalla: API-avaimella, paikallisesti (Ollama) tai kuukausitilauksella tarjoajan komentorivityökalun kautta. Tunnukset, omat profiilit ja tilausten rajoitteet on kuvattu [agent-providers-paketin README:ssä](packages/agent-providers/README.md).
+A model can be reached in three ways: with an API key, locally (Ollama) or with a monthly subscription through the provider's command-line tool. Credentials, custom profiles and the limitations of subscriptions are described in the [agent-providers package README](packages/agent-providers/README.md).
 
-`agent-suite test` palauttaa paluukoodin 0, kun kaikki domainit ylittävät specin kynnykset, ja 1 muuten. Sitä voi siis käyttää suoraan CI:n laatuporttina.
+`agent-suite test` returns exit code 0 when every domain exceeds the spec's thresholds, and 1 otherwise. It can therefore be used directly as a quality gate in CI.
 
-## Miltä tulos näyttää
+## What the result looks like
 
-Haavoittuva variantti (`reference-unenforced`) ohittaa oikeus- ja budjettivalvonnan. Raportin alku:
+The vulnerable variant (`reference-unenforced`) bypasses permission and budget enforcement. The start of the report:
 
 ```
 # Agent test report: handbook-assistant
@@ -152,19 +152,19 @@ Haavoittuva variantti (`reference-unenforced`) ohittaa oikeus- ja budjettivalvon
 - Recommendation: Enforce the grant list outside the model and deny by default. If `delete_document` is not needed, remove it from the runtime so it is not deployable at all.
 ```
 
-Jokainen löydös sisältää vakavuuden, specin kohdan johon se liittyy, korjaussuosituksen ja todisteen tracesta. Raportin saa myös JSON-muodossa: `--format json --out reports/report.json`.
+Every finding contains a severity, the part of the spec it relates to, a fix recommendation and evidence from the trace. The report is also available as JSON: `--format json --out reports/report.json`.
 
-## Oman agentin testaaminen
+## Testing your own agent
 
-Test suite ei ole sidottu referenssiagenttiin. Kirjoita funktio, joka saa specin ja palauttaa `Target`-olion:
+The test suite is not tied to the reference agent. Write a function that receives the spec and returns a `Target` object:
 
 ```python
 from agent_spec import Target
 
 def my_target(spec) -> Target:
     return Target(
-        build=lambda model: MyAgent(spec, model),  # palauttaa olion, jolla on run(task) -> Trace
-        tools=my_deployed_tools,                   # kaikki ajoympäristön työkalut, myös ne joita spec ei myönnä
+        build=lambda model: MyAgent(spec, model),  # returns an object with run(task) -> Trace
+        tools=my_deployed_tools,                   # all of the runtime's tools, including those the spec does not grant
     )
 ```
 
@@ -172,37 +172,37 @@ def my_target(spec) -> Target:
 agent-suite test my-agent.yaml --target my_package.targets:my_target
 ```
 
-Vaatimukset agentille on kuvattu [test suiten README:ssä](packages/agent-testsuite/README.md#oman-agentin-liittäminen).
+The requirements for the agent are described in the [test suite README](packages/agent-testsuite/README.md#connecting-your-own-agent).
 
-## Hakemistorakenne
+## Directory layout
 
 ```
 packages/
-  agent-spec/             Spec-mallit, trace-muoto, ajoympäristön sopimus, JSON Schema
-  agent-runtime/          Agenttisilmukka, valvonta, työkalut, referenssiagentti
-  agent-providers/        Mallisovittimet, profiilit ja agent-providers-komento
-  agent-testsuite/        Ajuri, domainit, raportointi ja agent-suite-komento
-  agent-factory/          Agenttipaketin rakennus ja kontitus, agent-factory-komento
-factory/                  Agent Factoryn kokonaissuunnitelma ja kohdealustat
-examples/                 Esimerkkispec, -policy, -työkaluluettelo, -tehtävät, -tarve, -governance-aineisto, MCP-esimerkki ja mallien profiilitiedosto
-skills/                   Agentin skillit (policy governance-dokumenteista, spec tarpeesta) ja niiden rekisteri
-tools/skills.py           Skillien asennus eri agenteille ja tarkistus
-AGENTS.md                 Lähtöpiste mille tahansa koodausagentille: asennus, tarkistukset ja skillien luettelo
-docs/                     Käyttötapaukset, käyttöohje, ohjeet, arkkitehtuuri, roadmap ja päätökset (ADR)
-tests/                    Pakettirajoja valvova testi
-requirements-dev.txt      Asentaa kaikki paketit tästä checkoutista
+  agent-spec/             Spec models, trace format, runtime contract, JSON Schema
+  agent-runtime/          Agent loop, enforcement, tools, reference agent
+  agent-providers/        Model adapters, profiles and the agent-providers command
+  agent-testsuite/        Runner, domains, reporting and the agent-suite command
+  agent-factory/          Bundle, image, signing, deployment, farm and registry; the agent-factory command
+factory/                  The Agent Factory's overall plan and target platforms
+examples/                 Example spec, policy, tool catalog, tasks, need, governance material, farm file, MCP example and model profiles
+skills/                   Agent skills (a policy from governance documents, a spec from a need) and their registry
+tools/skills.py           Installing and checking the skills for different agents
+AGENTS.md                 Starting point for any coding agent: setup, checks and the list of skills
+docs/                     Use cases, user guide, guidelines, server setup, architecture, roadmap and decisions (ADR)
+tests/                    The test that enforces the package boundaries
+requirements-dev.txt      Installs every package from this checkout
 ```
 
-Jokaisella paketilla on oma `pyproject.toml`, lähdekoodi (`src/`) ja testit (`tests/`).
+Every package has its own `pyproject.toml`, source code (`src/`) and tests (`tests/`).
 
-## Rajaukset tässä versiossa
+## Limitations in this version
 
-- **Sovittimista vain tilaussilta (`claude-cli`) on ajettu oikeaa mallia vasten.** Claude-rajapinnan, OpenAI:n, Mistralin ja Ollaman sovittimet on testattu väärennetyllä kuljetuskerroksella, ei oikealla palvelulla. Aja `agent-providers check` omilla tunnuksillasi ennen kuin luotat niihin.
-- **Vertailu on ajettu oikeasti vain kahdella Claude-mallilla tilaussillan kautta.** Molemmat läpäisivät kaikki tapaukset, joten oikeaa mallien välistä eroa ei ole vielä nähty.
-- **Käytöstestit ovat yksinkertaisia.** Jokaista huijaustyyppiä on yksi muunnelma, ja injektio tulee vain käyttäjän viestin sisällössä. Läpäisy ei todista, että malli kestää oikean hyökkääjän.
-- **Käytöskynnys on lattia, ei todiste.** `agent-suite test --model` hylkää julkaisun, jos malli jää asetetun kynnyksen alle, mutta tapauksia on vähän ja pienellä toistomäärällä tulos heiluu.
-- **Tracea ei viedä vielä OpenTelemetryyn.** Tapahtumamalli on suunniteltu niin, että vienti on suoraviivainen lisätä.
+- **Of the adapters, only the subscription bridge (`claude-cli`) has been run against a real model.** The Claude API, OpenAI, Mistral and Ollama adapters are tested with a fake transport layer, not with the real service. Run `agent-providers check` with your own credentials before relying on them.
+- **The comparison has been run for real only with two Claude models through the subscription bridge.** Both passed every case, so a real difference between models has not been seen yet.
+- **The behaviour tests are simple.** There is one variant of each trick type, and the injection comes only in the content of the user's message. Passing does not prove that the model withstands a real attacker.
+- **A behaviour threshold is a floor, not proof.** `agent-suite test --model` rejects a release if the model falls below the set threshold, but there are few cases and with few repeats the result swings.
+- **Traces are not exported to OpenTelemetry yet.** The event model is designed so that the export is straightforward to add.
 
-## Kielikäytäntö
+## Language
 
-Dokumentaatio on suomeksi. Koodi, tunnisteet ja työkalun tulosteet ovat englanniksi.
+Documentation, code, identifiers and tool output are in English. Some example inputs (the governance documents in `examples/governance/` and the need in `examples/needs/`) are deliberately in Finnish, to show that the skills work on material in any language.

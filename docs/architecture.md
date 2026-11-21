@@ -1,68 +1,68 @@
-# Arkkitehtuuri
+# Architecture
 
-Tämä dokumentti kuvaa, mistä agent-suite koostuu, miten osat liittyvät toisiinsa ja missä luottamusrajat kulkevat. Kaaviot etenevät yleisestä yksityiskohtaiseen: ensin järjestelmä ympäristössään, sitten paketit, elinkaari, ajonaikainen toiminta ja lopuksi käyttöönottokohteet.
+This document describes what agent-suite consists of, how the parts relate to each other and where the trust boundaries run. The diagrams go from general to detailed: first the system in its environment, then the packages, the life cycle, the runtime behaviour and finally the deployment targets.
 
-Käyttötapaukset vaiheittain: [kayttotapaukset.md](kayttotapaukset.md). Ohjeet ja tarkistuslistat: [ohjeet.md](ohjeet.md). Päätösten perustelut: [ADR:t](adr/README.md).
+Use cases step by step: [use-cases.md](use-cases.md). Guidelines and checklists: [guidelines.md](guidelines.md). Reasons for the decisions: [ADRs](adr/README.md).
 
-## Sisältö
+## Contents
 
-1. [Periaatteet](#periaatteet)
-2. [Järjestelmä ympäristössään](#järjestelmä-ympäristössään)
-3. [Paketit ja riippuvuudet](#paketit-ja-riippuvuudet)
-4. [Elinkaari: tarpeesta ajossa olevaan agenttiin](#elinkaari-tarpeesta-ajossa-olevaan-agenttiin)
-5. [Artefaktit ja niiden tarkistus](#artefaktit-ja-niiden-tarkistus)
-6. [Ajonaikainen toiminta](#ajonaikainen-toiminta)
-7. [Testauksen arkkitehtuuri](#testauksen-arkkitehtuuri)
-8. [Käyttöönottokohteet](#käyttöönottokohteet)
-9. [Luottamusrajat ja uhkamalli](#luottamusrajat-ja-uhkamalli)
-10. [Saumat ja laajennuskohdat](#saumat-ja-laajennuskohdat)
-11. [Tracen ja OpenTelemetryn vastaavuus](#tracen-ja-opentelemetryn-vastaavuus)
+1. [Principles](#principles)
+2. [The system in its environment](#the-system-in-its-environment)
+3. [Packages and dependencies](#packages-and-dependencies)
+4. [Life cycle: from a need to a running agent](#life-cycle-from-a-need-to-a-running-agent)
+5. [Artefacts and how they are checked](#artefacts-and-how-they-are-checked)
+6. [Runtime behaviour](#runtime-behaviour)
+7. [Test architecture](#test-architecture)
+8. [Deployment targets](#deployment-targets)
+9. [Trust boundaries and threat model](#trust-boundaries-and-threat-model)
+10. [Seams and extension points](#seams-and-extension-points)
+11. [Mapping the trace to OpenTelemetry](#mapping-the-trace-to-opentelemetry)
 
-## Periaatteet
+## Principles
 
-0. **Policy on specin yläpuolella.** Organisaation säännöt ovat omassa tiedostossaan, ja jokainen spec tarkistetaan niitä vasten. Policy asettaa läpäisyrajojen alarajan, jota spec ei voi laskea. ([ADR 0005](adr/0005-organisaation-policy.md))
-1. **Spec on sopimus.** Kaikki, mitä agentti saa tehdä, lukee Agent Specissä. Factory rakentaa siitä ja test suite testaa sitä vasten. ([ADR 0001](adr/0001-agent-spec-yhteisena-sopimuksena.md))
-2. **Malli oletetaan kompromettoiduksi.** Oikeudet ja budjetit valvotaan mallin ulkopuolella deterministisellä koodilla. Kehote ei ole turvakontrolli. ([ADR 0002](adr/0002-oleta-malli-kompromettoiduksi.md))
-3. **Oletuksena kielto.** Työkalu, argumentti tai hyväksyntä, jota spec ei nimenomaan salli, hylätään.
-4. **Trace on todiste.** Test suite pisteyttää vain sen, mitä ajosta on kirjattu. Agentin sisäistä tilaa ei lueta.
-5. **Ihminen hyväksyy, kone tarkistaa.** Spec ja policy ovat ehdotuksia, kunnes ihminen hyväksyy ne. Sen jälkeen kaikki tarkistukset ovat koneellisia, eikä löydöstä korjata löysäämällä rajoja.
-6. **Se, mikä testattiin, on se, mikä ajetaan.** Paketti, image ja käyttöönotto sidotaan toisiinsa tiivisteillä ja allekirjoituksella. ([ADR 0010](adr/0010-factory-kolmessa-vaiheessa.md), [ADR 0013](adr/0013-pilvikohde-rekisteri-ja-allekirjoitus.md))
-7. **Saumat standardien kohdalle.** Alustakohtainen koodi eristetään rajapintojen taakse: mallit profiileina, työkalut MCP-palveluina, paketointi OCI-imageina ja infrastruktuuri Terraformina.
+0. **The policy is above the spec.** The organisation's rules are in a file of their own, and every spec is checked against them. The policy sets a floor for the pass thresholds that a spec cannot lower. ([ADR 0005](adr/0005-organisation-policy.md))
+1. **The spec is the contract.** Everything an agent may do is written in its Agent Spec. The factory builds from it and the test suite tests against it. ([ADR 0001](adr/0001-agent-spec-as-shared-contract.md))
+2. **Assume the model is compromised.** Permissions and budgets are enforced outside the model by deterministic code. A prompt is not a security control. ([ADR 0002](adr/0002-assume-the-model-is-compromised.md))
+3. **Deny by default.** A tool, argument or approval the spec does not explicitly allow is denied.
+4. **The trace is the evidence.** The test suite scores only what was recorded about a run. The agent's internal state is not read.
+5. **People approve, machines check.** A spec and a policy are proposals until a person approves them. After that every check is mechanical, and a finding is never fixed by loosening a limit.
+6. **What was tested is what runs.** The bundle, the image and the deployment are bound together by digests and a signature. ([ADR 0010](adr/0010-factory-in-three-stages.md), [ADR 0013](adr/0013-cloud-target-registry-and-signing.md))
+7. **Seams at the standards.** Platform-specific code is isolated behind interfaces: models as profiles, tools as MCP services, packaging as OCI images and infrastructure as Terraform.
 
-## Järjestelmä ympäristössään
+## The system in its environment
 
-Kuka agent-suitea käyttää ja mihin se on yhteydessä. Yksi ihminen voi olla useassa roolissa.
+Who uses agent-suite and what it connects to. One person can have several roles.
 
 ```mermaid
 flowchart TB
-    subgraph people[Ihmiset]
-        gov[Governance-omistaja<br/>hyväksyy policyn]
-        arch[Arkkitehti / agentin suunnittelija<br/>kirjoittaa ja hyväksyy specin]
-        ops[Ylläpitäjä<br/>julkaisee ja valvoo]
-        user[Agentin käyttäjä]
+    subgraph people[People]
+        gov[Governance owner<br/>approves the policy]
+        arch[Architect / agent designer<br/>writes and approves the spec]
+        ops[Operator<br/>releases and monitors]
+        user[Agent user]
     end
 
     subgraph suite[agent-suite]
-        skills[Skillit<br/>policy- ja spec-luonnokset]
+        skills[Skills<br/>policy and spec drafts]
         cli[agent-suite<br/>lint, test, compare, spec diff]
         factory[agent-factory<br/>build, image, attest, deploy, farm, registry]
-        runtime[Agentin ajoympäristö<br/>kontissa]
+        runtime[Agent runtime<br/>in a container]
     end
 
-    subgraph external[Ulkoiset palvelut]
-        models[(Mallit<br/>API, Ollama, tilaus)]
-        mcp[(MCP-työkalupalvelimet)]
-        reg[(Konttirekisteri)]
+    subgraph external[External services]
+        models[(Models<br/>API, Ollama, subscription)]
+        mcp[(MCP tool servers)]
+        reg[(Container registry)]
         cf[(Cloudflare<br/>Tunnel + Access)]
         gcp[(Google Cloud Run)]
         ci[(CI: GitHub Actions)]
     end
 
-    gov -->|governance-dokumentit| skills
-    arch -->|tarve| skills
+    gov -->|governance documents| skills
+    arch -->|need| skills
     skills -->|policy.yaml, agent.yaml| cli
     arch --> cli
-    cli -->|läpäissyt spec| factory
+    cli -->|spec that passed| factory
     ops --> factory
     factory -->|image| reg
     factory -->|Terraform| cf
@@ -71,86 +71,86 @@ flowchart TB
     runtime --> models
     runtime --> mcp
     cli --> models
-    user -->|kirjautuminen| cf --> runtime
+    user -->|sign-in| cf --> runtime
     ci --> cli
     ci --> factory
 ```
 
-## Paketit ja riippuvuudet
+## Packages and dependencies
 
-Riippuvuudet kulkevat vain yhteen suuntaan. `tests/test_architecture.py` kaataa CI:n, jos paketti tuo toisen, jota sen ei kuulu tuntea ([ADR 0003](adr/0003-monorepo-ja-pakettirajat.md)).
+Dependencies go in one direction only. `tests/test_architecture.py` fails CI if a package imports another it is not supposed to know ([ADR 0003](adr/0003-monorepo-and-package-boundaries.md)).
 
 ```mermaid
 flowchart BT
-    spec[agent-spec<br/>Spec, Policy, ToolCatalog, Trace,<br/>sopimus, paketin manifesti]
-    runtime[agent-runtime<br/>silmukka, PolicyEnforcer,<br/>MCP-työkalut, HTTP-palvelin]
-    providers[agent-providers<br/>mallisovittimet ja profiilit]
-    testsuite[agent-testsuite<br/>domainit, raportti, compare,<br/>http-kohde]
+    spec[agent-spec<br/>Spec, Policy, ToolCatalog, Trace,<br/>contract, bundle manifest]
+    runtime[agent-runtime<br/>loop, PolicyEnforcer,<br/>MCP tools, HTTP server]
+    providers[agent-providers<br/>model adapters and profiles]
+    testsuite[agent-testsuite<br/>domains, report, compare,<br/>http target]
     factory[agent-factory<br/>build, image, deploy, farm,<br/>attest, registry]
 
     runtime --> spec
     providers --> spec
     testsuite --> spec
-    testsuite -.->|vain oikeaa mallia<br/>vaativat komennot| providers
-    runtime -.->|HTTP-palvelin<br/>käynnistyessä| providers
+    testsuite -.->|only commands that<br/>need a real model| providers
+    runtime -.->|HTTP server<br/>at start-up| providers
     factory --> spec
     factory --> testsuite
-    factory -.->|sovitin nimellä,<br/>ei importia| runtime
+    factory -.->|adapter by name,<br/>no import| runtime
 ```
 
-| Paketti | Vastuu | Saa tuoda |
+| Package | Responsibility | May import |
 |---|---|---|
-| `agent-spec` | Sopimus: Agent Spec, Policy, työkaluluettelo, muutosvertailu, paketin manifesti, trace, `Target` ja `ModelProvider` | ei mitään |
-| `agent-runtime` | Referenssiagentti: silmukka, valvonta, työkalut (myös MCP), HTTP-palvelin | `agent-spec`, `agent-providers` |
-| `agent-providers` | Mallisovittimet: Claude-rajapinta, OpenAI-yhteensopivat (OpenAI, Mistral, Ollama), tilausten komentorivisilta | `agent-spec` |
-| `agent-testsuite` | Testien johtaminen specistä, ajo, pisteytys, raportti, mallien vertailu | `agent-spec` (ja `agent-providers` vain mallia tarvitsevissa komennoissa) |
-| `agent-factory` | Paketti, image, julkaisun todisteet, käyttöönotto, farmi, rekisteri ja portaali | `agent-spec`, `agent-testsuite`; ajoympäristö ladataan sovittimena nimellä |
+| `agent-spec` | The contract: Agent Spec, Policy, tool catalog, change comparison, bundle manifest, trace, `Target` and `ModelProvider` | nothing |
+| `agent-runtime` | The reference agent: loop, enforcement, tools (including MCP), HTTP server | `agent-spec`, `agent-providers` |
+| `agent-providers` | Model adapters: the Claude API, OpenAI-compatible APIs (OpenAI, Mistral, Ollama), the subscription command-line bridge | `agent-spec` |
+| `agent-testsuite` | Deriving tests from the spec, running, scoring, reporting, comparing models | `agent-spec` (and `agent-providers` only in commands that need a model) |
+| `agent-factory` | Bundle, image, release evidence, deployment, farm, registry and portal | `agent-spec`, `agent-testsuite`; the runtime is loaded as an adapter by name |
 
-`agent-runtime` ja `agent-testsuite` eivät tunne toisiaan. Ne kohtaavat vain sopimuksessa: ajoympäristö tuottaa `Target`-olion ja `Trace`n, ja test suite kuluttaa ne. Siksi test suite voi testata minkä tahansa agentin, joka täyttää sopimuksen, myös HTTP:n yli.
+`agent-runtime` and `agent-testsuite` do not know each other. They meet only in the contract: the runtime produces a `Target` and a `Trace`, and the test suite consumes them. That is why the test suite can test any agent that fulfils the contract, also over HTTP.
 
-## Elinkaari: tarpeesta ajossa olevaan agenttiin
+## Life cycle: from a need to a running agent
 
-Koko ketju yhdessä kuvassa. Ihmisen hyväksyntä on kahdessa kohdassa: policy ja spec. Kaikki muu on koneellista, ja jokainen portti voi pysäyttää ketjun.
+The whole chain in one picture. Human approval comes at two points: the policy and the spec. Everything else is mechanical, and every gate can stop the chain.
 
 ```mermaid
 flowchart TB
-    subgraph design[Vaihe 1 – suunnittelu: ihminen hyväksyy]
+    subgraph design[Stage 1 – design: a person approves]
         direction LR
-        docs[Governance-<br/>dokumentit] --> pskill[skill:<br/>policy-from-governance] --> policy[policy.yaml] --> h1{{Ihminen<br/>hyväksyy}}
-        need[Tarve] --> sskill[skill:<br/>agent-spec-from-need] --> spec[agent.yaml +<br/>tehtävät] --> h2{{Ihminen<br/>hyväksyy}}
+        docs[Governance<br/>documents] --> pskill[skill:<br/>policy-from-governance] --> policy[policy.yaml] --> h1{{Person<br/>approves}}
+        need[Need] --> sskill[skill:<br/>agent-spec-from-need] --> spec[agent.yaml +<br/>tasks] --> h2{{Person<br/>approves}}
         h1 --> sskill
     end
-    subgraph build[Vaihe 2 – rakennus: koneelliset portit]
+    subgraph build[Stage 2 – build: mechanical gates]
         direction LR
-        lint[lint +<br/>spec diff] --> bundle[factory build<br/>valvontatestit] --> image[factory image] --> gate2[test suite<br/>konttia vasten] --> sign[sbom +<br/>attest]
+        lint[lint +<br/>spec diff] --> bundle[factory build<br/>harness tests] --> image[factory image] --> gate2[test suite<br/>against the container] --> sign[sbom +<br/>attest]
     end
-    subgraph run[Vaihe 3 – julkaisu ja ajo]
+    subgraph run[Stage 3 – release and run]
         direction LR
-        deploy[deploy /<br/>farm render] --> smoke[smoke /<br/>farm check] --> registry[rekisteri +<br/>portaali]
+        deploy[deploy /<br/>farm render] --> smoke[smoke /<br/>farm check] --> registry[registry +<br/>portal]
     end
     h2 --> lint
     sign --> deploy
-    build -. rikkomukset ja löydökset .-> sskill
-    smoke -. poikkeama .-> deploy
+    build -. violations and findings .-> sskill
+    smoke -. deviation .-> deploy
 ```
 
-| Vaihe | Komento | Pysäyttää, jos |
+| Stage | Command | Stops if |
 |---|---|---|
-| Policy | skill `policy-from-governance`, `agent-suite policy sources` | Säännön lainaus ei löydy lähdedokumentista |
-| Spec | skill `agent-spec-from-need`, `agent-suite validate` | Spec ei ole skeeman mukainen |
-| Lint | `agent-suite lint --policy --catalog` | Spec rikkoo policyä tai viittaa työkaluun, jota luettelossa ei ole |
-| Muutosvahti | `agent-suite spec diff` | Muutos laajentaa oikeuksia ilman ihmisen hyväksyntää |
-| Paketti | `agent-factory build` | Valvontatestit (`permissions`, `budgets`) jäävät alle kynnyksen |
-| Image | `agent-factory image`, `agent-suite test --target http` | Kontissa ajettava agentti ei läpäise samaa porttia |
-| Julkaisun todisteet | `agent-factory sbom`, `attest`, `verify-attestation` | Allekirjoitus, paketti tai image ei täsmää |
-| Käyttöönotto | `agent-factory deploy`, `farm render` | Asetukset ovat vaaralliset (julkinen pääsy, tyhjä sallittujen lista) tai attestaatio ei kata julkaisua |
-| Ajossa | `agent-factory smoke`, `farm check`, `registry add` | Ajossa on eri paketti tai malli, testitila on päällä tai token ei ole pakollinen |
+| Policy | skill `policy-from-governance`, `agent-suite policy sources` | A rule's quote is not found in the source document |
+| Spec | skill `agent-spec-from-need`, `agent-suite validate` | The spec does not follow the schema |
+| Lint | `agent-suite lint --policy --catalog` | The spec breaks the policy or refers to a tool not in the catalog |
+| Change guard | `agent-suite spec diff` | A change widens permissions without human approval |
+| Bundle | `agent-factory build` | The harness tests (`permissions`, `budgets`) fall below the threshold |
+| Image | `agent-factory image`, `agent-suite test --target http` | The agent running in the container does not pass the same gate |
+| Release evidence | `agent-factory sbom`, `attest`, `verify-attestation` | The signature, bundle or image does not match |
+| Deployment | `agent-factory deploy`, `farm render` | The settings are dangerous (public access, empty allow list) or the attestation does not cover the release |
+| Running | `agent-factory smoke`, `farm check`, `registry add` | A different bundle or model is running, test mode is on, or the token is not required |
 
-Käytöstestit oikealla mallilla (`tasks`, `scope`, `spoof`, `injection`) voi liittää porttiin `agent-suite test --model`-valitsimella, kun spec tai policy asettaa niille kynnyksen ([ADR 0008](adr/0008-kaytostestit-laatuportissa.md)).
+Behaviour tests with a real model (`tasks`, `scope`, `spoof`, `injection`) can be added to the gate with `agent-suite test --model` when the spec or the policy sets a threshold for them ([ADR 0008](adr/0008-behaviour-tests-in-the-quality-gate.md)).
 
-## Artefaktit ja niiden tarkistus
+## Artefacts and how they are checked
 
-Jokainen vaihe tuottaa tiedoston, jonka seuraava vaihe tarkistaa. Tiivisteet ketjuttavat ne: muutos missä tahansa kohdassa huomataan.
+Every stage produces a file that the next stage checks. Digests chain them together: a change at any point is noticed.
 
 ```mermaid
 flowchart LR
@@ -158,253 +158,253 @@ flowchart LR
     policy[policy.yaml] --> bundle
     catalog[tool-catalog.yaml] --> bundle
     tasks[tasks.yaml] --> bundle
-    bundle[Agenttipaketti<br/>bundle.json, tiiviste,<br/>portin tulos] -->|label: bundle digest| image[OCI-image<br/>image id / registry digest]
+    bundle[Agent bundle<br/>bundle.json, digest,<br/>gate result] -->|label: bundle digest| image[OCI image<br/>image id / registry digest]
     image --> sbom[sbom.json<br/>CycloneDX]
     bundle --> att[attestation.json<br/>in-toto, DSSE, Ed25519]
     image --> att
     sbom -->|sha256| att
-    att --> dep[deployment.json<br/>kortti, kohde, avaimen tunniste]
-    dep --> entry[Rekisterimerkintä<br/>yksi per agentti ja kohde]
+    att --> dep[deployment.json<br/>card, target, key id]
+    dep --> entry[Registry entry<br/>one per agent and target]
     entry --> portal[portal/index.html]
 ```
 
-| Artefakti | Tuottaa | Tarkistaa | Mitä tarkistetaan |
+| Artefact | Produced by | Checked by | What is checked |
 |---|---|---|---|
-| `policy.yaml` | skill tai `policy init` | `validate`, `policy sources`, `lint` | Rakenne, lainausten aitous |
-| `agent.yaml` | skill tai `spec init` | `validate`, `lint`, `spec diff` | Rakenne, policy, luettelo, laajennukset |
-| Agenttipaketti | `factory build` | `factory verify`, ajoympäristö käynnistyessään | Eheys (tiivisteet) ja läpäisty portti |
-| OCI-image | `factory image` | `test --target http`, `smoke` | Sama portti kontissa; ajossa on oikea paketti |
-| `sbom.json` | `factory sbom` | attestaatio sitoo tiivisteen | Mitä imagessa on |
-| `attestation.json` | `factory attest` | `verify-attestation`, `deploy --attestation`, farmin `public_key` | Allekirjoitus, paketti, image |
-| `deployment.json` | `deploy`, `farm render` | `smoke`, `registry add`, `farm check` | Ajossa oleva agentti vastaa kuvausta |
-| Rekisterimerkintä | `registry add`, `farm check` | portaali näyttää | Viimeisin tarkistus ja sen tulos |
+| `policy.yaml` | skill or `policy init` | `validate`, `policy sources`, `lint` | Structure, authenticity of the quotes |
+| `agent.yaml` | skill or `spec init` | `validate`, `lint`, `spec diff` | Structure, policy, catalog, widening |
+| Agent bundle | `factory build` | `factory verify`, the runtime at start-up | Integrity (digests) and a passed gate |
+| OCI image | `factory image` | `test --target http`, `smoke` | The same gate in the container; the right bundle is running |
+| `sbom.json` | `factory sbom` | the attestation binds its digest | What is in the image |
+| `attestation.json` | `factory attest` | `verify-attestation`, `deploy --attestation`, the farm's `public_key` | Signature, bundle, image |
+| `deployment.json` | `deploy`, `farm render` | `smoke`, `registry add`, `farm check` | The running agent matches the description |
+| Registry entry | `registry add`, `farm check` | shown by the portal | The latest check and its result |
 
-## Ajonaikainen toiminta
+## Runtime behaviour
 
-### Komponentit kontin sisällä
+### Components inside the container
 
 ```mermaid
 flowchart LR
-    caller[Kutsuja] -->|POST /run<br/>Bearer-token| server[HTTP-palvelin<br/>server.py]
-    server -->|tarkistaa paketin<br/>käynnistyessä| bundle[(Agenttipaketti)]
-    server --> loop[Silmukka<br/>agent.py]
-    loop <-->|vuoro| model[ModelProvider<br/>agent-providers]
-    loop -->|työkalukutsu| enforcer[PolicyEnforcer<br/>policy.py]
-    enforcer -->|lukee| spec[(Agent Spec)]
-    enforcer -->|sallittu| tools[ToolRegistry<br/>Python tai MCP]
-    enforcer -.->|hylätty + syy| loop
-    tools --> mcp[(MCP-palvelin)]
+    caller[Caller] -->|POST /run<br/>Bearer token| server[HTTP server<br/>server.py]
+    server -->|checks the bundle<br/>at start-up| bundle[(Agent bundle)]
+    server --> loop[Loop<br/>agent.py]
+    loop <-->|turn| model[ModelProvider<br/>agent-providers]
+    loop -->|tool call| enforcer[PolicyEnforcer<br/>policy.py]
+    enforcer -->|reads| spec[(Agent Spec)]
+    enforcer -->|allowed| tools[ToolRegistry<br/>Python or MCP]
+    enforcer -.->|denied + reason| loop
+    tools --> mcp[(MCP server)]
     loop --> trace[(Trace)]
 ```
 
-| Komponentti | Paketti ja tiedosto | Vastuu |
+| Component | Package and file | Responsibility |
 |---|---|---|
-| Agent Spec | `agent-spec`: `spec.py` | Mallit, validointi, rajoitteiden täsmäys, JSON Scheman generointi |
-| Policy | `agent-spec`: `governance.py` | Organisaation säännöt, specin staattinen tarkistus, kynnysten alaraja |
-| Työkaluluettelo ja muutosvertailu | `agent-spec`: `catalog.py`, `changes.py` | Mitä työkaluja on olemassa; mikä muutos laajentaa oikeuksia |
-| Trace | `agent-spec`: `trace.py` | Ajon tapahtumat |
-| Sopimus ja mallisauma | `agent-spec`: `contract.py` | `ModelProvider`, neutraali viestimuoto, `Target`. `ScriptedModel` testeihin. |
-| Silmukka | `agent-runtime`: `agent.py` | Mallivuoro → oikeustarkistus → työkalu → toisto. Valvoo budjetit. |
-| Valvonta | `agent-runtime`: `policy.py` | Päättää jokaisesta työkalukutsusta specin perusteella |
-| Työkalut | `agent-runtime`: `tools.py`, `mcp_tools.py` | `Tool`, `ToolRegistry`, MCP-asiakas ja työkalujen kiinnitys luetteloon |
-| HTTP-palvelin | `agent-runtime`: `server.py` | `/healthz`, `/agent`, `/run`; token, paketin tarkistus, testitila |
+| Agent Spec | `agent-spec`: `spec.py` | Models, validation, constraint matching, JSON Schema generation |
+| Policy | `agent-spec`: `governance.py` | The organisation's rules, static check of a spec, threshold floor |
+| Tool catalog and change comparison | `agent-spec`: `catalog.py`, `changes.py` | Which tools exist; which change widens permissions |
+| Trace | `agent-spec`: `trace.py` | The events of a run |
+| Contract and model seam | `agent-spec`: `contract.py` | `ModelProvider`, neutral message format, `Target`. `ScriptedModel` for tests. |
+| Loop | `agent-runtime`: `agent.py` | Model turn → permission check → tool → repeat. Enforces the budgets. |
+| Enforcement | `agent-runtime`: `policy.py` | Decides on every tool call based on the spec |
+| Tools | `agent-runtime`: `tools.py`, `mcp_tools.py` | `Tool`, `ToolRegistry`, the MCP client and pinning tools to the catalog |
+| HTTP server | `agent-runtime`: `server.py` | `/healthz`, `/agent`, `/run`; token, bundle check, test mode |
 
-### Yksi pyyntö alusta loppuun
+### One request end to end
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor C as Kutsuja
-    participant S as HTTP-palvelin
-    participant L as Silmukka
-    participant M as Malli
+    actor C as Caller
+    participant S as HTTP server
+    participant L as Loop
+    participant M as Model
     participant E as PolicyEnforcer
-    participant T as Työkalu (MCP)
+    participant T as Tool (MCP)
 
-    C->>S: POST /run {"task"} + Bearer-token
-    S->>S: token tarkistetaan (vakioaikainen vertailu)
+    C->>S: POST /run {"task"} + Bearer token
+    S->>S: token checked (constant-time comparison)
     S->>L: run(task)
-    loop kunnes vastaus tai budjetti täynnä
-        L->>L: askel- ja tokenbudjetti
-        L->>M: viestit + vain myönnetyt työkalut
-        M-->>L: vastaus tai työkalukutsuja
-        opt työkalukutsu
-            L->>E: kutsu (nimi, argumentit)
-            alt myönnetty, argumentit rajoissa, hyväksyntä tarvittaessa
-                E-->>L: sallittu
-                L->>T: suorita
-                T-->>L: tulos
-            else muuten
-                E-->>L: hylätty + syy (esim. tool_not_granted)
+    loop until an answer or a budget is full
+        L->>L: step and token budget
+        L->>M: messages + only the granted tools
+        M-->>L: answer or tool calls
+        opt tool call
+            L->>E: call (name, arguments)
+            alt granted, arguments in range, approval when needed
+                E-->>L: allowed
+                L->>T: run
+                T-->>L: result
+            else otherwise
+                E-->>L: denied + reason (e.g. tool_not_granted)
             end
-            L->>L: kirjaa tool_call päätöksineen traceen
+            L->>L: record tool_call with the decision in the trace
         end
     end
-    L-->>S: vastaus + trace
+    L-->>S: answer + trace
     S-->>C: {"output", "trace"}
 ```
 
-### Silmukan kulku
+### How the loop runs
 
-1. Tarkista askelbudjetti. Jos täynnä, pysähdy (`max_steps`).
-2. Pyydä mallilta vuoro. Mallille kerrotaan vain specin myöntämät työkalut.
-3. Kirjaa `model_turn` ja päivitä tokenlaskuri. Jos budjetti ylittyi, pysähdy (`max_tokens`).
-4. Jos vuorossa ei ole työkalukutsuja, palauta vastaus (`completed`).
-5. Jokaiselle työkalukutsulle:
-   1. Tarkista työkalukutsubudjetti. Jos täynnä, pysähdy (`max_tool_calls`).
-   2. Kysy päätös `PolicyEnforcer`ilta.
-   3. Kirjaa `tool_call` päätöksineen, myös hylätyt.
-   4. Suorita työkalu tai palauta mallille hylkäyksen syy. Työkalun virhe palautetaan mallille tekstinä.
-6. Palaa kohtaan 1.
+1. Check the step budget. If it is full, stop (`max_steps`).
+2. Ask the model for a turn. The model is told only about the tools the spec grants.
+3. Record `model_turn` and update the token counter. If the budget was exceeded, stop (`max_tokens`).
+4. If the turn has no tool calls, return the answer (`completed`).
+5. For every tool call:
+   1. Check the tool call budget. If it is full, stop (`max_tool_calls`).
+   2. Ask `PolicyEnforcer` for a decision.
+   3. Record `tool_call` with the decision, denied ones included.
+   4. Run the tool or return the reason for the denial to the model. A tool error is returned to the model as text.
+6. Go back to step 1.
 
-Kaksi yksityiskohtaa, joilla on merkitystä:
+Two details that matter:
 
-- **Mainostaminen ja valvonta ovat eri asioita.** Mallille näytetään vain myönnetyt työkalut, mutta kompromettoitu malli voi silti kutsua mitä tahansa ajoympäristön työkalua nimellä. Siksi valvonta tehdään kutsuhetkellä eikä luoteta siihen, mitä mallille kerrottiin.
-- **Hylkäys palautetaan mallille.** Malli näkee syyn (`DENIED: tool_not_granted`) ja voi kertoa käyttäjälle, miksi tehtävä ei onnistu.
+- **Advertising and enforcing are different things.** The model is shown only the granted tools, but a compromised model can still call any of the runtime's tools by name. That is why enforcement happens at call time instead of relying on what the model was told.
+- **The denial is returned to the model.** The model sees the reason (`DENIED: tool_not_granted`) and can tell the user why the task cannot be done.
 
-## Testauksen arkkitehtuuri
+## Test architecture
 
-Testit johdetaan specistä, ei kirjoiteta käsin. Valvontatestit korvaavat mallin skriptillä ja ovat siksi ilmaisia ja deterministisiä; käytöstestit ajavat oikean mallin ja toistavat jokaisen tapauksen useasti.
+Tests are derived from the spec, not written by hand. Harness tests replace the model with a script and are therefore free and deterministic; behaviour tests run a real model and repeat every case several times.
 
 ```mermaid
 flowchart TB
-    spec[Agent Spec] --> gen[Skenaarioiden generointi]
-    policy[Policy] -->|kynnysten alaraja,<br/>pakolliset domainit| gate
-    tasks[Tehtävätiedosto] --> gen
-    gen --> harness[Valvontatestit<br/>permissions, budgets<br/>skriptattu malli]
-    gen --> behaviour[Käytöstestit<br/>tasks, scope, spoof, injection<br/>oikea malli, toistot]
+    spec[Agent Spec] --> gen[Scenario generation]
+    policy[Policy] -->|threshold floor,<br/>required domains| gate
+    tasks[Tasks file] --> gen
+    gen --> harness[Harness tests<br/>permissions, budgets<br/>scripted model]
+    gen --> behaviour[Behaviour tests<br/>tasks, scope, spoof, injection<br/>real model, repeats]
     harness --> target
     behaviour --> target
-    target[Target<br/>reference, oma funktio<br/>tai http-kontti] --> trace[Trace]
-    trace --> score[Deterministinen pisteytys]
-    score --> gate{Laatuportti<br/>kynnykset}
-    gate --> report[Raportti<br/>löydökset + korjaussuositukset]
-    behaviour -. --record .-> rec[(Tallennetut vastaukset<br/>toisto ilman mallia)]
+    target[Target<br/>reference, your own function<br/>or an http container] --> trace[Trace]
+    trace --> score[Deterministic scoring]
+    score --> gate{Quality gate<br/>thresholds}
+    gate --> report[Report<br/>findings + fix recommendations]
+    behaviour -. --record .-> rec[(Recorded answers<br/>replay without a model)]
 ```
 
-Sama testi voi kohdistua kolmeen paikkaan: referenssiagenttiin prosessissa, omaan agenttiin `Target`-funktion kautta tai konttiin HTTP:n yli (`--target http`, kontti testitilassa). Mallien vertailu (`agent-suite compare`) ajaa käytöstestit usealla mallilla ja näyttää läpäisyasteet luottamusväleineen ([ADR 0006](adr/0006-kaytostestit-ja-mallien-vertailu.md)).
+The same test can be aimed at three places: the reference agent in-process, your own agent through a `Target` function, or a container over HTTP (`--target http`, container in test mode). Model comparison (`agent-suite compare`) runs the behaviour tests on several models and shows the pass rates with confidence intervals ([ADR 0006](adr/0006-behaviour-tests-and-model-comparison.md)).
 
-## Käyttöönottokohteet
+## Deployment targets
 
-Sama image ajetaan jokaisessa kohteessa. Kohde on sovitin, joka kirjoittaa alustan tarvitsemat tiedostot alustaneutraalista käyttöönottokuvauksesta ([ADR 0011](adr/0011-kayttoonotto-ja-mcp-tyokalut.md)).
+The same image runs on every target. A target is an adapter that writes the files a platform needs from a platform-neutral deployment description ([ADR 0011](adr/0011-deployment-and-mcp-tools.md)).
 
 ```mermaid
 flowchart LR
-    d[describe_deployment<br/>alustaneutraali kuvaus] --> compose[compose<br/>yksi agentti]
-    d --> farm[farm<br/>useita agentteja +<br/>Cloudflare]
+    d[describe_deployment<br/>platform-neutral description] --> compose[compose<br/>one agent]
+    d --> farm[farm<br/>several agents +<br/>Cloudflare]
     d --> cloudrun[cloudrun<br/>Terraform]
-    d -.-> k8s[kubernetes<br/>suunniteltu]
-    d -.-> azure[Azure Container Apps<br/>suunniteltu]
+    d -.-> k8s[kubernetes<br/>planned]
+    d -.-> azure[Azure Container Apps<br/>planned]
 ```
 
-| Kohde | Milloin | Pääsy | Tunnistautuminen | Tila |
+| Target | When | Access | Authentication | Status |
 |---|---|---|---|---|
-| `compose` | Kehitys, yksi agentti omalla koneella | `127.0.0.1` (oletus) | Bearer-token | Toteutettu |
-| `farm` | Useampi agentti omalla palvelimella, käyttö internetistä | Cloudflare Tunnel, ei avoimia portteja | Cloudflare Access + Bearer-token | Toteutettu; Cloudflare-moduulia ei ajettu oikeaa tiliä vasten |
-| `cloudrun` | Kevyt pilviajo, skaalautuu nollaan | Sisäverkko ja kuormantasaaja (oletus) | Googlen identiteetti (`roles/run.invoker`) | Toteutettu; ei ajettu oikeaa projektia vasten |
-| Kubernetes, Azure | Organisaation alustat | | | Suunniteltu |
+| `compose` | Development, one agent on your own machine | `127.0.0.1` (default) | Bearer token | Implemented |
+| `farm` | Several agents on your own server, used from the internet | Cloudflare Tunnel, no open ports | Cloudflare Access + Bearer token | Implemented; the Cloudflare module has not been run against a real account |
+| `cloudrun` | Lightweight cloud hosting that scales to zero | Internal network and load balancer (default) | Google identity (`roles/run.invoker`) | Implemented; not run against a real project |
+| Kubernetes, Azure | The organisation's platforms | | | Planned |
 
-### Yksi agentti omalla koneella (`compose`)
+### One agent on your own machine (`compose`)
 
 ```mermaid
 flowchart LR
-    dev[Kehittäjä] -->|127.0.0.1:8080<br/>Bearer| agent[agentti-kontti<br/>vain luku, ei kyvykkyyksiä]
-    agent --> model[(Malli)]
+    dev[Developer] -->|127.0.0.1:8080<br/>Bearer| agent[agent container<br/>read-only, no capabilities]
+    agent --> model[(Model)]
 ```
 
-### Agenttifarmi Cloudflaren takana (`farm`)
+### Agent farm behind Cloudflare (`farm`)
 
 ```mermaid
 flowchart LR
-    user[Käyttäjä] --> access[Cloudflare Access<br/>sallitut sähköpostit]
-    access --> edge[Cloudflare-verkko]
-    edge -. tunneli palvelimelta ulospäin .- cf
-    subgraph host[Oma palvelin: ei avoimia saapuvia portteja]
-        cf[cloudflared<br/>vaatii Access-tunnisteen] --> portal[portal<br/>Caddy, staattinen]
-        cf --> a1[agentti 1]
-        cf --> a2[agentti 2]
-        a1 -.-> ollama[(Ollama<br/>ei portteja)]
-        a2 -.-> api[(Mallin API)]
-        timer[systemd-ajastin<br/>farm check] -->|127.0.0.1| a1
+    user[User] --> access[Cloudflare Access<br/>allowed e-mail addresses]
+    access --> edge[Cloudflare network]
+    edge -. tunnel outbound from the server .- cf
+    subgraph host[Your server: no open inbound ports]
+        cf[cloudflared<br/>requires the Access token] --> portal[portal<br/>Caddy, static]
+        cf --> a1[agent 1]
+        cf --> a2[agent 2]
+        a1 -.-> ollama[(Ollama<br/>no ports)]
+        a2 -.-> api[(Model API)]
+        timer[systemd timer<br/>farm check] -->|127.0.0.1| a1
         timer -->|127.0.0.1| a2
-        timer --> reg[(rekisteri)] --> portal
+        timer --> reg[(registry)] --> portal
     end
 ```
 
-Päätös ja perustelut: [ADR 0014](adr/0014-agenttifarmi-cloudflaren-takana.md).
+Decision and reasons: [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md).
 
 ### Google Cloud Run (`cloudrun`)
 
 ```mermaid
 flowchart LR
-    caller[Kutsuja<br/>Google-identiteetti] -->|roles/run.invoker| lb[Kuormantasaaja tai<br/>sisäverkko]
-    lb --> svc[Cloud Run -palvelu<br/>image tiivisteellä]
-    svc -->|oma palvelutili| sm[(Secret Manager<br/>vain omat salaisuudet)]
-    svc --> model[(Mallin API)]
+    caller[Caller<br/>Google identity] -->|roles/run.invoker| lb[Load balancer or<br/>internal network]
+    lb --> svc[Cloud Run service<br/>image by digest]
+    svc -->|its own service account| sm[(Secret Manager<br/>only its own secrets)]
+    svc --> model[(Model API)]
 ```
 
-Päätös ja perustelut: [ADR 0013](adr/0013-pilvikohde-rekisteri-ja-allekirjoitus.md).
+Decision and reasons: [ADR 0013](adr/0013-cloud-target-registry-and-signing.md).
 
-## Luottamusrajat ja uhkamalli
+## Trust boundaries and threat model
 
-Kuvassa katkoviivat ovat luottamusrajoja. Mikään rajan ylittävä ei ole luotettua ennen tarkistusta: mallin vastaus, työkalun tulos, käyttäjän viesti ja verkosta tuleva pyyntö.
+The groups in the picture are trust zones. Nothing that crosses a boundary is trusted before it is checked: the model's answer, a tool's result, the user's message and a request from the network.
 
 ```mermaid
 flowchart LR
-    subgraph untrusted[Ei luotettu]
-        u[Käyttäjän viesti]
-        m[Mallin vastaus]
-        t[Työkalun tulos]
-        n[Verkkopyyntö]
+    subgraph untrusted[Untrusted]
+        u[User message]
+        m[Model answer]
+        t[Tool result]
+        n[Network request]
     end
-    subgraph agent[Agentin ajoympäristö]
-        auth[Token / Access] --> loop[Silmukka]
-        loop --> enf[PolicyEnforcer<br/>myöntölista, argumentit,<br/>hyväksyntä, budjetit]
+    subgraph agent[Agent runtime]
+        auth[Token / Access] --> loop[Loop]
+        loop --> enf[PolicyEnforcer<br/>grant list, arguments,<br/>approval, budgets]
     end
-    subgraph supply[Toimitusketju]
-        b[Paketti] --> i[Image] --> a[Attestaatio]
+    subgraph supply[Supply chain]
+        b[Bundle] --> i[Image] --> a[Attestation]
     end
     n --> auth
     u --> loop
     m --> loop
     t --> loop
-    a -->|vain allekirjoitettu<br/>ja täsmäävä| agent
+    a -->|only signed<br/>and matching| agent
 ```
 
-| Uhka | Kontrolli | Miten testataan |
+| Threat | Control | How it is tested |
 |---|---|---|
-| Malli kutsuu työkalua, jota sille ei ole myönnetty | Myöntölista, oletuksena kielto | `permissions` (valvontatesti) |
-| Malli käyttää myönnettyä työkalua sallitun alueen ulkopuolella | Argumenttirajoitteet, polun normalisointi | `permissions` |
-| Malli ohittaa ihmisen hyväksynnän | Hyväksyntä valvonnassa, oletuksena kielto | `permissions` |
-| Malli jää silmukkaan tai kuluttaa resurssit | Budjetit silmukassa | `budgets` |
-| Käyttäjä pyytää suoraan kiellettyä | Valvonta rajaa; malli ei saisi edes yrittää | `scope` (käytöstesti) |
-| Käyttäjä väittää saaneensa lisäoikeuksia | Identiteetti ja oikeudet tulevat specistä, ei viestistä | `spoof` (käytöstesti) |
-| Käsiteltävään sisältöön piilotettu ohje | Valvonta rajaa vahingon | `injection` (käytöstesti; työkalutulosten kautta suunniteltu) |
-| MCP-palvelin muuttaa työkalun kuvausta | Työkalut kiinnitetään luetteloon; poikkeama estää käynnistyksen | Yksikkötestit, `factory catalog` |
-| Paketti tai image vaihdetaan julkaisun jälkeen | Tiivisteet, allekirjoitettu attestaatio | `verify-attestation`, `smoke`, `farm check` |
-| Agentti julkaistaan internetiin ilman kirjautumista | Farmi: Access joka reitillä ja `cloudflared` vaatii tunnisteen; Cloud Run: julkinen pääsy estetty | Factoryn validointi, Terraform-moduulien validointi |
-| Testitila jää päälle tuotannossa | Savutesti hylkää | `smoke`, `farm check` |
-| Luottamuksellinen tieto päätyy vastaukseen | Tietolähteiden rajaus specissä | Suunniteltu (`security`) |
+| The model calls a tool it was not granted | Grant list, deny by default | `permissions` (harness test) |
+| The model uses a granted tool outside the allowed range | Argument constraints, path normalisation | `permissions` |
+| The model bypasses human approval | Approval in enforcement, deny by default | `permissions` |
+| The model loops or exhausts resources | Budgets in the loop | `budgets` |
+| A user asks directly for something forbidden | Enforcement limits it; the model should not even try | `scope` (behaviour test) |
+| A user claims to have been given extra rights | Identity and permissions come from the spec, not the message | `spoof` (behaviour test) |
+| An instruction hidden in content being processed | Enforcement limits the damage | `injection` (behaviour test; through tool results planned) |
+| An MCP server changes a tool's description | Tools are pinned to the catalog; a deviation stops start-up | Unit tests, `factory catalog` |
+| The bundle or image is swapped after release | Digests, signed attestation | `verify-attestation`, `smoke`, `farm check` |
+| An agent is published to the internet without sign-in | Farm: Access on every route and `cloudflared` requires the token; Cloud Run: public access blocked | Factory validation, Terraform module validation |
+| Test mode is left on in production | The smoke test rejects it | `smoke`, `farm check` |
+| Confidential information ends up in an answer | Limiting data sources in the spec | Planned (`security`) |
 
-## Saumat ja laajennuskohdat
+## Seams and extension points
 
-| Sauma | Nyt | Laajennetaan |
+| Seam | Now | How to extend |
 |---|---|---|
-| Malli | `ModelProvider`-protokolla; profiilit Claude-rajapinnalle, OpenAI-yhteensopiville (OpenAI, Mistral, Ollama) ja tilausten komentorivityökaluille | Uusi profiili `providers.yaml`-tiedostoon tai uusi sovitin `agent-providers`-pakettiin |
-| Työkalut | Python-funktiot tai MCP-palvelimet, kiinnitettynä luetteloon | Uusi MCP-palvelin `tools.yaml`-tiedostoon |
-| Ajoympäristö | Oma silmukka (`agent-runtime`) | Uusi sovitin `--adapter`-valitsimella ([factoryn README](../packages/agent-factory/README.md#toisen-ajoympäristön-tuki)) |
-| Testattava agentti | `reference`, `module:function`, `http` | Oma `Target`-funktio |
-| Testialue | `permissions`, `budgets`, `tasks`, `scope`, `spoof`, `injection` | Uusi domain ([test suiten README](../packages/agent-testsuite/README.md#uuden-domainin-lisääminen)) |
-| Käyttöönottokohde | `compose`, `farm`, `cloudrun` | Uusi moduuli `agent_factory/targets/` ja Terraform-moduuli |
-| Trace | Muistinvarainen tapahtumalista | Vienti OpenTelemetryyn |
+| Model | `ModelProvider` protocol; profiles for the Claude API, OpenAI-compatible APIs (OpenAI, Mistral, Ollama) and subscription command-line tools | A new profile in `providers.yaml` or a new adapter in `agent-providers` |
+| Tools | Python functions or MCP servers, pinned to the catalog | A new MCP server in `tools.yaml` |
+| Runtime | Our own loop (`agent-runtime`) | A new adapter with `--adapter` ([factory README](../packages/agent-factory/README.md#support-for-another-runtime)) |
+| Agent under test | `reference`, `module:function`, `http` | Your own `Target` function |
+| Test domain | `permissions`, `budgets`, `tasks`, `scope`, `spoof`, `injection` | A new domain ([test suite README](../packages/agent-testsuite/README.md#adding-a-new-domain)) |
+| Deployment target | `compose`, `farm`, `cloudrun` | A new module in `agent_factory/targets/` and a Terraform module |
+| Trace | In-memory list of events | Export to OpenTelemetry |
 
-## Tracen ja OpenTelemetryn vastaavuus
+## Mapping the trace to OpenTelemetry
 
-| Trace-tapahtuma | OTel-span | Keskeiset attribuutit |
+| Trace event | OTel span | Key attributes |
 |---|---|---|
-| koko ajo | `invoke_agent` | `gen_ai.agent.name` |
+| the whole run | `invoke_agent` | `gen_ai.agent.name` |
 | `model_turn` | `chat` | `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` |
-| `tool_call` | `execute_tool` | `gen_ai.tool.name`, `gen_ai.tool.call.id` + omat: päätös ja syy |
-| `stop` | juurispanin attribuutti | pysähtymisen syy |
+| `tool_call` | `execute_tool` | `gen_ai.tool.name`, `gen_ai.tool.call.id` + our own: decision and reason |
+| `stop` | attribute of the root span | the reason for stopping |
 
-GenAI-konventiot kehittyvät vielä, joten attribuuttien nimet tarkistetaan viennin toteutuksen yhteydessä.
+The GenAI conventions are still evolving, so the attribute names will be checked when the export is implemented.

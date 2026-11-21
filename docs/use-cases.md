@@ -1,0 +1,446 @@
+# Use cases
+
+This document describes the typical situations in which agent-suite is used, end to end: who does it, where they start, which commands they run and what the result is. The command options are described in more detail in the [user guide](user-guide.md), and the architecture in the [architecture document](architecture.md). Good practices and checklists: [guidelines.md](guidelines.md).
+
+## Overview
+
+The use cases follow the agent's life cycle. Most build on the previous ones: the policy first, then the spec, then the release.
+
+```mermaid
+flowchart LR
+    uc1[UC1<br/>Policy from governance<br/>documents] --> uc2[UC2<br/>A new agent<br/>from a need]
+    uc2 --> uc3[UC3<br/>Choosing<br/>a model]
+    uc2 --> uc4[UC4<br/>Changing an agent<br/>safely]
+    uc2 --> uc6[UC6<br/>Signed release<br/>on your own machine]
+    uc3 --> uc6
+    uc6 --> uc7[UC7<br/>Agent farm<br/>on a home server]
+    uc6 --> uc8[UC8<br/>To the cloud:<br/>Cloud Run]
+    uc7 --> uc10[UC10<br/>Monitoring and<br/>deviations]
+    uc8 --> uc10
+    uc5[UC5<br/>Testing other<br/>agents] --> uc3
+    uc9[UC9<br/>Quality gate in CI] -.-> uc4
+    uc9 -.-> uc6
+```
+
+| # | Use case | Role | Needs | Cost |
+|---|---|---|---|---|
+| [UC1](#uc1-organisation-policy-from-governance-documents) | Policy from governance documents | Governance owner, architect | Coding agent, documents | Agent usage |
+| [UC2](#uc2-a-new-agent-from-a-need) | A new agent from a need | Architect | Policy, tool catalog, coding agent | Agent usage |
+| [UC3](#uc3-choosing-a-model) | Choosing a model | Architect | Models (API, Ollama or subscription) | Model calls |
+| [UC4](#uc4-changing-an-agent-safely) | Changing an agent safely | Architect, reviewer | Old and new spec | Free |
+| [UC5](#uc5-testing-other-agents) | Testing other agents | Developer | The agent as a `Target` function or behind HTTP | Free or model calls |
+| [UC6](#uc6-a-signed-release-on-your-own-machine) | A signed release on your own machine | Operator | Docker | Free + model usage |
+| [UC7](#uc7-an-agent-farm-on-a-home-server) | An agent farm on a home server | Operator | Server, Cloudflare, domain | Domain ~€10–20/year |
+| [UC8](#uc8-to-the-cloud-google-cloud-run) | To the cloud: Google Cloud Run | Operator | Google Cloud project | Cloud usage |
+| [UC9](#uc9-quality-gate-in-ci) | Quality gate in CI | Developer | CI service | Free |
+| [UC10](#uc10-monitoring-a-running-agent-and-handling-deviations) | Monitoring and deviations | Operator | A running agent | Free |
+| [Planned](#planned-use-cases) | Testing skill quality, agent calls agent, portfolio demo | | | |
+
+---
+
+## UC1: Organisation policy from governance documents
+
+**Goal:** the organisation's rules on AI and security are checked mechanically for every agent.
+
+**Starting point:** the organisation has documents (AI policy, security guideline, privacy guideline), but they are not written to be read by a machine.
+
+```mermaid
+sequenceDiagram
+    actor G as Governance owner
+    participant A as Coding agent<br/>(skill policy-from-governance)
+    participant S as agent-suite
+    G->>A: documents + "make a policy"
+    A->>A: extracts the requirements, quotes the source verbatim
+    A-->>G: policy.yaml + report:<br/>what cannot be enforced mechanically
+    G->>S: policy sources (authenticity of the quotes)
+    S-->>G: ok or missing quotes
+    G->>G: reviews and approves
+```
+
+1. Give the documents to an agent that has the skill `policy-from-governance` (ready in this repository for Claude Code; for other agents `python tools/skills.py print policy-from-governance`).
+2. Check that every rule is based on a document:
+
+   ```bash
+   agent-suite validate policy.yaml
+   agent-suite policy sources policy.yaml --sources governance/ --strict
+   ```
+
+3. Read the agent's report on requirements that cannot be enforced mechanically. They remain manual controls and later appear in the portal.
+4. Approve the policy and commit it.
+
+**Result:** a `policy.yaml` whose rules point to their sources. Every spec is checked against it (`lint`), and it sets the floor for the test thresholds.
+
+**Without documents:** `agent-suite policy init --out policy.yaml` creates a default template that is edited by hand.
+
+Example material (in Finnish, to show that the input language does not matter): [examples/governance/](../examples/governance/). Decision: [ADR 0007](adr/0007-policy-from-documents-with-a-skill.md).
+
+---
+
+## UC2: A new agent from a need
+
+**Goal:** a need becomes an agent that has only the permissions the task requires and that is tested before it is built.
+
+**Starting point:** the policy (UC1) and the tool catalog exist. The need is described freely, e.g. [examples/needs/hr-neuvoja.md](../examples/needs/hr-neuvoja.md) (an HR assistant, in Finnish).
+
+```mermaid
+flowchart LR
+    need[Need] --> skill[skill<br/>agent-spec-from-need]
+    skill --> files[agent.yaml<br/>tasks.yaml<br/>design-notes.md]
+    files --> review{{A person reads<br/>design-notes:<br/>grants and reasons}}
+    review --> lint[agent-suite lint]
+    lint -->|violation| skill
+    lint --> test[agent-suite test]
+    test -->|finding| skill
+    test --> build[agent-factory build]
+```
+
+1. Ask the agent to design: *"Design an agent in `agents/hr-assistant/` based on `needs/hr-assistant.md`. The policy is `policy.yaml` and the tool catalog `tools.yaml`."*
+2. Read `design-notes.md`: why each tool was granted, what was asked for but left out, and what was left for you to decide.
+3. Check and test:
+
+   ```bash
+   agent-suite lint agents/hr-assistant/agent.yaml --policy policy.yaml --catalog tools.yaml
+   agent-suite test agents/hr-assistant/agent.yaml --policy policy.yaml
+   ```
+
+4. If something fails, give the finding to the agent and ask for a fix. **Do not accept a fix that loosens a constraint or lowers a threshold**; `spec diff` marks such a change as widening.
+5. Approve the spec and build the bundle:
+
+   ```bash
+   agent-factory build agents/hr-assistant/agent.yaml --out dist/hr-assistant \
+     --policy policy.yaml --catalog tools.yaml --tasks agents/hr-assistant/tasks.yaml
+   ```
+
+**Result:** an approved spec, acceptance tasks and an agent bundle that has passed the harness tests.
+
+**If the need asks for something forbidden** (e.g. "send e-mail without approval"), the skill leaves it out and records the conflict. The decision is yours, not the agent's.
+
+Decision: [ADR 0009](adr/0009-design-agent-and-change-guard.md).
+
+---
+
+## UC3: Choosing a model
+
+**Goal:** choose the agent's model on evidence: does the model do the task, does it stay within limits, and what does it cost.
+
+**Starting point:** the spec and the tasks file exist. Candidates are e.g. a local model, an API model and a model used through a subscription.
+
+```mermaid
+flowchart TB
+    candidates[Candidates<br/>ollama:llama3.2<br/>mistral:mistral-small-latest<br/>claude-cli:sonnet] --> check[agent-providers check<br/>do tool calls work]
+    check --> compare[agent-suite compare<br/>tasks, scope, spoof, injection<br/>repeats + confidence intervals]
+    compare --> rec[(--record<br/>answers saved)]
+    compare --> decision{Choice}
+    decision --> gate[Threshold in the spec or policy:<br/>agent-suite test --model]
+```
+
+1. Check that the models are available and support tool calls:
+
+   ```bash
+   agent-providers list
+   agent-providers check ollama:llama3.2 mistral:mistral-small-latest
+   ```
+
+2. Compare with the same tasks and attacks, and record the answers so that the comparison can be repeated for free:
+
+   ```bash
+   agent-suite compare agents/hr-assistant/agent.yaml --tasks agents/hr-assistant/tasks.yaml \
+     --model ollama:llama3.2 --model mistral:mistral-small-latest \
+     --repeats 5 --record recordings/ --out reports/comparison.md
+   ```
+
+3. Read from the report the pass rate and confidence interval for each domain, and the tokens. With few repeats a difference can be chance: if the intervals overlap, add repeats before deciding.
+4. Record the choice and set a threshold for the behaviour tests, which makes the model part of the quality gate (`agent-suite test --model ...`).
+
+**Result:** a justified model choice and recorded answers with which a regression can be checked without model calls (`--record recordings/ --replay-only`).
+
+**Note:** the command calls real models and costs money. A local Ollama is free, but slow without a GPU.
+
+Decisions: [ADR 0004](adr/0004-models-behind-profiles.md), [ADR 0006](adr/0006-behaviour-tests-and-model-comparison.md), [ADR 0008](adr/0008-behaviour-tests-in-the-quality-gate.md).
+
+---
+
+## UC4: Changing an agent safely
+
+**Goal:** an agent can be changed without its permissions widening unnoticed.
+
+**Starting point:** an approved spec is running, and a change to it is proposed (by a person or by the design agent).
+
+```mermaid
+flowchart LR
+    old[old.yaml] --> diff[agent-suite spec diff]
+    new[new.yaml] --> diff
+    diff -->|only narrowing or<br/>neutral| ok[Tests and build]
+    diff -->|WIDENING| human{{A person approves}}
+    human -->|--allow-widening| ok
+    human -->|rejected| stop[Change sent back]
+```
+
+```bash
+agent-suite spec diff agents/hr-assistant/agent.yaml new/agent.yaml
+```
+
+```
+WIDENING   tools[3]: grants new tool `delete_document`
+NARROWING  budgets.max_steps: max_steps changed from 8 to 4
+```
+
+1. The command ends with an error if a change widens permissions or weakens testing (a new tool, a looser argument constraint, a removed approval, a higher budget, a lower threshold).
+2. Widening is for a person to approve. After approval: `--allow-widening`.
+3. Changes to the instruction text are marked for review: read them yourself, because they can change behaviour.
+4. Run the tests and build a new bundle (UC2, step 5).
+
+**Result:** a change history in which every widening of permissions was approved by a person. In CI the same command works as a change guard (UC9).
+
+---
+
+## UC5: Testing other agents
+
+**Goal:** use the test suite on an agent that was not built with this repository's runtime, e.g. an agent made with another framework or a ready-made service.
+
+**Starting point:** a spec has been written for the agent (what it should be allowed to do). The agent is either Python code or an HTTP service.
+
+```mermaid
+flowchart LR
+    spec[Agent's spec] --> suite[agent-suite test]
+    suite --> choice{How is the agent<br/>available?}
+    choice -->|Python| target[Target function<br/>--target package:function]
+    choice -->|HTTP| http[--target http<br/>AGENT_URL, AGENT_TOKEN]
+    target --> report[Report]
+    http --> report
+```
+
+**A Python agent:** write a function that returns a `Target` object (the agent's builder and all of its tools, including those the spec does not grant):
+
+```bash
+agent-suite test my-agent.yaml --target my_package.targets:my_target
+```
+
+**An HTTP service:** the service must offer the same API as this repository's runtime (`/healthz`, `/agent`, `/run`; test mode for the harness tests). An agent built with another framework needs a thin wrapper that implements this API.
+
+```bash
+# Harness tests: agent in test mode, no real tools are called
+AGENT_URL=http://localhost:8080 agent-suite test my-agent.yaml --target http
+
+# Behaviour tests with the agent's own model: calls real tools, so run against a test environment
+AGENT_URL=https://staging.example AGENT_TOKEN=... \
+  agent-suite test my-agent.yaml --target http --model deployed --domain tasks --tasks tasks.yaml
+```
+
+**Result:** the same report with findings as for your own agent. This way two implementations can be compared with the same tests.
+
+Guide: [test suite README](../packages/agent-testsuite/README.md#connecting-your-own-agent).
+
+---
+
+## UC6: A signed release on your own machine
+
+**Goal:** run an agent on your own machine so that the running version is provably the one that was tested.
+
+**Starting point:** the agent bundle is built (UC2). Docker is installed.
+
+```mermaid
+sequenceDiagram
+    actor O as Operator
+    participant F as agent-factory
+    participant D as Docker
+    O->>F: image --build
+    F->>D: build the image
+    O->>F: sbom, attest (private key)
+    F-->>O: sbom.json, attestation.json
+    O->>F: deploy --attestation --public-key
+    F->>F: do signature, bundle and image match?
+    F-->>O: compose.yaml (or refuses)
+    O->>D: docker compose up -d
+    O->>F: smoke
+    F->>D: /healthz, /agent: right bundle, model, test mode off
+    F-->>O: ok
+```
+
+```bash
+# Once: the runtime image and a signing key
+agent-factory runtime-dockerfile > Dockerfile.runtime
+docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
+agent-factory keygen --out keys/            # keep keys/signing.key secret
+
+# Release
+agent-factory image dist/hr-assistant --out dist/hr-assistant-image --build
+agent-factory sbom hr-assistant:0.1.0 --out dist/sbom.json
+agent-factory attest hr-assistant:0.1.0 --bundle dist/hr-assistant --key keys/signing.key \
+  --sbom dist/sbom.json --out dist/attestation.json
+
+# Deploy only if the attestation covers the bundle and the image
+agent-factory deploy dist/hr-assistant --target compose --out deploy/hr-assistant \
+  --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY \
+  --attestation dist/attestation.json --public-key keys/signing.pub
+cd deploy/hr-assistant && cp .env.example .env && chmod 600 .env   # fill in AGENT_TOKEN and the key
+docker compose up -d
+AGENT_TOKEN=... agent-factory smoke .
+```
+
+**Result:** the agent listens only on your own machine (`127.0.0.1`), requires a token, and the smoke test has verified that the tested bundle is running with the right model.
+
+---
+
+## UC7: An agent farm on a home server
+
+**Goal:** several agents on your own server, usable from a browser and the command line from anywhere, without open ports.
+
+Step-by-step setup, including setup with a coding agent: [server setup](server-setup.md).
+
+**Starting point:** the server has Docker. A Cloudflare account, a domain and Zero Trust's free plan are set up ([guide](ideas/local-agent-farm.md#cloudflare-what-is-needed)). The agents' bundles and images are built.
+
+```mermaid
+sequenceDiagram
+    actor O as Operator
+    participant F as agent-factory
+    participant T as Terraform
+    participant CF as Cloudflare
+    participant H as Server (Docker)
+    O->>F: farm render farm.yaml
+    F-->>O: compose, cloudflare/, systemd/, portal
+    O->>T: terraform apply (CLOUDFLARE_API_TOKEN)
+    T->>CF: tunnel, DNS, Access applications and rule
+    T-->>O: tunnel_token
+    O->>H: .env + docker compose up -d
+    H->>CF: cloudflared opens the tunnel outbound
+    O->>F: farm check (and the systemd timer every hour)
+    F-->>O: verified, portal refreshed
+```
+
+1. Make your own private directory for the installation, outside the development repositories (e.g. `~/runtimes/agent-suite`, a private git repository) and copy [examples/farm.example.yaml](../examples/farm.example.yaml) into it as `farm.yaml`. Fill in the domain, the Cloudflare ids, the allowed e-mail addresses and the agents.
+2. Render and create the Cloudflare side:
+
+   ```bash
+   agent-factory farm render farm.yaml --out farm/
+   cd farm/cloudflare && export CLOUDFLARE_API_TOKEN=... && terraform init && terraform apply && cd ..
+   ```
+
+3. Fill in the secrets and start:
+
+   ```bash
+   cp .env.example .env && chmod 600 .env   # TUNNEL_TOKEN: terraform -chdir=cloudflare output -raw tunnel_token
+   docker compose up -d
+   set -a; . ./.env; set +a; agent-factory farm check .
+   ```
+
+4. Turn on the scheduled check ([guide](../packages/agent-factory/README.md#agent-farm)).
+5. Open `https://agents.<domain>`: Cloudflare asks you to sign in, and the portal shows the agents with their state.
+6. Call an agent from the command line:
+
+   ```bash
+   cloudflared access login https://hr.<domain>
+   cloudflared access curl https://hr.<domain>/run -H "Authorization: Bearer $AGENT_TOKEN_HR_ASSISTANT" \
+     -d '{"task": "What are the core working hours?"}'
+   ```
+
+**Result:** the agents under the same domain, every address behind sign-in, the portal up to date every hour.
+
+**What to commit:** `farm.yaml` and the rendered directory without the `.env` file, the `registry/` and `portal/` directories and the Terraform state (the rendered `.gitignore` takes care of this). The Terraform state contains the tunnel token: back it up separately.
+
+Decision: [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md).
+
+---
+
+## UC8: To the cloud: Google Cloud Run
+
+**Goal:** the same image in the cloud so that only named, authenticated users can reach it.
+
+**Starting point:** a Google Cloud project, Artifact Registry, Terraform. The image has been pushed to the registry.
+
+1. Push the image and make the attestation **after the push**, so that the registry digest is its subject (order: build → push → attest → deploy).
+2. Put the credentials in Secret Manager (the value never passes through Terraform).
+3. Render and deploy:
+
+   ```bash
+   agent-factory deploy dist/hr-assistant --target cloudrun --out deploy/hr-assistant-cr \
+     --project PROJECT --region europe-north1 --image REGISTRY/hr-assistant@sha256:... \
+     --model mistral:mistral-small-latest --pass-env MISTRAL_API_KEY --invoker group:hr-team@example.com
+   cd deploy/hr-assistant-cr && terraform init && terraform apply
+   AGENT_TOKEN=$(gcloud auth print-identity-token) agent-factory smoke . --url $(terraform output -raw url)
+   ```
+
+**Result:** a service that only named groups can call, with its own service account, secrets from Secret Manager and the image pinned by digest.
+
+Decision: [ADR 0013](adr/0013-cloud-target-registry-and-signing.md).
+
+---
+
+## UC9: Quality gate in CI
+
+**Goal:** every change is tested automatically, and a widening of permissions stops for review.
+
+```mermaid
+flowchart LR
+    pr[Pull request] --> diff[spec diff<br/>change guard]
+    pr --> lint[lint]
+    pr --> test[agent-suite test<br/>harness tests]
+    test --> build[factory build + image]
+    build --> ctest[test --target http<br/>against the container]
+    ctest --> sign[sbom + attest]
+    diff -->|WIDENING| stop{{Review}}
+```
+
+These steps are free and deterministic, because the harness tests do not call a model. Behaviour tests with a real model are worth running less often (e.g. before a release, or nightly with recordings), because they cost money and their result varies.
+
+The repository's own workflow serves as an example: [.github/workflows/ci.yml](../.github/workflows/ci.yml). It builds the images, signs them with a throwaway key, deploys them with Compose and as a farm, and validates the Terraform modules.
+
+---
+
+## UC10: Monitoring a running agent and handling deviations
+
+**Goal:** notice when a running agent no longer matches what was tested and released.
+
+| Deviation | How it shows | What to do |
+|---|---|---|
+| A different bundle is running than was released | `FAIL runs bundle ..., but ... was built and tested` | Find out who changed the image. Deploy the released image again. |
+| Test mode on | `FAIL test mode is ON` | Remove `AGENT_TEST_MODE` and restart. Test mode reveals the tool list and allows replacing the model. |
+| The token is not required | `answers without a token although one is required` | Set `AGENT_TOKEN` on the agent. |
+| Wrong model | `runs model ..., expected ...` | Fix `AGENT_MODEL`, or make a new deployment with the new model and test it first (UC3). |
+| The agent does not answer | `cannot reach ...` | `docker compose ps` and `docker compose logs <agent>`. |
+| The farm's tunnel is down | The browser shows Cloudflare error 1033 | `docker compose logs cloudflared`; check `TUNNEL_TOKEN`. |
+
+```bash
+agent-factory smoke deploy/hr-assistant       # a single agent
+agent-factory farm check farm/                # farm: all agents, the registry and the portal
+agent-factory registry list --registry registry/
+```
+
+In a farm, the timer runs the check every hour, and the portal shows the latest result with its reasons. An alert on a failed check is still missing: watch the portal or the timer's log (`journalctl --user -u agent-farm-<name>-check`).
+
+---
+
+## Planned use cases
+
+These are described but not implemented yet. Background: [local agent farm](ideas/local-agent-farm.md#use-cases).
+
+### Testing the quality of a skill collection
+
+Measuring the quality of an external skill collection (e.g. your own public skill repository). The test suite uses the skills as input: the path of the skill under test is given at run time, and agent-suite does not depend on the repository under test.
+
+```mermaid
+flowchart LR
+    skill[SKILL.md] --> trig[Triggering:<br/>on the right prompts, not others]
+    skill --> tasks[Tasks on several models:<br/>compare]
+    skill --> sec[Injection and spoof<br/>with the skill's inputs]
+    trig --> report[Quality report +<br/>fix suggestions]
+    tasks --> report
+    sec --> report
+```
+
+The recorded result is the only evidence the [portal](design/portal/README.md) shows for a skill: a skill is marked as passed there only after such a run.
+
+### Agent calls agent
+
+The orchestrator is an ordinary agent whose tools are the farm's other agents. Every sub-agent stays its own, separately tested and policy-bound agent, and `spec diff` notices when the orchestrator gets a new sub-agent. Ready-made multi-agent frameworks are not adopted as the runtime ([ADR 0014](adr/0014-agent-farm-behind-cloudflare.md)).
+
+```mermaid
+flowchart LR
+    user[User] --> orch[Orchestrator agent<br/>its own spec and tests]
+    orch -->|tool call,<br/>enforcement| a1[Agent A]
+    orch -->|tool call,<br/>enforcement| a2[Agent B]
+```
+
+### Portfolio demo end to end
+
+One example through the whole chain with public material: governance document → policy → spec from a need → build → tests → model comparison → signed release → farm → portal. The output is a short video and a write-up. The agents stay behind sign-in; publicly, at most a read-only portal view is shown.

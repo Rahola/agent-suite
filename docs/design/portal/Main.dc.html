@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent-suite – portal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F8F5}
+a{color:#1A7A50}a:hover{color:#0F5132}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #0E2A20; background: #F4F8F5; min-height: 100vh">
+
+<header style="background: #FFFFFF; border-bottom: 1px solid #DCE7E0">
+<div style="max-width: 1280px; margin: 0 auto; padding: 14px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+<a href="#top" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #0E2A20">
+<svg width="34" height="34" viewBox="0 0 34 34" fill="none" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0E3B2A"></rect><circle cx="17" cy="17" r="4" fill="#7FD8A8"></circle><circle cx="8.5" cy="10" r="2.4" stroke="#7FD8A8" stroke-width="1.6"></circle><circle cx="25.5" cy="10" r="2.4" stroke="#7FD8A8" stroke-width="1.6"></circle><circle cx="17" cy="27" r="2.4" stroke="#7FD8A8" stroke-width="1.6"></circle><path d="M10.5 11.4 14 14.6M23.5 11.4 20 14.6M17 21v3.6" stroke="#7FD8A8" stroke-width="1.6" stroke-linecap="round"></path></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.01em">Agent-suite</span>
+</a>
+<nav aria-label="Main" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto">
+<a href="#catalog" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 15px; color: #0F5132; background: #E3F2E9">Catalog</a>
+<a href="#evidence" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">How we verify</a>
+<a href="#install" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Install</a>
+<a href="#next" style="padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 500; font-size: 15px; color: #3A4F45">Roadmap</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<label for="search" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search skills</label>
+<input id="search" type="search" placeholder="Search skills…" style="height: 44px; width: 220px; box-sizing: border-box; padding: 0 14px; border: 1px solid #C9D8CF; border-radius: 10px; font: inherit; font-size: 15px; color: #0E2A20; background: #F7FAF8">
+<a href="https://github.com/Rahola/agent-suite" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #C9D8CF; background: #FFFFFF; color: #0E2A20; text-decoration: none; font-weight: 600; font-size: 15px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-7A5.4 5.4 0 0 0 20 4.8 5 5 0 0 0 19.9 1S18.7.7 16 2.5a13.4 13.4 0 0 0-7 0C6.3.7 5.1 1 5.1 1A5 5 0 0 0 5 4.8a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.3 6.6 6.4 7a3.4 3.4 0 0 0-.9 2.6V22"></path></svg>Source</a>
+</div>
+</div>
+</header>
+
+<main id="top">
+<section style="max-width: 1280px; margin: 0 auto; padding: 56px 32px 40px; display: flex; flex-wrap: wrap; gap: 40px; align-items: stretch">
+<div style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 22px">
+<span style="align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: #E3F2E9; color: #0F5132; font-size: 13px; font-weight: 600; letter-spacing: 0.02em">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #1A7A50"></span>Verified agent skills</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 56px; line-height: 1.04; letter-spacing: -0.025em; font-weight: 700; color: #0E2A20">Skills for your agents, with the evidence to trust them.</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #3A4F45; max-width: 560px">Browse agent skills, see how each one did in the agent-suite tests, and install it in your own agent. Agents and tools served over MCP come next.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; padding-top: 6px">
+<a href="#catalog" style="display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 10px; background: {{accent}}; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 16px">Browse skills
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<a href="#evidence" style="display: inline-flex; align-items: center; height: 48px; padding: 0 22px; border-radius: 10px; background: #FFFFFF; border: 1px solid #C9D8CF; color: #0E2A20; text-decoration: none; font-weight: 600; font-size: 16px">How we verify</a>
+</div>
+</div>
+
+<div style="flex: 1 1 440px; min-width: 0; background: #0E3B2A; border-radius: 20px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="color: #CFEADB; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase">From SKILL.md to a tested skill</span>
+<span style="display: inline-flex; align-items: center; gap: 8px; color: #7FD8A8; font-size: 13px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #7FD8A8"></span>Tested by agent-suite</span>
+</div>
+<svg viewBox="0 0 480 280" style="width: 100%; height: auto; display: block" role="img" aria-label="The agent-suite test suite takes a SKILL.md and tests triggering, tasks on several models, and injection and spoof, then records the result">
+<g stroke="#2F6B52" stroke-width="1.5" fill="none">
+<path d="M112 140 H150"></path>
+<path d="M232 140 C 262 140, 262 46, 292 46"></path><path d="M232 140 C 262 140, 262 108, 292 108"></path><path d="M232 140 C 262 140, 262 172, 292 172"></path><path d="M232 140 C 262 140, 262 234, 292 234"></path>
+</g>
+<g stroke="#7FD8A8" stroke-width="2" fill="none" stroke-linecap="round"><path d="M112 140 H150"></path><path d="M232 140 C 262 140, 262 46, 292 46"></path></g>
+<rect x="20" y="104" width="92" height="72" rx="12" fill="#123F2E" stroke="#7FD8A8" stroke-width="2"></rect>
+<g stroke="#7FD8A8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M56 118h14l8 8v18a3 3 0 0 1-3 3H56a3 3 0 0 1-3-3v-23a3 3 0 0 1 3-3z"></path><path d="M70 118v8h8M60 133h12M60 139h8"></path></g>
+<text x="66" y="166" font-family="JetBrains Mono, monospace" font-size="11" fill="#E6F5EC" text-anchor="middle">SKILL.md</text>
+<rect x="150" y="110" width="82" height="60" rx="12" fill="#0E3B2A" stroke="#4FA47C" stroke-width="1.5"></rect>
+<g stroke="#7FD8A8" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M191 121l-9 4v5c0 4 4 7 9 8 5-1 9-4 9-8v-5z"></path><path d="m187 130 3 3 5-5"></path></g>
+<text x="191" y="160" font-family="Inter, sans-serif" font-size="12" font-weight="600" fill="#E6F5EC" text-anchor="middle">Test suite</text>
+<g fill="#0E3B2A" stroke="#4FA47C" stroke-width="1.5">
+<rect x="292" y="28" width="150" height="36" rx="10"></rect><rect x="292" y="90" width="150" height="36" rx="10"></rect><rect x="292" y="154" width="150" height="36" rx="10"></rect><rect x="292" y="216" width="150" height="36" rx="10"></rect>
+</g>
+<g fill="#7FD8A8"><circle cx="312" cy="46" r="7"></circle><circle cx="312" cy="108" r="7"></circle><circle cx="312" cy="172" r="7"></circle><circle cx="312" cy="234" r="7"></circle></g>
+<g stroke="#0E3B2A" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m309 46 2 2 4-4"></path><path d="m309 108 2 2 4-4"></path><path d="m309 172 2 2 4-4"></path><path d="m309 234 2 2 4-4"></path></g>
+<g font-family="Inter, sans-serif" font-size="13" font-weight="600" fill="#E6F5EC">
+<text x="328" y="51">Triggering</text><text x="328" y="113">Tasks on models</text><text x="328" y="177">Injection, spoof</text><text x="328" y="239">Result recorded</text>
+</g>
+</svg>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Skills</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">8</div></div>
+<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Collections</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">2</div></div>
+<div style="background: #164A37; border-radius: 12px; padding: 12px 14px"><div style="color: #CFEADB; font-size: 12px">Agents to install into</div><div style="color: #FFFFFF; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">4</div></div>
+</div>
+</div>
+</section>
+
+<section id="catalog" style="background: #FFFFFF; border-top: 1px solid #DCE7E0; border-bottom: 1px solid #DCE7E0">
+<div style="max-width: 1280px; margin: 0 auto; padding: 48px 32px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px">
+<div>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600">Catalog</h2>
+<p style="margin: 6px 0 0; color: #3A4F45; font-size: 16px">A skill is marked as passed only when it has passed the agent-suite tests.</p>
+</div>
+<div role="group" aria-label="Type" style="display: flex; gap: 4px; padding: 4px; background: #EEF4F0; border-radius: 12px">
+<button type="button" aria-pressed="true" style="height: 40px; padding: 0 16px; border-radius: 9px; border: none; background: #FFFFFF; color: #0E2A20; font: inherit; font-size: 14px; font-weight: 600; box-shadow: 0 1px 2px rgba(14,42,32,0.12); cursor: pointer">Skills</button>
+<button type="button" disabled style="height: 40px; padding: 0 14px; border-radius: 9px; border: none; background: transparent; color: #4F665A; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px">Agents <span style="font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #DCE7E0; color: #2E4A3D">Soon</span></button>
+<button type="button" disabled style="height: 40px; padding: 0 14px; border-radius: 9px; border: none; background: transparent; color: #4F665A; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 6px">Tools <span style="font-size: 11px; padding: 2px 6px; border-radius: 6px; background: #DCE7E0; color: #2E4A3D">Soon</span></button>
+</div>
+</div>
+<div role="group" aria-label="Filter by collection" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="3">
+<button type="button" onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="{{f.style}}">{{f.label}}</button>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px">
+<sc-for list="{{skills}}" as="s" hint-placeholder-count="8">
+<article style="border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #FBFDFC">
+<div style="display: flex; align-items: flex-start; gap: 14px">
+<span style="width: 46px; height: 46px; flex: none; border-radius: 12px; background: #0E3B2A; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD8A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h4"></path></svg></span>
+<div style="flex: 1; min-width: 0">
+<h3 style="margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere">{{s.id}}</h3>
+<div style="font-size: 13px; color: #5A7266; margin-top: 3px">{{s.collection}} · {{s.category}}</div>
+</div>
+<span style="flex: none; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 8px; border-radius: 6px; background: #E3F2E9; color: #0F5132">v{{s.version}}</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45; flex: 1">{{s.desc}}</p>
+<sc-if value="{{s.hasRequires}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 13px; color: #3A4F45">Requires <code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; background: #EEF4F0; padding: 2px 6px; border-radius: 4px">{{s.requires}}</code></div>
+</sc-if>
+<div style="{{s.evBox}}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #0E2A20"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path></svg>agent-suite tests</span>
+<span style="{{s.evBadge}}">{{s.evLabel}}</span>
+</div>
+<sc-if value="{{s.passed}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px">
+<span style="font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; color: #0F5132">Triggering ✓</span>
+<span style="font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; color: #0F5132">Tasks ✓</span>
+<span style="font-size: 12px; padding: 3px 8px; border-radius: 6px; background: #FFFFFF; color: #0F5132">Injection, spoof ✓</span>
+</div>
+<div style="font-size: 12px; color: #3A4F45; margin-top: 8px; font-family: 'JetBrains Mono', monospace">[model] · v{{s.version}} · [date]</div>
+</sc-if>
+<sc-if value="{{s.untested}}" hint-placeholder-val="{{ true }}">
+<div style="font-size: 12px; line-height: 1.5; color: #3A4F45; margin-top: 6px">No recorded run yet.</div>
+</sc-if>
+</div>
+<div>
+<div style="font-size: 12px; color: #5A7266; margin-bottom: 6px">Installs into</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<sc-for list="{{s.installs}}" as="a" hint-placeholder-count="2"><span style="font-size: 12px; font-weight: 500; padding: 4px 8px; border-radius: 6px; background: #EEF4F0; color: #2E4A3D">{{a}}</span></sc-for>
+</div>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid #E6EEE9">
+<a href="#evidence" style="font-size: 14px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center">Evidence</a>
+<a href="#install" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: #0E3B2A; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Install</a>
+</div>
+</article>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section id="evidence" style="max-width: 1280px; margin: 0 auto; padding: 56px 32px 48px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 20px">
+<div>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600">How a skill earns its place</h2>
+<p style="margin: 6px 0 0; color: #3A4F45; font-size: 16px; max-width: 640px">A skill is plain Markdown any agent can read. It is shown as passed only after the agent-suite test suite has run it and the result has been recorded.</p>
+</div>
+</div>
+<ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px">
+<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5M9 13h6M9 17h4"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">01</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Described</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">One SKILL.md per skill, and a registry entry whose id, version and description must match its front matter.</p>
+</li>
+<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path><path d="m9 12 2 2 4-4"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">02</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Checked</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">The validator, registry sync and example checks run on every change in CI, with a privacy scan before commit.</p>
+</li>
+<li style="background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #E3F2E9; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A7A50" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"></rect><path d="M12 4v4"></path><circle cx="12" cy="3" r="1"></circle><path d="M9 14h.01M15 14h.01"></path></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #5A7266; font-size: 14px">03</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Passed agent-suite tests</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #3A4F45">Triggering, tasks on several models, injection and spoof. The run is recorded with the skill version, the model and the date.</p>
+</li>
+<li style="background: #0E3B2A; border: 1px solid #0E3B2A; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="width: 44px; height: 44px; border-radius: 12px; background: #164A37; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD8A8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg></span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #9FD9BA; font-size: 14px">04</span></div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600; color: #FFFFFF">Versioned</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Each skill carries its own semantic version, releases are git tags, and you can pin an install to a release.</p>
+</li>
+</ol>
+</section>
+
+<section id="install" style="max-width: 1280px; margin: 0 auto; padding: 0 32px 56px; display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #DCE7E0; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 18px">
+<div>
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600">Install in your agent</h2>
+<p style="margin: 6px 0 0; font-size: 14px; line-height: 1.55; color: #3A4F45">Skills install into your agent's skills folder. Dependencies are installed first.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600; color: #2E4A3D">EDGY skills · Claude Code, pinned to a release</div>
+<pre style="margin: 0; padding: 14px 16px; border-radius: 12px; background: #0E2A20; color: #D8F0E2; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto"><code>EDGY_SKILLS_REF=v2.5.1 bash adapters/claude-code/install.sh --all</code></pre>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 13px; font-weight: 600; color: #2E4A3D">Agent-suite skills · Claude Code</div>
+<pre style="margin: 0; padding: 14px 16px; border-radius: 12px; background: #0E2A20; color: #D8F0E2; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto"><code>python tools/skills.py install --all --agent claude-code</code></pre>
+</div>
+<p style="margin: 0; font-size: 13px; color: #5A7266">Cursor, Mistral Vibe and generic agents have their own adapters. See each collection's README.</p>
+</div>
+<div style="flex: 1 1 320px; min-width: 0; background: #E3F2E9; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600; color: #0E2A20">Collections</h2>
+<nav aria-label="Collections" style="display: flex; flex-direction: column; gap: 8px">
+<a href="https://github.com/Rahola/edgy-skills" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20">
+<span style="display: flex; justify-content: space-between; font-weight: 600; font-size: 15px">EDGY skills<span aria-hidden="true" style="color: #1A7A50">→</span></span>
+<span style="font-size: 13px; color: #4F665A">EDGY 23 enterprise design analysis and diagrams · Apache-2.0</span></a>
+<a href="https://github.com/Rahola/agent-suite" style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 12px; background: #FFFFFF; text-decoration: none; color: #0E2A20">
+<span style="display: flex; justify-content: space-between; font-weight: 600; font-size: 15px">Agent-suite<span aria-hidden="true" style="color: #1A7A50">→</span></span>
+<span style="font-size: 13px; color: #4F665A">Agent design and AI governance policy</span></a>
+</nav>
+</div>
+</section>
+
+<section id="next" style="background: #0E3B2A">
+<div style="max-width: 1280px; margin: 0 auto; padding: 48px 32px; display: flex; flex-direction: column; gap: 20px">
+<div>
+<span style="color: #7FD8A8; font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase">Roadmap</span>
+<h2 style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; letter-spacing: -0.015em; font-weight: 600; color: #FFFFFF">Next: agents and tools you can call</h2>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px">
+<div style="background: #164A37; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; font-weight: 600; color: #FFFFFF">Headless agents over MCP</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Call a deployed agent, model included, as an MCP tool from your own agent.</p>
+</div>
+<div style="background: #164A37; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; font-weight: 600; color: #FFFFFF">Deterministic tools</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Automations and scripts without a model, offered through the same catalog.</p>
+</div>
+<div style="background: #164A37; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; font-weight: 600; color: #FFFFFF">Governance evidence per agent</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: #CFEADB">Policy, quality gate results, manual controls and the release signature for every running agent.</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<footer style="background: #0E2A20; color: #CFEADB">
+<div style="max-width: 1280px; margin: 0 auto; padding: 28px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: #FFFFFF">Agent-suite</span>
+<div style="display: flex; gap: 20px; flex-wrap: wrap">
+<a href="https://github.com/Rahola/agent-suite" style="color: #CFEADB">GitHub</a><a href="#evidence" style="color: #CFEADB">How we verify</a><a href="#next" style="color: #CFEADB">Roadmap</a>
+</div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1A7A50","options":["#1A7A50","#15664A","#2D6A3E","#0F5C5C"]},"evidence":{"editor":"enum","default":"actual","options":["actual","passed preview"]},"$preview":{"width":1440,"height":2600}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { collection: 'all' };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#1A7A50';
+    const names = { 'claude-code': 'Claude Code', cursor: 'Cursor', vibe: 'Mistral Vibe', generic: 'Generic' };
+    const preview = (this.props.evidence ?? 'actual') === 'passed preview';
+    const edgyAll = ['claude-code', 'cursor', 'vibe', 'generic'];
+    const suiteAll = ['claude-code', 'cursor', 'generic'];
+    const all = [
+      { id: 'edgy-assessment', col: 'edgy', version: '1.11.0', category: 'architecture', installs: edgyAll, desc: 'A full EDGY 23 assessment: analysis, diagrams and recommendations in a fixed PDF report layout.' },
+      { id: 'edgy-framework', col: 'edgy', version: '1.8.0', category: 'architecture', installs: edgyAll, desc: 'Reframe a challenge, analyse facet intersections and identify EDGY elements from natural language.' },
+      { id: 'edgy-diagram', col: 'edgy', version: '2.10.0', category: 'documentation', installs: edgyAll, desc: 'EDGY diagrams as draw.io or PlantUML, with a linter, a preview and architecture views from one model.' },
+      { id: 'edgy-deep-dive', col: 'edgy', version: '1.1.2', category: 'architecture', installs: edgyAll, desc: 'A focused analysis of one element pair or facet combination in an existing assessment model.' },
+      { id: 'edgy-target-state', col: 'edgy', version: '1.3.0', category: 'architecture', installs: edgyAll, desc: 'Target-state architecture: purpose and capability maps, guardrails, work packages and a role model.' },
+      { id: 'edgy-c4', col: 'edgy', version: '0.1.0', category: 'documentation', installs: ['claude-code', 'generic'], requires: 'edgy-diagram', desc: 'C4 system context and container pages for one application, linked to the EDGY model.' },
+      { id: 'policy-from-governance', col: 'suite', version: '1.0.0', category: 'governance', installs: suiteAll, desc: 'Turn AI governance documents into an organisation Policy proposal with a traceability report.' },
+      { id: 'agent-spec-from-need', col: 'suite', version: '1.0.0', category: 'design', installs: suiteAll, desc: 'Design an agent from a stated need: an Agent Spec, acceptance tasks and design notes.' }
+    ];
+    const colNames = { edgy: 'EDGY skills', suite: 'Agent-suite' };
+    const f = this.state.collection;
+    const defs = [['all', 'All collections · 8'], ['edgy', 'EDGY skills · 6'], ['suite', 'Agent-suite · 2']];
+    const filters = defs.map(([id, label]) => {
+      const on = f === id;
+      return {
+        label,
+        pressed: on ? 'true' : 'false',
+        pick: () => this.setState({ collection: id }),
+        style: 'height: 44px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; ' +
+          (on ? 'background: #0E3B2A; color: #FFFFFF; border: 1px solid #0E3B2A' : 'background: #FFFFFF; color: #2E4A3D; border: 1px solid #C9D8CF')
+      };
+    });
+    const skills = all.filter((s) => f === 'all' || s.col === f).map((s) => ({
+      ...s,
+      collection: colNames[s.col],
+      installs: s.installs.map((a) => names[a]),
+      passed: preview,
+      untested: !preview,
+      evLabel: preview ? 'Passed' : 'Not tested yet',
+      evBadge: 'font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; ' + (preview ? 'background: #1A7A50; color: #FFFFFF' : 'background: #FFFFFF; color: #3D4A44; border: 1px solid #C9D8CF'),
+      evBox: 'border-radius: 12px; padding: 12px 14px; ' + (preview ? 'background: #E3F2E9' : 'background: #F1F4F2'),
+      hasRequires: Boolean(s.requires),
+      requires: s.requires || ''
+    }));
+    return { accent, filters, skills };
+  }
+}
+</script>
+</body>
+</html>

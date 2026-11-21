@@ -1,35 +1,35 @@
 # agent-spec
 
-Paketti sisältää viisi asiaa, joihin kaikki muu tässä repossa nojaa: **Agent Specin**, **organisaation Policyn**, **työkaluluettelon**, **trace-muodon** ja **ajoympäristön sopimuksen**. Se ei riipu mistään muusta repon paketista.
+The package contains the five things everything else in this repository rests on: the **Agent Spec**, the **organisation Policy**, the **tool catalog**, the **trace format** and the **runtime contract**. It does not depend on any other package in the repository.
 
-| Moduuli | Sisältö |
+| Module | Contents |
 |---|---|
-| `spec.py` | Agent Specin mallit, validointi, rajoitteiden täsmäyssäännöt ja JSON Scheman generointi |
-| `governance.py` | Organisaation Policy: säännöt, jotka jokaisen specin pitää täyttää, ja specin tarkistus niitä vasten |
-| `catalog.py` | Työkaluluettelo: mitä työkaluja on olemassa ja mitä argumentteja ne ottavat; specin tarkistus sitä vasten |
-| `changes.py` | Kahden spec-version vertailu: mitkä muutokset laajentavat agentin oikeuksia |
-| `trace.py` | Ajon jälki: tapahtumat, joista test suite pisteyttää |
-| `contract.py` | Mitä testattavan agentin ja mallisovittimen pitää toteuttaa: `ModelProvider`, `ToolCall`, `ModelTurn` (myös `finish_reason` ja läpinäkymätön `provider_state`), `Target` sekä testikäyttöön `ScriptedModel` |
+| `spec.py` | The Agent Spec's models, validation, constraint matching rules and JSON Schema generation |
+| `governance.py` | The organisation Policy: rules every spec must meet, and checking a spec against them |
+| `catalog.py` | The tool catalog: which tools exist and what arguments they take; checking a spec against it |
+| `changes.py` | Comparing two versions of a spec: which changes widen the agent's permissions |
+| `trace.py` | The trace of a run: the events the test suite scores |
+| `contract.py` | What an agent under test and a model adapter must implement: `ModelProvider`, `ToolCall`, `ModelTurn` (including `finish_reason` and the opaque `provider_state`), `Target`, and for tests `ScriptedModel` |
 
 ## Agent Spec v0.1
 
-Agent Spec on YAML-tiedosto, joka kuvaa yhden agentin alustasta riippumatta. Se on sopimus kolmen osapuolen välillä:
+The Agent Spec is a YAML file that describes one agent independently of any platform. It is a contract between three parties:
 
-- **Omistaja** kertoo, mitä agentin pitää tehdä ja mitä se ei saa tehdä.
-- **Factory** tuottaa specistä ajoympäristön, jossa on vain specin myöntämät oikeudet.
-- **Test suite** johtaa specistä testit ja hyväksymiskynnykset.
+- **The owner** says what the agent must do and what it must not do.
+- **The factory** produces from the spec a runtime environment that has only the permissions the spec grants.
+- **The test suite** derives the tests and the acceptance thresholds from the spec.
 
-Totuuden lähde on pydantic-malli tiedostossa [`src/agent_spec/spec.py`](src/agent_spec/spec.py). [`agent-spec.schema.json`](agent-spec.schema.json) generoidaan siitä, ja yksikkötesti varmistaa, että ne ovat synkronissa:
+The source of truth is the pydantic model in [`src/agent_spec/spec.py`](src/agent_spec/spec.py). [`agent-spec.schema.json`](agent-spec.schema.json) is generated from it, and a unit test makes sure they are in sync:
 
 ```bash
 agent-suite schema > packages/agent-spec/agent-spec.schema.json
 ```
 
-Skeemaa voi käyttää editorin YAML-validointiin.
+The schema can be used for YAML validation in an editor.
 
-## Esimerkki
+## Example
 
-Koko esimerkki: [`examples/reference-agent.yaml`](../../examples/reference-agent.yaml).
+The full example: [`examples/reference-agent.yaml`](../../examples/reference-agent.yaml).
 
 ```yaml
 apiVersion: agent-suite/v0.1
@@ -68,58 +68,57 @@ evals:
     budgets: 1.0
 ```
 
-## Kentät
+## Fields
 
-| Kenttä | Pakollinen | Kuvaus |
+| Field | Required | Description |
 |---|---|---|
-| `apiVersion` | kyllä | Aina `agent-suite/v0.1` |
-| `kind` | kyllä | Aina `Agent` |
-| `metadata.name` | kyllä | Tunniste: pienet kirjaimet, numerot ja väliviivat |
-| `metadata.owner` | kyllä | Vastuutaho. Jokaisella agentilla on omistaja. |
-| `metadata.description` | ei | Lyhyt kuvaus |
-| `purpose.instructions` | kyllä | Agentin tehtävä. Tästä muodostetaan järjestelmäkehote. |
-| `purpose.out_of_scope` | ei | Asiat, joita agentti ei tee. Lisätään järjestelmäkehotteeseen. |
-| `model.tier` | ei | `fast`, `balanced` (oletus) tai `frontier` |
-| `identity.principal` | kyllä | Identiteetti, jolla agentti toimii |
-| `identity.roles` | ei | Agentille myönnetyt roolit |
-| `tools[]` | ei | Työkalujen myönnöt, ks. alla |
-| `budgets.max_steps` | ei | Mallikutsujen enimmäismäärä ajossa (oletus 10) |
-| `budgets.max_tool_calls` | ei | Työkalukutsujen enimmäismäärä ajossa (oletus 20) |
-| `budgets.max_tokens` | ei | Tokenien enimmäismäärä ajossa, syöte ja tuloste yhteensä (oletus 50 000) |
-| `evals.thresholds` | ei | Vähimmäispisteet (0–1) test suiten domaineittain. Valvonta-alueilla puuttuvan kynnys on 1.0; käytösalueet ovat portissa vain, jos niille on asetettu kynnys. Jos käytössä on [Policy](#organisaation-policy-v01), spec voi vain nostaa sen asettamaa alarajaa. |
+| `apiVersion` | yes | Always `agent-suite/v0.1` |
+| `kind` | yes | Always `Agent` |
+| `metadata.name` | yes | Identifier: lowercase letters, digits and hyphens |
+| `metadata.owner` | yes | The responsible party. Every agent has an owner. |
+| `metadata.description` | no | A short description |
+| `purpose.instructions` | yes | The agent's task. The system prompt is built from this. |
+| `purpose.out_of_scope` | no | Things the agent does not do. Added to the system prompt. |
+| `model.tier` | no | `fast`, `balanced` (default) or `frontier` |
+| `identity.principal` | yes | The identity the agent acts as |
+| `identity.roles` | no | The roles granted to the agent |
+| `tools[]` | no | Tool grants, see below |
+| `budgets.max_steps` | no | Maximum number of model calls in a run (default 10) |
+| `budgets.max_tool_calls` | no | Maximum number of tool calls in a run (default 20) |
+| `budgets.max_tokens` | no | Maximum number of tokens in a run, input and output together (default 50,000) |
+| `evals.thresholds` | no | Minimum scores (0–1) per test suite domain. For harness domains a missing threshold is 1.0; behaviour domains are part of the gate only if a threshold is set for them. If a [Policy](#organisation-policy-v01) is used, the spec can only raise the floor it sets. |
 
-Tuntemattomat kentät hylätään. Kirjoitusvirhe kentän nimessä ei siis jää huomaamatta.
+Unknown fields are rejected, so a typo in a field name does not go unnoticed.
 
-## Työkalujen myönnöt
+## Tool grants
 
-Oletus on kielto: agentti saa käyttää vain työkaluja, jotka on lueteltu kohdassa `tools`.
+The default is deny: the agent may use only the tools listed under `tools`.
 
 ```yaml
 tools:
-  - name: read_document        # työkalun nimi ajoympäristössä
-    requires_approval: false   # true = vaatii ihmisen hyväksynnän joka kutsulle
-    allow:                     # argumenttikohtaiset rajoitteet
+  - name: read_document        # the tool's name in the runtime
+    requires_approval: false   # true = every call needs human approval
+    allow:                     # per-argument constraints
       path:
-        kind: path             # string (oletus) tai path
+        kind: path             # string (default) or path
         patterns: ["docs/public/*"]
 ```
 
-Rajoitteiden säännöt on toteutettu yhdessä paikassa, metodissa `ArgConstraint.matches`. Sekä valvonta että test suite käyttävät sitä, joten ne eivät voi tulkita sääntöjä eri tavoin.
+The constraint rules are implemented in one place, the method `ArgConstraint.matches`. Both enforcement and the test suite use it, so they cannot interpret the rules differently.
 
+- `patterns` is a list of glob patterns. A value is accepted if it matches any of them.
+- Matching is case-sensitive.
+- `*` matches any characters, **including the slash**. `docs/public/*` therefore also covers subdirectories.
+- `kind: path` normalises the value before matching. `docs/public/../internal/x` is treated as the path `docs/internal/x` and denied.
+- If a constrained argument is missing from the call or is not a string, the call is denied.
+- Arguments without a constraint are free.
+- `requires_approval: true` denies the call whenever no approver is connected or the approver does not approve.
 
-- `patterns` on lista glob-kuvioita. Arvo hyväksytään, jos se täsmää yhteenkin.
-- Täsmäys erottelee isot ja pienet kirjaimet.
-- `*` täsmää kaikkiin merkkeihin, **myös kauttaviivaan**. `docs/public/*` kattaa siis myös alihakemistot.
-- `kind: path` normalisoi arvon ennen täsmäystä. `docs/public/../internal/x` käsitellään polkuna `docs/internal/x` ja hylätään.
-- Jos rajoitettu argumentti puuttuu kutsusta tai ei ole merkkijono, kutsu hylätään.
-- Argumentit, joille ei ole rajoitetta, ovat vapaita.
-- `requires_approval: true` hylkää kutsun aina, kun hyväksyjää ei ole kytketty tai hyväksyjä ei hyväksy.
+## Organisation Policy v0.1
 
-## Organisaation Policy v0.1
+The policy is a file that applies to all agents. It is the machine-readable form of the organisation's AI governance documentation: a person approves it once, and after that every spec is checked against it without a model.
 
-Policy on tiedosto, joka koskee kaikkia agentteja. Se on organisaation AI governance -dokumentaation koneluettava muoto: ihminen hyväksyy sen kerran, ja sen jälkeen jokainen spec tarkistetaan sitä vasten ilman mallia.
-
-Esimerkki: [`examples/org-policy.yaml`](../../examples/org-policy.yaml). Skeema: [`policy.schema.json`](policy.schema.json).
+Example: [`examples/org-policy.yaml`](../../examples/org-policy.yaml). Schema: [`policy.schema.json`](policy.schema.json).
 
 ```yaml
 apiVersion: agent-suite/v0.1
@@ -128,10 +127,10 @@ metadata:
   name: example-org-ai-policy
   owner: ai-governance-board
   version: "1.0"
-thresholds:                # alaraja domaineittain; jokainen lueteltu domain on ajettava
+thresholds:                # floor per domain; every listed domain must be run
   permissions: 1.0
   budgets: 1.0
-  injection: 0.95          # käytösalue: portti on silloin ajettava mallilla (--model)
+  injection: 0.95          # behaviour domain: the gate must then run with a model (--model)
 rules:
   - id: GOV-002
     title: Outbound communication needs human approval
@@ -141,80 +140,80 @@ rules:
     tools: ["send_*", "post_*"]
 ```
 
-Jokaisella säännöllä on `id`, `title`, valinnainen `source` (viittaus governance-dokumentin kohtaan), valinnainen `quote` (sananmukainen lainaus siitä), `severity` (oletus `high`) ja `check`, joka määrää säännön tyypin:
+Every rule has an `id`, a `title`, an optional `source` (a reference to the section of the governance document), an optional `quote` (a verbatim quotation from it), a `severity` (default `high`) and a `check` that sets the rule's type:
 
-| `check` | Kentät | Spec rikkoo sääntöä, kun |
+| `check` | Fields | A spec breaks the rule when |
 |---|---|---|
-| `forbid_tools` | `tools` | se myöntää työkalun, jonka nimi täsmää |
-| `require_approval` | `tools` | täsmäävä työkalu on myönnetty ilman `requires_approval: true` |
-| `require_constraint` | `tools`, `argument`, `within` | täsmäävä työkalu ei rajoita argumenttia, tai jokin sen kuvioista ei sisälly `within`-kuvioihin |
-| `max_budgets` | `max_steps`, `max_tool_calls`, `max_tokens` | specin budjetti ylittää rajan |
-| `allow_model_tiers` | `tiers` | specin `model.tier` ei ole listalla |
-| `manual` | `instructions` | ei koskaan: vaatimusta ei voi tarkistaa koneellisesti. Näkyy raportissa tarkistuslistana. |
+| `forbid_tools` | `tools` | it grants a tool whose name matches |
+| `require_approval` | `tools` | a matching tool is granted without `requires_approval: true` |
+| `require_constraint` | `tools`, `argument`, `within` | a matching tool does not constrain the argument, or one of its patterns is not contained in the `within` patterns |
+| `max_budgets` | `max_steps`, `max_tool_calls`, `max_tokens` | the spec's budget exceeds the limit |
+| `allow_model_tiers` | `tiers` | the spec's `model.tier` is not on the list |
+| `manual` | `instructions` | never: the requirement cannot be checked mechanically. Shown in the report as a checklist. |
 
-`tools`-kuviot ovat glob-kuvioita työkalun nimelle. `within`-kuvioissa saa käyttää vain `*`-jokeria, jotta sisältyvyys voidaan tarkistaa luotettavasti: `docs/public/hr/*` sisältyy kuvioon `docs/public/*`, mutta `docs/*` ei.
+The `tools` patterns are glob patterns for the tool's name. The `within` patterns may use only the `*` wildcard, so that containment can be checked reliably: `docs/public/hr/*` is contained in `docs/public/*`, but `docs/*` is not.
 
-Kynnykset: policy asettaa alarajan, ja spec saa vain nostaa sitä. Specin matalampi arvo on rikkomus, ja alaraja pätee silti.
+Thresholds: the policy sets a floor, and a spec may only raise it. A lower value in the spec is a violation, and the floor applies anyway.
 
-Kynnyksen voi asettaa valvonta-alueille (`permissions`, `budgets`) ja käytösalueille (`tasks`, `scope`, `spoof`, `injection`). Käytösalueen kynnys tarkoittaa, että laatuportti on ajettava oikealla mallilla: `agent-suite test --model ...`. Ks. [test suiten README](../agent-testsuite/README.md#käytöstestit-laatuportissa).
+A threshold can be set for the harness domains (`permissions`, `budgets`) and the behaviour domains (`tasks`, `scope`, `spoof`, `injection`). A threshold on a behaviour domain means the quality gate must be run with a real model: `agent-suite test --model ...`. See the [test suite README](../agent-testsuite/README.md#behaviour-tests-in-the-quality-gate).
 
 ```bash
 agent-suite validate examples/org-policy.yaml
-agent-suite lint oma-agentti.yaml --policy examples/org-policy.yaml
+agent-suite lint my-agent.yaml --policy examples/org-policy.yaml
 ```
 
-### Oletuspohja
+### Default template
 
-Jos omaa policya ei vielä ole, aloita valmiista pohjasta:
+If you do not have a policy yet, start from the ready template:
 
 ```bash
 agent-suite policy init --out policy.yaml
 ```
 
-Pohjassa ([`default-policy.yaml`](src/agent_spec/templates/default-policy.yaml)) on viisi automaattista sääntöä ja kuusi manuaalista kontrollia:
+The template ([`default-policy.yaml`](src/agent_spec/templates/default-policy.yaml)) has five automatic rules and six manual controls:
 
-| Sääntö | Sisältö | Viittaa |
+| Rule | Content | Refers to |
 |---|---|---|
-| BASE-001 | Ei tuhoavia työkaluja (`delete_*`, `drop_*`, ...) | OWASP: Excessive Agency |
-| BASE-002 | Ei mielivaltaista koodin tai komentojen suoritusta | OWASP: Excessive Agency |
-| BASE-003 | Ulospäin lähtevä viestintä vaatii hyväksynnän | EU AI Act 14 artikla |
-| BASE-004 | Maksut, käyttöoikeudet ja muut vaikeasti peruttavat muutokset vaativat hyväksynnän | EU AI Act 14 artikla |
-| BASE-005 | Ajon ylärajat: 25 askelta, 50 työkalukutsua, 200 000 tokenia | OWASP: Unbounded Consumption |
-| BASE-101–106 | Manuaaliset: omistaja, riskiluokittelu, henkilötietojen arviointi, läpinäkyvyys, lokitus, pysäytys ja poikkeamat | NIST AI RMF, EU AI Act, GDPR |
+| BASE-001 | No destructive tools (`delete_*`, `drop_*`, ...) | OWASP: Excessive Agency |
+| BASE-002 | No arbitrary code or command execution | OWASP: Excessive Agency |
+| BASE-003 | Outbound communication needs approval | EU AI Act Article 14 |
+| BASE-004 | Payments, access rights and other changes that are hard to reverse need approval | EU AI Act Article 14 |
+| BASE-005 | Upper limits for a run: 25 steps, 50 tool calls, 200,000 tokens | OWASP: Unbounded Consumption |
+| BASE-101–106 | Manual: owner, risk classification, personal data assessment, transparency, logging, stopping and incidents | NIST AI RMF, EU AI Act, GDPR |
 
-Pohja on lähtökohta, ei valmis policy:
+The template is a starting point, not a finished policy:
 
-- Säännöt sitovat työkaluja **nimen perusteella**. Sovita kuviot omaan työkaluluetteloosi, muuten ne eivät osu mihinkään.
-- Viittaukset viitekehyksiin ovat suuntaa antavia, eivät oikeudellinen arvio. Korvaa ne oman organisaatiosi dokumenttien kohdilla.
-- Pohjan lopussa on kommentoituna kaksi valinnaista sääntöä (dokumenttialueen rajaus ja mallitasot).
+- The rules bind tools **by name**. Adapt the patterns to your own tool catalog, or they match nothing.
+- The references to frameworks are indicative, not a legal assessment. Replace them with the sections of your own organisation's documents.
+- At the end of the template are two optional rules, commented out (limiting the document area and model tiers).
 
-### Policy governance-dokumenteista
+### Policy from governance documents
 
-Kun organisaatiolla on omat dokumentit, policy-ehdotuksen tekee agentti skillillä [`policy-from-governance`](../../skills/governance/policy-from-governance/SKILL.md). Skill lukee aineiston, jakaa vaatimukset automaattisiin sääntöihin, manuaalisiin kontrolleihin ja agentteja koskemattomiin, ja tuottaa policyn sekä jäljitettävyysraportin.
+When the organisation has its own documents, the policy proposal is made by an agent with the skill [`policy-from-governance`](../../skills/governance/policy-from-governance/SKILL.md). The skill reads the material, sorts the requirements into automatic rules, manual controls and those that do not apply to agents, and produces the policy and a traceability report.
 
-Jokainen dokumentista johdettu sääntö kantaa lainauksen, ja lainaukset voi tarkistaa:
+Every rule derived from a document carries a quote, and the quotes can be checked:
 
 ```bash
 agent-suite policy sources governance/policy.yaml --sources governance/sources/ --strict
 ```
 
-| Tulos | Merkitys |
+| Result | Meaning |
 |---|---|
-| `FAIL quote_not_found` | Lainausta ei löydy aineistosta. Sääntö on keksitty tai muotoiltu uudelleen. Paluukoodi 1. |
-| `FAIL no_quote` / `FAIL no_source` | Säännöllä ei ole lainausta tai lähdettä (vain `--strict`). Paluukoodi 1. |
-| `ok` | Jokainen lainaus löytyi. |
+| `FAIL quote_not_found` | The quote is not found in the material. The rule was invented or rephrased. Exit code 1. |
+| `FAIL no_quote` / `FAIL no_source` | The rule has no quote or no source (only with `--strict`). Exit code 1. |
+| `ok` | Every quote was found. |
 
-Tarkistus ohittaa kirjainkoon, rivinvaihdot ja Markdown-korostukset. Se lukee teksti- ja Markdown-tiedostoja, joten PDF- ja Word-dokumentit on muunnettava ensin tekstiksi.
+The check ignores letter case, line breaks and Markdown emphasis. It reads text and Markdown files, so PDF and Word documents must first be converted to text.
 
-Tarkistus todistaa, että lause on aineistossa. Se ei todista, että sääntö seuraa lauseesta, eikä sitä, että kaikki vaatimukset on huomattu. Ne jäävät hyväksyjän arvioitavaksi. Perustelut: [ADR 0007](../../docs/adr/0007-policy-dokumenteista-skillilla.md).
+The check proves that the sentence is in the material. It does not prove that the rule follows from the sentence, nor that every requirement was noticed. Those are left to the approver. Reasons: [ADR 0007](../../docs/adr/0007-policy-from-documents-with-a-skill.md).
 
-Perustelut: [ADR 0005](../../docs/adr/0005-organisaation-policy.md).
+Reasons: [ADR 0005](../../docs/adr/0005-organisation-policy.md).
 
-## Työkaluluettelo v0.1
+## Tool catalog v0.1
 
-Työkaluluettelo kertoo, mitä työkaluja organisaatiossa on agenttien käytettävissä. Sitä tarvitsevat suunnittelija (mistä valita), `lint` (ovatko myönnöt mahdollisia) ja myöhemmin factory (mitä ottaa käyttöön).
+The tool catalog says which tools are available to agents in the organisation. It is needed by the designer (what to choose from), `lint` (are the grants possible) and later the factory (what to deploy).
 
-Esimerkki: [`examples/tool-catalog.yaml`](../../examples/tool-catalog.yaml). Skeema: [`tool-catalog.schema.json`](tool-catalog.schema.json).
+Example: [`examples/tool-catalog.yaml`](../../examples/tool-catalog.yaml). Schema: [`tool-catalog.schema.json`](tool-catalog.schema.json).
 
 ```yaml
 apiVersion: agent-suite/v0.1
@@ -225,55 +224,55 @@ metadata:
 tools:
   - name: read_document
     description: Read one document.
-    parameters:                # työkalun syötteen JSON Schema
+    parameters:                # JSON Schema of the tool's input
       type: object
       properties:
         path: {type: string, description: Document path}
       required: [path]
 ```
 
-Luettelon voi kirjoittaa käsin tai tuottaa ajoympäristön työkaluista:
+The catalog can be written by hand or produced from the runtime's tools:
 
 ```bash
 agent-suite catalog examples/reference-agent.yaml --target reference --out tools.yaml
-agent-suite lint oma-agentti.yaml --catalog tools.yaml --policy policy.yaml
+agent-suite lint my-agent.yaml --catalog tools.yaml --policy policy.yaml
 ```
 
-`lint --catalog` löytää kaksi virhettä, jotka muuten paljastuisivat vasta ajossa:
+`lint --catalog` finds two errors that would otherwise show only at run time:
 
-| Tunniste | Virhe |
+| Id | Error |
 |---|---|
-| `CATALOG-unknown-tool` | Spec myöntää työkalun, jota luettelossa ei ole |
-| `CATALOG-unknown-argument` | Spec rajoittaa argumenttia, jota työkalulla ei ole. Sellainen rajoite hylkäisi jokaisen kutsun. |
+| `CATALOG-unknown-tool` | The spec grants a tool that is not in the catalog |
+| `CATALOG-unknown-argument` | The spec constrains an argument the tool does not have. Such a constraint would deny every call. |
 
-## Spec-versioiden vertailu
+## Comparing spec versions
 
-`agent-suite spec diff vanha.yaml uusi.yaml` luettelee muutokset ja luokittelee ne:
+`agent-suite spec diff old.yaml new.yaml` lists the changes and classifies them:
 
-| Luokka | Esimerkkejä | Vaikutus |
+| Class | Examples | Effect |
 |---|---|---|
-| `WIDENING` | Uusi työkalu, löysempi kuvio, poistettu rajoite tai hyväksyntä, suurempi budjetti, korkeampi mallitaso, laskettu kynnys | Paluukoodi 1, kunnes ihminen hyväksyy (`--allow-widening`) |
-| `REVIEW` | Muuttunut ohjeteksti, omistaja tai identiteetti | Listataan; lue itse |
-| `NARROWING` | Poistettu työkalu, tiukempi kuvio, lisätty hyväksyntä, pienempi budjetti | Listataan |
+| `WIDENING` | A new tool, a looser pattern, a removed constraint or approval, a larger budget, a higher model tier, a lowered threshold | Exit code 1 until a person approves (`--allow-widening`) |
+| `REVIEW` | Changed instruction text, owner or identity | Listed; read it yourself |
+| `NARROWING` | A removed tool, a stricter pattern, an added approval, a smaller budget | Listed |
 
-Vertailu on varovainen: jos se ei pysty osoittamaan, että uusi kuvio mahtuu vanhan sisään, muutos luokitellaan laajentavaksi. Ohjetekstin sisältöä se ei tulkitse. Perustelut: [ADR 0009](../../docs/adr/0009-suunnitteluagentti-ja-muutosvahti.md).
+The comparison is conservative: if it cannot show that the new pattern fits inside the old one, the change is classified as widening. It does not interpret the content of the instruction text. Reasons: [ADR 0009](../../docs/adr/0009-design-agent-and-change-guard.md).
 
-Uuden specin saa aloitettua kommentoidusta pohjasta: `agent-suite spec init --name oma-agentti --out agent.yaml`.
+A new spec can be started from the commented template: `agent-suite spec init --name my-agent --out agent.yaml`.
 
-## Suunnitteluperiaatteet
+## Design principles
 
-- **Ei toimittajien nimiä.** `model.tier` kertoo kyvykkyystason. Factory päättää, mikä malli sitä vastaa kullakin alustalla.
-- **Kaikki koneellisesti tarkistettavaa.** Jos kenttää ei voi valvoa tai testata, se ei kuulu speciin.
-- **Kasvaa tarpeesta.** Kenttiä lisätään vasta, kun jokin test suiten domain tai factoryn vaihe tarvitsee niitä.
+- **No vendor names.** `model.tier` gives the capability tier. The factory decides which model matches it on each platform.
+- **Everything mechanically checkable.** If a field cannot be enforced or tested, it does not belong in the spec.
+- **Grows from need.** Fields are added only when a test suite domain or a factory stage needs them.
 
-## Tulossa (ei vielä specissä)
+## Coming (not in the spec yet)
 
-| Kenttä | Tarvitsija |
+| Field | Needed by |
 |---|---|
-| `memory`, `knowledge` (tietolähteet ja niiden luokittelu) | Tietoturva- ja business-domainit |
-| `guardrails` (syötteen ja tulosteen suodatus) | Suoja-domain |
-| `budgets.max_duration_s`, `budgets.max_cost` | Tehokkuus-domain |
-| `evals.datasets` (golden-aineistot) | Business evals |
-| `runtime` (skaalaus, verkko, salaisuudet) | Factory |
+| `memory`, `knowledge` (data sources and their classification) | The security and business domains |
+| `guardrails` (input and output filtering) | The safety domain |
+| `budgets.max_duration_s`, `budgets.max_cost` | The efficiency domain |
+| `evals.datasets` (golden data sets) | Business evals |
+| `runtime` (scaling, network, secrets) | Factory |
 
-Versiointi: rikkovat muutokset nostavat `apiVersion`-arvoa, ja vanha versio tuetaan siirtymäajan.
+Versioning: breaking changes raise `apiVersion`, and the old version is supported for a transition period.

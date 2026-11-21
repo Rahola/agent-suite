@@ -28,9 +28,9 @@ portal:
 # public_key: keys/signing.pub  # require a signed attestation for every agent
 
 agents:
-  - bundle: ../dist/handbook    # agent-factory build ... --out dist/handbook
+  - bundle: bundles/handbook     # agent-factory build ... --out <runtime dir>/bundles/handbook
     hostname: handbook          # https://handbook.example.dev
     model: mistral:mistral-small-latest
     pass_env: [MISTRAL_API_KEY]
     # image: handbook-assistant:0.1.0   # default: <name>:<version>
-    # attestation: ../dist/attestation.json
+    # attestation: bundles/attestation.json
