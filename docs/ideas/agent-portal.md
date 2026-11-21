@@ -2,6 +2,8 @@
 
 Status: the registry and the static portal are implemented ([ADR 0013](../adr/0013-cloud-target-registry-and-signing.md), `agent-factory registry`). The gateway and the router are still ideas. Recorded 14 Nov 2026.
 
+A design for the portal's look is in [design/portal](../design/portal/README.md).
+
 ## The idea
 
 When several agents run on the platform, they need one entry point: a published API through which agents are used without knowing in advance which of them handles the matter, and a view that tells which agents are running, what they can do and how they were tested.
