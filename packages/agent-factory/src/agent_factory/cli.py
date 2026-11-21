@@ -125,6 +125,16 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--out", default="portal/index.html")
     q.add_argument("--title", default="Agents")
 
+    p = sub.add_parser("skills", help="a catalog page of agent skills with their recorded agent-suite results")
+    ssub = p.add_subparsers(dest="skills_command", required=True)
+    q = ssub.add_parser("portal", help="write the static skill catalog page")
+    q.add_argument("--collection", action="append", required=True, metavar="NAME=PATH[,repo=URL]",
+                   help="a skill collection: a directory with registry.yaml; repeatable")
+    q.add_argument("--results", help="directory of results written by `agent-suite skill-test`")
+    q.add_argument("--registry", help="agent registry, only to show the number of running agents")
+    q.add_argument("--out", default="portal/index.html")
+    q.add_argument("--title", default="Agent-suite")
+
     p = sub.add_parser("farm", help="several agents on one host behind a Cloudflare Tunnel and Access")
     fsub = p.add_subparsers(dest="farm_command", required=True)
     q = fsub.add_parser("render", help="write compose, Cloudflare Terraform, systemd timer and portal for a farm file")
@@ -315,6 +325,25 @@ def main(argv: list[str] | None = None) -> int:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(registry.portal(args.registry, args.title), encoding="utf-8")
             print(f"wrote {out}: {len(registry.entries(args.registry))} agent(s)")
+            return 0
+
+        if args.command == "skills":
+            from . import registry
+            from .skills_portal import load_catalog, skills_page
+
+            collections = []
+            for spec_ in args.collection:
+                head, *rest = spec_.split(",")
+                name, sep, path = head.partition("=")
+                if not sep or not name or not path or any(not r.startswith("repo=") for r in rest):
+                    raise FactoryError(f"--collection {spec_!r}: expected NAME=PATH or NAME=PATH,repo=URL")
+                collections.append({"name": name, "path": path, **({"repo": rest[0][5:]} if rest else {})})
+            catalog = load_catalog(collections, args.results)
+            agents = len(registry.entries(args.registry)) if args.registry else 0
+            out = Path(args.out)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(skills_page(catalog, collections, agents, args.title), encoding="utf-8")
+            print(f"wrote {out}: {len(catalog)} skill(s), {sum(s['evidence']['state'] == 'passed' for s in catalog)} passed")
             return 0
 
         if args.command == "runtime-dockerfile":

@@ -27,6 +27,12 @@ portal:
 
 # public_key: keys/signing.pub  # require a signed attestation for every agent
 
+# Optional: the portal's front page becomes a skill catalog (agents move to /agents.html).
+# skills:
+#   results: skill-results          # written by `agent-suite skill-test`
+#   collections:
+#     - {name: my-skills, path: ../my-skills, repo: https://github.com/you/my-skills}   # a directory with registry.yaml
+
 agents:
   - bundle: bundles/handbook     # agent-factory build ... --out <runtime dir>/bundles/handbook
     hostname: handbook          # https://handbook.example.dev

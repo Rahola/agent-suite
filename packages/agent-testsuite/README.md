@@ -128,6 +128,12 @@ The budget scenarios need at least one granted tool that does not require approv
 
 ## Comparing models
 
+`agent-suite skill-test` tests agent skills (a `SKILL.md`) from a collection on a real model, from a cases file: **triggering** (given all skills' descriptions, is this skill chosen for the right prompts and not for others) and **tasks** (with the skill as instructions, does the answer contain what it must). Scoring is deterministic, repeats give a pass rate, a failed call counts as incomplete evidence. One result file per skill is written (`<out>/<collection>/<skill>.json`) with the skill's version and `SKILL.md` hash, the collection commit, the model and the date; the portal shows a skill as passed only from such a file. Injection and spoof for skills are not implemented yet. Needs the [`agent-providers`](../agent-providers/README.md) package.
+
+```bash
+agent-suite skill-test ../edgy-skills --cases edgy-skills.yaml --model mistral:mistral-small-latest --repeats 3 --out skill-results/
+```
+
 `agent-suite compare` runs the same agent and the same cases on several models and reports the pass rate and efficiency per model. It needs the [`agent-providers`](../agent-providers/README.md) package.
 
 ```bash

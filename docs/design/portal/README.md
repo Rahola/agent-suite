@@ -1,6 +1,6 @@
 # Portal design (mockup)
 
-Status: visual direction for the portal. Not yet applied to the generated page. Updated 21 Nov 2026.
+Status: the skill catalog and agent view are generated in this visual language (`agent-factory skills portal`, `farm render`). Updated 21 Nov 2026.
 
 The portal that runs today is the static page that `agent-factory registry portal` generates from the registry ([registry.py](../../../packages/agent-factory/src/agent_factory/registry.py), [idea](../../ideas/agent-portal.md)). This folder holds a design for what the portal should become first: a catalog for consumers, starting with agent skills and the evidence behind them. Agents and tools served over MCP follow in the same catalog.
 
@@ -61,10 +61,11 @@ The catalog shows the real skills of both collections as of 21 Nov 2026 (six EDG
 
 Type: Space Grotesk for headings, Inter for body text, JetBrains Mono for skill ids, versions and commands. Icons are inline stroke SVG. Touch targets are at least 44 px, and the layout stacks at phone width.
 
-## Gaps before this can be built
+## Built and still open
 
-- **No skill catalog in the registry.** The registry lists deployed agents (`agent-factory registry`). The skills live in two `registry.yaml` files in two repositories. The portal needs a step that reads both, or a combined catalog.
-- **Skill testing is not implemented.** "Passed" needs the [skill quality testing](../../use-cases.md#testing-the-quality-of-a-skill-collection) use case, and a result file per run (skill id and version, collection commit, model, test domains and their results, date) that the portal reads. Until then no skill can be shown as passed.
-- **The generated page has no script.** Filtering and search need JavaScript; the current page is static and served read-only by Caddy.
-- **Dark mode.** The generated page follows `prefers-color-scheme`; the design is light only.
-- **Agents and tools over MCP** need a way to expose an agent as an MCP server, access requests and the caller's identity ([idea](../../ideas/agent-portal.md), open questions 1 and 2).
+- **Built: skill catalog.** `agent-factory skills portal` reads the collections' `registry.yaml` files and the recorded results, and a farm with a `skills:` section writes it as the front page (`portal/index.html`, the agent view moves to `portal/agents.html`). Search and the collection filter are a small inline script; without it every skill is listed.
+- **Built: minimum skill testing.** `agent-suite skill-test` runs triggering and task cases on a model and writes one result file per skill (skill id and version, `SKILL.md` hash, collection commit, model, domains and their results, date). A skill is shown as passed only from a complete, passing result for the version and the exact `SKILL.md` it now has.
+- **Open: injection and spoof for skills.** The card shows the domains that were run; these two are not run yet. The mockup's "Injection, spoof" chip is therefore not shown.
+- **Open: dark mode.** The generated pages are light only, like the design (`color-scheme: light`).
+- **Open: fonts.** The pages use Space Grotesk, Inter and JetBrains Mono when installed and fall back to system fonts; nothing is loaded from a third-party host behind the sign-in.
+- **Open: agents and tools over MCP** need a way to expose an agent as an MCP server, access requests and the caller's identity ([idea](../../ideas/agent-portal.md), open questions 1 and 2).

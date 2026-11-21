@@ -430,6 +430,8 @@ flowchart LR
 
 The recorded result is the only evidence the [portal](design/portal/README.md) shows for a skill: a skill is marked as passed there only after such a run.
 
+Implemented in part: `agent-suite skill-test` runs **triggering** and **tasks** from a cases file and records a result per skill; injection and spoof are still missing. `agent-factory skills portal` shows the results ([skill catalog](../packages/agent-factory/README.md#skill-catalog)). A changed skill (version or `SKILL.md`) counts as untested again.
+
 ### Agent calls agent
 
 The orchestrator is an ordinary agent whose tools are the farm's other agents. Every sub-agent stays its own, separately tested and policy-bound agent, and `spec diff` notices when the orchestrator gets a new sub-agent. Ready-made multi-agent frameworks are not adopted as the runtime ([ADR 0014](adr/0014-agent-farm-behind-cloudflare.md)).
