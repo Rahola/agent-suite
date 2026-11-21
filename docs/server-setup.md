@@ -104,23 +104,25 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 # The first agent (the reference agent) and the images
 A=.venv/bin/agent-factory
-$A build examples/reference-agent.yaml --out dist/handbook \
+R=~/runtimes/agent-suite   # the runtime lives outside ~/Github, see 2.3
+mkdir -p $R/bundles
+$A build examples/reference-agent.yaml --out $R/bundles/handbook \
   --policy examples/org-policy.yaml --catalog examples/tool-catalog.yaml --tasks examples/reference-tasks.yaml
 $A runtime-dockerfile > Dockerfile.runtime
 docker build -f Dockerfile.runtime -t agentsuite-runtime:0.1.0 .
-$A image dist/handbook --out dist/handbook-image --build
+$A image $R/bundles/handbook --out $R/bundles/handbook-image --build
 ```
 
 If the repository is private, clone it to the server with your own SSH key or a read-only deploy key, not a personal token.
 
 ### 2.3 The farm
 
-The farm file and the rendered directory belong in **their own private installation repository**, not in this repository.
+The farm file and the rendered directory belong in **their own private installation directory**, not in this repository. `~/Github` holds only version-controlled development repositories; the running environment lives in `~/runtimes/<name>` (here `~/runtimes/agent-suite`), together with the built bundles.
 
 ```bash
-mkdir -p ~/homelab-infra && cd ~/homelab-infra && git init
+mkdir -p ~/runtimes/agent-suite/bundles && cd ~/runtimes/agent-suite && git init
 cp ~/agent-suite/examples/farm.example.yaml farm.yaml
-# Fill in: domain, cloudflare.account_id, zone_id, team_name, allow, agents (bundle paths ~/agent-suite/dist/...)
+# Fill in: domain, cloudflare.account_id, zone_id, team_name, allow, agents (bundle paths ~/runtimes/agent-suite/bundles/...)
 
 ~/agent-suite/.venv/bin/agent-factory farm render farm.yaml --out farm/
 cd farm/cloudflare
@@ -188,7 +190,7 @@ Do part 2 of docs/server-setup.md step by step and ask before every change to th
 1. venv, pip install -r requirements-dev.txt and pytest.
 2. Check Docker, Docker Compose and Terraform; propose installing whatever is missing.
 3. Build the reference agent's bundle, the runtime image and the agent image.
-4. Create a private installation repository ~/homelab-infra with farm.yaml from examples/farm.example.yaml.
+4. Create the runtime directory ~/runtimes/agent-suite (a private git repository, outside ~/Github) with farm.yaml from examples/farm.example.yaml.
    Ask me for the Account ID, Zone ID, team name, allowed e-mail addresses and model (API or Ollama).
    The farm's addresses must not have the same names as the existing records.
 5. farm render and terraform plan. Show me the plan before apply; it may contain only additions.

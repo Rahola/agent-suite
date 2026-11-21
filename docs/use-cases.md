@@ -308,7 +308,7 @@ sequenceDiagram
     F-->>O: verified, portal refreshed
 ```
 
-1. Make your own private repository for the installation (e.g. `homelab-infra`) and copy [examples/farm.example.yaml](../examples/farm.example.yaml) into it as `farm.yaml`. Fill in the domain, the Cloudflare ids, the allowed e-mail addresses and the agents.
+1. Make your own private directory for the installation, outside the development repositories (e.g. `~/runtimes/agent-suite`, a private git repository) and copy [examples/farm.example.yaml](../examples/farm.example.yaml) into it as `farm.yaml`. Fill in the domain, the Cloudflare ids, the allowed e-mail addresses and the agents.
 2. Render and create the Cloudflare side:
 
    ```bash
