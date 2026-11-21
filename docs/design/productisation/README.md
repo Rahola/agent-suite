@@ -8,6 +8,7 @@ Status: **proposal for review**, 22 Nov 2026. Nothing here is built. Review the 
 | [proposal-a.md](proposal-a.md) | **A. Validation kit**: a CI-native check for agent and skill repositories |
 | [proposal-b.md](proposal-b.md) | **B. Pipeline runner**: one declarative pipeline, one run ledger, one command, a flowchart report |
 | [proposal-c.md](proposal-c.md) | **C. Platform**: a self-hosted service with API, database, approvals and a live UI |
+| [demand-interviews.md](demand-interviews.md) | **Demand planning**: an interview framework that turns "who is the first outside user" into evidence and the findings into goals |
 
 ## Goal
 
@@ -117,7 +118,7 @@ The look follows the existing [portal design](../portal/README.md) (brand, token
 
 ## Questions for the reviewer (all proposals)
 
-1. Who is the first outside user: a team with agent repositories (A), an organisation that wants a governed process (B), or a company that wants a service (C)?
+1. Who is the first outside user: a team with agent repositories (A), an organisation that wants a governed process (B), or a company that wants a service (C)? To be answered with evidence via [demand-interviews.md](demand-interviews.md), not by lean.
 2. Are skills first-class subjects of the pipeline alongside agents? The skill-test evidence already exists; the stage model above is written for agents.
 3. Licence and distribution: open source, source-available or closed? It changes what "ship" means.
 4. How much of stages 1–3 (the ones that need an agent to run a skill) must be automatable without a person?
