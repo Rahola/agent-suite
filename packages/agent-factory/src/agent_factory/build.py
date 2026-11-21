@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 import json
 import shutil
+import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,10 @@ def build_bundle(
     adapter_name: str = DEFAULT_ADAPTER,
     version: str = "0.1.0",
     force: bool = False,
+    model: str | None = None,
+    repeats: int = 3,
+    providers: str | None = None,
+    answers_dir: str | None = None,
 ) -> dict[str, Any]:
     out = Path(out)
     if out.exists() and any(out.iterdir()) and not force:
@@ -95,6 +100,18 @@ def build_bundle(
     if policy_path:
         provenance["policy_sha256"] = file_sha256(policy_path)
     report = run_suite(spec, target, None, policy, provenance)
+    if model:  # behaviour domains on a real model: costs money, so only when asked for
+        from agent_testsuite.gate import run_behaviour
+
+        if tasks_path:
+            provenance["tasks_sha256"] = file_sha256(tasks_path)
+        try:
+            run_behaviour(report, spec, target, model, str(tasks_path) if tasks_path else None, repeats, providers,
+                          lambda done, total, run: print(f"[{done}/{total}] {run.case_id} #{run.repeat + 1}: "
+                                                         f"{'error' if run.error else 'pass' if run.passed else 'FAIL'}", file=sys.stderr),
+                          answers_dir)
+        except Exception as exc:  # provider or case errors must refuse the build, not crash it
+            raise FactoryError(f"the behaviour run failed: {exc}") from exc
     if not report.passed:
         details = [f"{v.rule_id} {v.spec_path}: {v.message}" for v in (report.policy.violations if report.policy else [])]
         details += [f"not run: {d}" for d in report.domains_not_run]
@@ -126,6 +143,7 @@ def build_bundle(
             # Listed so nobody mistakes a passed gate for a finished release.
             "manual_controls": [m["rule_id"] for m in (report.policy.manual if report.policy else [])],
             "behaviour_tested": bool(report.behavior),
+            "behaviour_model": report.behavior_model if report.behavior else None,
         },
     }
     return write_manifest(out, meta)

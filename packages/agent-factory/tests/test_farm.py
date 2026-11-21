@@ -178,3 +178,39 @@ def test_check_records_each_agent_and_refreshes_the_portal(tmp_path, bundles, ru
 def test_check_refuses_a_directory_that_is_not_a_farm(tmp_path, capsys):
     assert main(["farm", "check", str(tmp_path)]) == 1
     assert "is not a rendered farm" in capsys.readouterr().err
+
+
+def test_tool_servers_run_inside_the_farm_and_are_wired_to_the_agent(tmp_path, bundles):
+    script = tmp_path / "site_server.py"
+    script.write_text("print('server')\n")
+    servers = [{"name": "site", "script": str(script), "env": {"ALLOWED_HOST": "microservices.io"}, "pass_env": ["SITE_KEY"]}]
+    agents = [{"bundle": str(bundles / "handbook"), "model": "mistral:mistral-small-latest", "pass_env": ["MISTRAL_API_KEY"],
+               "tool_servers": {"SITE_MCP_URL": "site"}}]
+    out = tmp_path / "farm"
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, agents=agents, tool_servers=servers)), "--out", str(out)]) == 0
+    project = yaml.safe_load((out / "compose.yaml").read_text())
+    site, agent = project["services"]["site"], project["services"]["handbook-assistant"]
+    assert "ports" not in site and site["read_only"] and site["cap_drop"] == ["ALL"] and site["user"] == "10001:10001"
+    assert site["volumes"] == ["./tools/site.py:/tools/server.py:ro"] and (out / "tools" / "site.py").read_text() == "print('server')\n"
+    assert site["environment"]["ALLOWED_HOST"] == "microservices.io" and site["environment"]["HOST"] == "0.0.0.0"
+    assert site["environment"]["SITE_KEY"].startswith("${SITE_KEY:?")  # a credential is named, never written down
+    assert agent["environment"]["SITE_MCP_URL"] == "http://site:8765/mcp"
+    assert agent["depends_on"] == {"site": {"condition": "service_healthy"}}
+    assert "SITE_KEY=" in (out / ".env.example").read_text()
+    assert "http://site:" not in (out / "cloudflare" / "main.tf").read_text()  # a tool server gets no public route
+
+
+@pytest.mark.parametrize("servers, agent_tools, message", [
+    ([{"name": "site", "script": "missing.py"}], {}, "existing script"),
+    ([{"name": "Site", "script": "x.py"}], {}, "needs a name"),
+    ([{"name": "portal", "script": "x.py"}], {}, "already used"),
+    ([{"name": "site", "script": "x.py", "env": {"lower": "x"}}], {}, "env maps NAMES"),
+    ([{"name": "site", "script": "x.py", "extra": 1}], {}, "unknown extra"),
+    ([{"name": "site", "script": "x.py"}], {"SITE_MCP_URL": "nope"}, "a tool server of the farm"),
+    ([{"name": "site", "script": "x.py"}], {"lower": "site"}, "environment variable name"),
+])
+def test_invalid_tool_servers(tmp_path, bundles, capsys, servers, agent_tools, message):
+    (tmp_path / "x.py").write_text("")
+    agents = [{"bundle": str(bundles / "handbook"), "model": "mistral:mistral-small-latest", "tool_servers": agent_tools}]
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, agents=agents, tool_servers=servers)), "--out", str(tmp_path / "f")]) == 1
+    assert message in capsys.readouterr().err

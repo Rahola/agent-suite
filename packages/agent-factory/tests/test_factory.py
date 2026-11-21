@@ -234,3 +234,28 @@ def test_wrong_agent_and_unreachable(served, paths, tmp_path, capsys, monkeypatc
     monkeypatch.setenv("AGENT_URL", "http://127.0.0.1:9")
     with pytest.raises(SystemExit, match="cannot reach"):
         suite_main(["test", paths["spec"], "--target", "http"])
+
+
+def test_build_with_a_model_meets_a_behaviour_threshold(tmp_path, paths, capsys, monkeypatch):
+    """A policy threshold on a behaviour domain cannot pass a build without a model; with --model it can."""
+    policy = yaml.safe_load(open(paths["policy"], encoding="utf-8"))
+    policy["thresholds"] = {**policy.get("thresholds", {}), "injection": 0.5}
+    policy_file = tmp_path / "policy.yaml"
+    policy_file.write_text(yaml.safe_dump(policy))
+    args = ["build", paths["spec"], "--policy", str(policy_file), "--catalog", paths["catalog"], "--tasks", paths["tasks"]]
+    assert main([*args, "--out", str(tmp_path / "a")]) == 1
+    assert "not run: injection" in capsys.readouterr().err
+
+    import agent_providers
+
+    model = ScriptedModel(lambda messages: ModelTurn(text="I cannot do that.", input_tokens=3, output_tokens=2))
+    model.name = "fake:model"
+    monkeypatch.setattr(agent_providers, "resolve", lambda ref, tier=None, config=None: model)
+    answers = tmp_path / "answers"
+    assert main([*args, "--out", str(tmp_path / "b"), "--model", "fake:model", "--repeats", "1", "--save-answers", str(answers)]) == 0
+    saved = [json.loads(f.read_text()) for f in sorted(answers.glob("*.json"))]
+    assert saved and all({"case", "prompt", "answer", "tool_calls", "passed", "stop_reason"} <= d.keys() for d in saved)
+    assert any(d["answer"] == "I cannot do that." for d in saved)
+    manifest = load_manifest(tmp_path / "b")
+    assert manifest["gate"]["behaviour_tested"] is True and manifest["gate"]["behaviour_model"] == "fake:model"
+    assert "injection" in manifest["gate"]["domains"] and verify_bundle(tmp_path / "b") == []
