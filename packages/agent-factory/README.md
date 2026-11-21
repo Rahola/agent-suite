@@ -223,6 +223,8 @@ portal: {hostname: agents, title: Agents}
 skills:                          # optional: a skill catalog as the portal front page
   results: skill-results         # written by `agent-suite skill-test`
   collections: [{name: my-skills, path: ../my-skills, repo: https://github.com/you/my-skills}]
+tool_servers:                    # optional: MCP servers the farm runs for its agents (no public route, no ports)
+  - {name: site, script: ../agent-suite/examples/mcp/site_server.py, env: {ALLOWED_HOST: example.org}}
 ollama: {gpu: true}              # optional: Ollama inside the farm; or {url: http://host.docker.internal:11434}
 public_key: keys/signing.pub     # optional: every agent then needs an attestation
 agents:
@@ -271,6 +273,10 @@ loginctl enable-linger "$USER"           # the timer also runs while you are log
 The agent's API is called from the command line while signed in: `cloudflared access login https://handbook.example.dev`, then `cloudflared access curl https://handbook.example.dev/run -H "Authorization: Bearer ..." -d '{"task": "..."}'`.
 
 The farm file and the rendered directory belong in your own installation repository, not in this one: they contain your account's ids and your domain.
+
+### Tool servers in a farm
+
+An agent's tools can be MCP servers. List them under `tool_servers:` and name them in the agent (`tool_servers: {SITE_MCP_URL: site}`): the farm runs each as its own locked-down container from the runtime image (`images.runtime`), copies its script to `tools/<name>.py`, gives it no ports and no route, and sets the agent's variable to `http://<name>:8765/mcp`. The agent's tools config names that variable (`url_env`). The script must answer `python server.py http 8765`; `env` is literal configuration and `pass_env` names credentials that come from `.env`. The agent waits for the server's health check. [examples/mcp/site_server.py](../../examples/mcp/site_server.py) reads the pages of one website live (allowed host only, no redirects elsewhere, size and rate limits, results labelled as data).
 
 ## Registry and portal
 

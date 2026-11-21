@@ -33,6 +33,11 @@ portal:
 #   collections:
 #     - {name: my-skills, path: ../my-skills, repo: https://github.com/you/my-skills}   # a directory with registry.yaml
 
+# Optional: MCP servers the farm runs for its agents. The script must answer `python server.py http 8765`.
+# An agent uses one with `tool_servers: {SITE_MCP_URL: site}`; its tools config reads that variable (url_env).
+# tool_servers:
+#   - {name: site, script: ../agent-suite/examples/mcp/site_server.py, env: {ALLOWED_HOST: example.org}}
+
 agents:
   - bundle: bundles/handbook     # agent-factory build ... --out <runtime dir>/bundles/handbook
     hostname: handbook          # https://handbook.example.dev
