@@ -355,9 +355,8 @@ def add_event(ledger: Ledger, event: Event) -> None:
 
 
 def load_ledger(path: str | Path) -> Ledger:
-    path = Path(path)
-    if path.is_dir():
-        path = path / LEDGER_FILE
+    """Read and validate a ledger from the run directory or the ledger's own ``.json`` path."""
+    path = ledger_path(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -408,15 +407,28 @@ def _check_history(old: Ledger, new: Ledger) -> None:
                 raise LedgerError(f"stage {stage!r} revision {before.revision}: an approval cannot be changed")
 
 
+def ledger_path(path: str | Path) -> Path:
+    """The ledger file for ``path``: either the run directory or the ledger's own ``.json`` path.
+
+    A path with any other suffix is refused, so that ``run/ledger.txt`` is never taken for a directory.
+    """
+    path = Path(path)
+    if path.is_dir() or not path.suffix:
+        return path / LEDGER_FILE
+    if path.suffix != ".json":
+        raise LedgerError(f"{path}: give the run directory or a .json ledger path")
+    return path
+
+
 def write_ledger(ledger: Ledger, path: str | Path) -> Path:
     """Validate and write the ledger atomically. Returns the path written.
 
-    Refuses when the write would change a finished revision of the ledger it replaces,
-    or when the text would contain the value of a credential-like environment variable.
+    ``path`` is the run directory (the ledger is written as ``ledger.json`` in it) or the
+    ledger's own ``.json`` path. Refuses when the write would change a finished revision of
+    the ledger it replaces, or when the text would contain the value of a credential-like
+    environment variable.
     """
-    path = Path(path)
-    if path.is_dir() or path.suffix != ".json":
-        path = path / LEDGER_FILE
+    path = ledger_path(path)
     ledger = Ledger.model_validate(ledger.model_dump())
     if path.exists():
         _check_history(load_ledger(path), ledger)
