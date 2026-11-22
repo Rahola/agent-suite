@@ -109,7 +109,7 @@ Claude (Opus 5.5), 22 Nov 2026: in favour, with one distinction. The pipeline ca
 Closes by: the maintainer's confirmation, then the decision and goal order in the findings updated (G2 before G1).
 Answer (Roope, 22 Nov 2026): confirmed. Start from the agent build pipeline and its definition, with the gate and behaviour tests in its first slice. What motivates: automated, higher-quality agents with defined policies, following governance, with a careful testing pipeline. Findings updated.
 
-**OI-20. Deployment platforms: how platform-agnostic, and how much do we build ourselves?** Status: open. Raised by: Roope.
+**OI-20. Deployment platforms: how platform-agnostic, and how much do we build ourselves?** Status: decided. Raised by: Roope.
 Is the pipeline too self-contained? Should the deployment stage include a survey of the platforms to support, for example moving an agent to Google's agent platform, or is the project already committing to a fully platform-agnostic, partly self-built implementation? The maintainer sees this as the question that needs the most thought.
 
 Claude (Opus 5.5), 22 Nov 2026, input for the decision:
@@ -123,3 +123,13 @@ Claude (Opus 5.5), 22 Nov 2026, input for the decision:
 - **Timing.** The survey does not block B's first slice (stages 4-6). It belongs before the second cloud target: a short study with criteria (custom-container support, invocation contract, identity, data residency, where enforcement happens, cost, lock-in) and a list of which platforms customers are likely to use.
 
 Closes by: deciding whether to (a) write the platform survey as an idea document now, or after B's first slice, and (b) accept "own the evidence, rent the infrastructure" as an ADR.
+
+Answer (Roope, 22 Nov 2026): the policy below is adopted.
+
+1. **The unit is a generic OCI image.** The agent is built as one image that can run on any container platform. The image and its evidence are ours; hosting, identity, gateway and observability are rented per platform.
+2. **A protocol shim is selected with an environment variable.** The runtime supports several platforms' invocation contracts (routes, health check, port, auth headers), and an environment variable selects one. The image and its signed digest stay the same, so the tested image is the image that runs. Shims are added one at a time, when a platform is needed.
+3. **A derived image only when a platform requires one.** If a platform needs its own SDK or base image, a derived image is built `FROM` the generic one, and the attestation covers the chain (generic image → shim → derived image).
+4. **Platform-specific settings live in the deployment, not in the image.** This covers the model's route, the tool services' addresses and network, secrets and identity.
+5. **Tests run again on a new platform.** On every new target environment, the smoke test and the behaviour tests run there before the agent is approved. A changed model or model route invalidates earlier evidence (as in OI-17).
+
+Still open: when to write the platform survey (it does not block B's first slice), and recording this policy as an ADR when stage 8 is built.

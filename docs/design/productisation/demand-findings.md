@@ -2,6 +2,10 @@
 
 Status: **findings**, recorded with the [interview framework](demand-interviews.md). Interviews with the maintainer (segment S0) are the only source in the current phase: there are no other users yet. Decisions below rest on S0 and say so; other segments are interviewed when there are people to ask. Open questions and their answers: [demand-open-items.md](demand-open-items.md).
 
+## Purpose, in the maintainer's words (22 Nov 2026)
+
+To go from a need to a product decisively, efficiently and in a controlled way, accounting for information security, governance, risks and risk management. The evidence that this was done is the valuable part. The goals below serve this purpose.
+
 ## What was asked and answered
 
 | Framework section | Finding |
