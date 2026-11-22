@@ -1,0 +1,85 @@
+# Demand: open items
+
+Status: **working log**, started 22 Nov 2026. Open questions, contradictions and missing needs found in [demand-findings.md](demand-findings.md) and the [proposals](README.md). The aim is to sharpen the goals before choosing the solution.
+
+## How to add to this log
+
+Any person or agent may add items and answers here, in this PR or later ones.
+
+- Add a new item at the end of its group with the next free number. Never renumber or delete an item; close it instead.
+- Each item says what is open, why it matters, and what would close it (a question to someone, a check, a decision).
+- Answer under the item: `Answer (who, date):`. When it changes a goal or a decision, edit [demand-findings.md](demand-findings.md) in the same change and set the status to `decided`.
+- Statuses: `open`, `answered` (information given, no decision needed), `decided`, `dropped` (with a reason).
+- `Raised by` names the person or the agent and its model, so readers can weigh the source.
+- No secrets, customer names or customer material here: anonymise as in the interview rules.
+
+## Evidence and method
+
+**OI-1. The decision "A first" rests on one S0 interview.** Status: open. Raised by: Claude (Opus 5.5).
+The framework's own rule is "A first if at least 5 of S1 name the pain". `Rahola/edgy-skills` is the maintainer's own repository, so it is S0 again, not a first outside user. A-first may still be right, but as a working assumption, not as evidence.
+Closes by: relabel the decision as "working assumption (S0 only)" and name 2-3 concrete S1 candidates to interview.
+
+**OI-2. Interview bias.** Status: open. Raised by: Claude (Opus 5.5).
+The interviewee also wrote the proposals and was shown them (step 4). That is fine for S0. For S1-S3, ask about pains (steps 1-3) before showing any proposal, and do not let the proposals' author run the interview alone.
+Closes by: a note in [demand-interviews.md](demand-interviews.md) on interviewer and order.
+
+## Goals
+
+**OI-3. G1 "marginal cost 0" contradicts the evidence rule.** Status: open. Raised by: Claude (Opus 5.5).
+Replay fails when the tested artefact changes (proposal A), and the portal shows a skill as passed only after a real agent-suite run ([portal design](../portal/README.md#what-passed-means)). A pull request that changes a `SKILL.md` therefore needs a live run, which costs money or subscription quota.
+Closes by: a decision on what gate a PR that changes a skill gets (static checks plus a live run within a budget, or static checks plus a visible "evidence stale" result), and G1's target rewritten to match. For example: zero model cost for PRs that do not change a tested artefact; within budget X for those that do.
+
+**OI-4. Skill testing does not exist yet, and G1's baseline is unclear.** Status: open. Raised by: Claude (Opus 5.5).
+G1 depends on the [skill quality testing](../../use-cases.md#testing-the-quality-of-a-skill-collection) use case, which is planned, not built. The baseline "gate run by hand per change" does not match edgy-skills today: it has its own checks (`tools/check.sh`: validator, registry sync, example references, privacy scan) in its own CI.
+Closes by: stating what agent-suite adds on top of `check.sh` (triggering, tasks on models, injection and spoof), and a baseline that names today's checks.
+
+**OI-5. A private agent-suite and a public edgy-skills.** Status: open. Raised by: Claude (Opus 5.5).
+`Rahola/agent-suite` is private, and `Rahola/edgy-skills` is public. As far as known, a workflow in a public repository cannot use an action from a private repository, and a private container image needs registry credentials in the public repository's CI. "Start private" (licence finding) therefore collides with G1.
+Closes by: checking GitHub's current rules, then a decision: publish only the CI kit (package or image), run the gate on our own runner triggered from the public repository, or open the kit before the rest.
+
+**OI-6. Where G1's gate runs.** Status: open. Raised by: Claude (Opus 5.5).
+The constraints say "own server, portable to the cloud". A GitHub-hosted runner with subscription or API credentials puts a secret outside our control. A self-hosted runner on a public repository runs code from outside pull requests.
+Closes by: choosing the runner, and a rule for pull requests from forks (for example: static checks only, live runs only after a maintainer's label).
+
+**OI-7. Subscriptions in headless automation.** Status: open. Raised by: Claude (Opus 5.5).
+The findings prefer the user's own subscriptions over API tokens. Check that the terms of each subscription (Claude, Mistral) allow non-interactive, automated use from CI before building on it. If they do not, the budget has to be API keys.
+Closes by: checking the current terms per provider and recording the result with its date.
+
+**OI-8. The budget envelope is undefined.** Status: open. Raised by: Claude (Opus 5.5).
+"Declared envelope, enforced deterministically" is a good principle, but it is not yet specified.
+Closes by: answering four questions. What is the unit (EUR per run, per PR or per month)? Who sets it? What happens when it runs out (stop and report, or a cheaper model)? How is subscription use counted when it has no EUR metering?
+
+**OI-9. G2 has no measurable baseline.** Status: open. Raised by: Claude (Opus 5.5).
+"Several hours hands-on per run" is not a number, so the target "approvals and final review only" cannot be shown to be met.
+Closes by: recording hands-on minutes per stage in the run log of the next run, and a numeric target (for example, at most N minutes per release besides approvals).
+
+**OI-10. G3 "one ADR per agent decision" is vague.** Status: open. Raised by: Claude (Opus 5.5).
+Closes by: answering three questions. Which decisions need an ADR (model choice, granted tools, a refused request, an accepted risk)? Who writes it (the agent proposes, a person approves)? Where does it live (with the agent, or in `docs/adr/`)?
+
+## Needs missing from the findings
+
+**OI-11. The consumer segment is missing.** Status: open. Raised by: Claude (Opus 5.5).
+The [portal design](../portal/README.md) (PR #14) is for consumers: people who install skills, and later call headless agents and deterministic tools over MCP. The framework has no such segment. The findings defer C as "a portal for collecting user inputs", which is a different thing from a static consumer catalog generated from the registry.
+Closes by: deciding whether consumers are a segment (S4) and whether the consumer catalog is in or out of scope for the 6 months.
+
+**OI-12. A demo for customers is a stated motivation with no goal.** Status: open. Raised by: Claude (Opus 5.5).
+The maintainer has said the suite should also work as a demonstration in AI governance work with customers. If that is a goal, it needs a measure: for example, the planned "portfolio demo end to end" with public material, ready by a date. It also needs a confidentiality rule: no customer names or material in this repository (edgy-skills' privacy scan is a model).
+Closes by: a G4 or an explicit non-goal.
+
+**OI-13. Stated wishes with no goal or non-goal.** Status: open. Raised by: Claude (Opus 5.5).
+"Agents that build agents" and "understand agent behaviour deeply" appear in the context, but not in G1-G3.
+Closes by: marking each as a later goal, a non-goal for 6 months, or a measure, so the 6-month scope is explicit.
+
+**OI-14. The modularity concern has no requirement.** Status: open. Raised by: Claude (Opus 5.5).
+"The whole package breaks if the process is not split into modular phases" is the interviewee's main worry, but no goal tests it.
+Closes by: a non-functional requirement, for example: each stage can be run alone with file inputs and outputs, and the run ledger is the only coupling between stages.
+
+**OI-15. The interview skill for stages 1-3.** Status: open. Raised by: Claude (Opus 5.5).
+The findings ask for a skill that iterates the need with a person, knows the pipeline and raises contradictions. `agent-spec-from-need` and `policy-from-governance` exist.
+Closes by: deciding whether this is a new skill (for example, need intake before the spec) or an extension of `agent-spec-from-need`, and what it writes: a draft need with open questions, in the ledger.
+
+## Consistency
+
+**OI-16. The end-to-end run is cited as two different PRs.** Status: decided. Raised by: Claude (Opus 5.5).
+[README.md](README.md) cited PR #17, which was closed without merging. The findings and the interview framework cite PR #20 (merged) and `docs/demo/end-to-end.md`.
+Answer (Claude, 22 Nov 2026): README now cites PR #20. The report file is on the branch #20 merged into, not on this PR's base yet.

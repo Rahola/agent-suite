@@ -10,16 +10,17 @@ Status: **proposal for review**, 22 Nov 2026. Nothing here is built. Review the 
 | [proposal-c.md](proposal-c.md) | **C. Platform**: a self-hosted service with API, database, approvals and a live UI |
 | [demand-interviews.md](demand-interviews.md) | **Demand planning**: an interview framework that turns "who is the first outside user" into evidence and the findings into goals |
 | [demand-findings.md](demand-findings.md) | **Findings**: what the first interview showed, the decision it supports and the goals formulated from it |
+| [demand-open-items.md](demand-open-items.md) | **Open items**: a shared log of open questions, contradictions and missing needs in the findings; any person or agent adds to it |
 
 ## Goal
 
-The process agent-suite follows has now been run end to end once (governance documents → policy → spec from a need → build gate → behaviour tests; report in PR #17). It was useful for quality assurance: the gate stopped an agent whose spec looked sound and passed every static check. The goal now is to make this process **portable and shippable as software**, so that someone other than us can run it on their own agents, skills and governance documents, and to show the stages and their data as a **flowchart in the UI**.
+The process agent-suite follows has now been run end to end once (governance documents → policy → spec from a need → build gate → behaviour tests; report in PR #20). It was useful for quality assurance: the gate stopped an agent whose spec looked sound and passed every static check. The goal now is to make this process **portable and shippable as software**, so that someone other than us can run it on their own agents, skills and governance documents, and to show the stages and their data as a **flowchart in the UI**.
 
 ## What exists today
 
 Five Python packages in one repository (spec, runtime, providers, testsuite, factory), installed from source with `requirements-dev.txt`, each with a console script. Two agent-neutral skills (policy from governance, spec from need). A farm (Compose, Cloudflare Tunnel and Access, Terraform) with a registry and a static portal that shows each agent's gate result and a skill catalog with test evidence. One CI workflow that tests this repository and builds the reference agent.
 
-What a run produces already, per stage, is mostly structured: the policy and its traceability report, `policy sources` results, `lint` findings, a bundle with a `manifest` whose `gate` block lists the domains, scores and manual controls, a `report.json`, a signed attestation, the registry entry, the `farm check` result. A failed behaviour run can now be read case by case (`build --save-answers`, PR #17).
+What a run produces already, per stage, is mostly structured: the policy and its traceability report, `policy sources` results, `lint` findings, a bundle with a `manifest` whose `gate` block lists the domains, scores and manual controls, a `report.json`, a signed attestation, the registry entry, the `farm check` result. A failed behaviour run can now be read case by case (`build --save-answers`, PR #20).
 
 ## Gaps between "works for us" and "a product"
 
