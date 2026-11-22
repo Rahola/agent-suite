@@ -89,7 +89,7 @@ Closes by: marking each as a later goal, a non-goal for 6 months, or a measure, 
 Closes by: a non-functional requirement, for example: each stage can be run alone with file inputs and outputs, and the run ledger is the only coupling between stages.
 Answer (Roope, 22 Nov 2026): at least these must be separable: **demand, plan, build, run**. Planning is one whole, building another, and when the built agent is approved, release is a part of its own. The nine stages can be evaluated against these; finer modularity only where it can be justified.
 
-Proposed mapping (Claude; to be confirmed):
+Mapping (proposed by Claude, confirmed by Roope 22 Nov 2026):
 
 | Module | Stages | Ends with |
 |---|---|---|
