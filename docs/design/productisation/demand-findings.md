@@ -1,6 +1,6 @@
 # Demand findings: first interview with the repository owner
 
-Status: **findings**, recorded with the [interview framework](demand-interviews.md). One in-depth interview so far (segment S0: maintainer and first internal user). Segments S1-S3 remain to be interviewed; the decision below applies the framework's rules to the evidence available now and is to be confirmed with the S1-S3 interviews.
+Status: **findings**, recorded with the [interview framework](demand-interviews.md). Interviews with the maintainer (segment S0) are the only source in the current phase: there are no other users yet. Decisions below rest on S0 and say so; other segments are interviewed when there are people to ask. Open questions and their answers: [demand-open-items.md](demand-open-items.md).
 
 ## What was asked and answered
 
@@ -20,21 +20,29 @@ Status: **findings**, recorded with the [interview framework](demand-interviews.
 
 ## Decision per the framework's rules
 
-- **A first.** The first outside user is a team with agent or skill repositories — concretely `Rahola/edgy-skills` (segment S1): a CI gate per pull request, static checks plus behaviour replay at zero marginal model cost. Nothing blocks adoption; packaging as a modular, shareable unit is a requirement (gap 2 in the overview).
+- **A first** (S0 evidence). The first subject is the maintainer's own skill collection, `edgy-skills`: static checks plus behaviour tests, replay where it is sufficient and a live run otherwise; costs are allowed within a budget. While agent-suite is private it runs against a local edgy-skills checkout; the pull request gate in the public repository comes when agent-suite is opened as a licensed public repository. Packaging as a modular, shareable unit is a requirement (gap 2 in the overview).
 - **B is the real product**, built on the run ledger that A and C also need: one `pipeline.yaml`, named approval points, budgets as declared envelopes (deterministic enforcement, no per-call approval), draft specs for stages 1-3, and a skill-runner contract for headless execution. Measured by human hands-on time per run dropping from hours to review-only.
-- **C deferred.** The interviewee judged a portal for collecting user inputs architecturally too heavy for now. The revisit trigger stays: several users needing one shared record.
+- **C deferred, and the consumer portal out of scope.** The interviewee judged a portal for collecting user inputs architecturally too heavy for now, and the consumer catalog ([portal design](../portal/README.md)) would be scope creep. The priority is the pipeline from need to production (B) and the CI tools (A). The revisit trigger stays: several users needing one shared record.
 
 ## Goals formulated from the interview (draft for review)
 
 | # | Goal | Baseline today | Target in 6 months | Evidence |
 |---|---|---|---|---|
-| G1 | Every PR in `Rahola/edgy-skills` gets a gate result (static checks + behaviour replay) with no manual commands | gate run by hand per change | 100% of PRs; feedback under 10 min; marginal model cost per PR = 0 via replay | sections "Pain and incidents", "Reaction to A", "Their goals" |
+| G1 | Every change to an edgy-skills skill gets a gate result with no manual steps: static checks, replay where sufficient, a live run when the tested artefact changed | edgy-skills' own checks (`tools/check.sh`) in its CI; no agent-suite gate for skills | Phase 1 (private): one command against a local checkout covers 100% of changes. Phase 2 (public): 100% of PRs in `Rahola/edgy-skills`. Feedback under 10 min; model cost only for live runs, within the budget | sections "Pain and incidents", "Reaction to A", "Their goals"; [OI-3, OI-5](demand-open-items.md) |
 | G2 | A new agent runs from draft spec to released bundle through one declared pipeline with named approvals, without the maintainer being tied to the process | several hours hands-on per run; hand-kept run log | human involvement = approvals and final review only; 100% of approvals in the run ledger with approver and time | sections "One real run", "Reaction to B", "Their goals" |
 | G3 | Every released agent has its decisions recorded as ADRs and passes policy-linked gates | ADRs not recorded systematically; 6 tooling gaps from the e2e run, 2 still open | one ADR per agent decision; gaps 5 and 6 (reserving a call for the final answer, injection through tool results) closed | section "Their goals" |
 
+## Scope for the 6 months
+
+| In | Out (for now) |
+|---|---|
+| A: the CI tools (validation kit), first locally against edgy-skills | The consumer portal and catalog ([portal design](../portal/README.md)) |
+| B: the pipeline from need to production, with approvals, budgets and the run ledger | C: the platform |
+| The flowchart report per run, as part of A and B | A separate customer demo |
+
 ## Review questions 1-4, answered with this evidence
 
-1. **First outside user:** a team with agent repositories — `Rahola/edgy-skills` first (proposal A).
+1. **First outside user:** none yet. The first subject is the maintainer's own `edgy-skills` (proposal A), locally while agent-suite is private.
 2. **Skills as first-class subjects:** yes — edgy-skills is the first test target, and stages 1-3 need an interview/design skill that iterates the need with a human and raises contradictions.
-3. **Licence:** start private; opening as a licensed public repository later is possible. Distribution: modular package + container image + CI action (A), pipeline file + runner (B).
+3. **Licence:** private while it takes shape, then opened as a licensed public repository. Distribution: modular package + container image + CI action (A), pipeline file + runner (B).
 4. **Stages 1-3:** human-in-the-loop and iterative (draft, refinements, approval); fully headless only for stages 4+. A budget is a declared envelope enforced deterministically, not a per-call approval. Secrets never in the repository.

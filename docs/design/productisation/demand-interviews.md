@@ -6,6 +6,14 @@ Status: **proposal for review**, alongside the [three proposals](README.md). Not
 
 The end-to-end run (PR #20, report in `docs/demo/end-to-end.md`) proved the process works for us. It did not prove that anyone else needs it, or which of A, B and C they need. Goals set before that evidence are guesses; this framework collects the evidence in a structured, repeatable way.
 
+## Current phase: one maintainer
+
+There are no other users yet, so the maintainer's interviews (S0) are the only source. In this phase:
+
+- Decisions may rest on S0 alone, and each one says so.
+- The segment targets and the decision rules below are not required; they apply when there are people in S1-S3 to ask.
+- The order rule still applies to later interviews: ask about pains before showing any proposal.
+
 ## Segments and sample
 
 | Segment | Maps to | Who they are | Target |
