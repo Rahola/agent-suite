@@ -1,0 +1,265 @@
+{
+  "$defs": {
+    "Approver": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "public_key": {
+          "description": "Path to the approver's Ed25519 public key (PEM)",
+          "title": "Public Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "public_key"
+      ],
+      "title": "Approver",
+      "type": "object"
+    },
+    "Behaviour": {
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "description": "Model reference 'profile:model'",
+          "pattern": "^[A-Za-z0-9_.-]+:\\S+$",
+          "title": "Model",
+          "type": "string"
+        },
+        "repeats": {
+          "default": 1,
+          "maximum": 20,
+          "minimum": 1,
+          "title": "Repeats",
+          "type": "integer"
+        },
+        "recordings": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Directory for recordings; the replay rule decides when they suffice",
+          "title": "Recordings"
+        },
+        "budget": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Budget"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "model"
+      ],
+      "title": "Behaviour",
+      "type": "object"
+    },
+    "BehaviourStage": {
+      "additionalProperties": false,
+      "properties": {
+        "behaviour": {
+          "$ref": "#/$defs/Behaviour"
+        }
+      },
+      "required": [
+        "behaviour"
+      ],
+      "title": "BehaviourStage",
+      "type": "object"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "properties": {
+        "limit_eur": {
+          "description": "The pipeline's limit for live model use; the provider's own cap is the outer limit",
+          "exclusiveMinimum": 0,
+          "title": "Limit Eur",
+          "type": "number"
+        }
+      },
+      "required": [
+        "limit_eur"
+      ],
+      "title": "Budget",
+      "type": "object"
+    },
+    "Metadata": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "Metadata",
+      "type": "object"
+    },
+    "Subject": {
+      "additionalProperties": false,
+      "description": "The files the pipeline runs on. Paths are relative to the pipeline file.",
+      "properties": {
+        "spec": {
+          "title": "Spec",
+          "type": "string"
+        },
+        "policy": {
+          "title": "Policy",
+          "type": "string"
+        },
+        "catalog": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Catalog"
+        },
+        "tasks": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tasks"
+        },
+        "tools": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Python reference 'module:function' that builds the tools",
+          "title": "Tools"
+        },
+        "mcp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "MCP tool configuration file",
+          "title": "Mcp"
+        },
+        "sources": {
+          "default": [],
+          "description": "Governance source documents for `policy sources --strict`",
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "spec",
+        "policy"
+      ],
+      "title": "Subject",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "agent-suite/v0.1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "Pipeline",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "subject": {
+      "$ref": "#/$defs/Subject"
+    },
+    "approvers": {
+      "description": "Who may approve; approvals are fixed: the spec after static, the agent after behaviour",
+      "items": {
+        "$ref": "#/$defs/Approver"
+      },
+      "minItems": 1,
+      "title": "Approvers",
+      "type": "array"
+    },
+    "stages": {
+      "items": {
+        "anyOf": [
+          {
+            "enum": [
+              "static",
+              "build"
+            ],
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/BehaviourStage"
+          }
+        ]
+      },
+      "minItems": 1,
+      "title": "Stages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "subject",
+    "approvers",
+    "stages"
+  ],
+  "title": "Pipeline v0.1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

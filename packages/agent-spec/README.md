@@ -1,6 +1,6 @@
 # agent-spec
 
-The package contains the things everything else in this repository rests on: the **Agent Spec**, the **organisation Policy**, the **tool catalog**, the **trace format**, the **runtime contract** and the **run ledger**. It does not depend on any other package in the repository.
+The package contains the things everything else in this repository rests on: the **Agent Spec**, the **organisation Policy**, the **tool catalog**, the **trace format**, the **runtime contract**, the **pipeline file** and the **run ledger**. It does not depend on any other package in the repository.
 
 | Module | Contents |
 |---|---|
@@ -10,6 +10,7 @@ The package contains the things everything else in this repository rests on: the
 | `changes.py` | Comparing two versions of a spec: which changes widen the agent's permissions |
 | `trace.py` | The trace of a run: the events the test suite scores |
 | `contract.py` | What an agent under test and a model adapter must implement: `ModelProvider`, `ToolCall`, `ModelTurn` (including `finish_reason` and the opaque `provider_state`), `Target`, and for tests `ScriptedModel` |
+| `pipeline.py` | The pipeline file (`kind: Pipeline`): the subject, the stages in order, the behaviour model and budget, and the approvers ([ADR 0015](../../docs/adr/0015-pipeline-and-run-ledger.md)) |
 | `ledger.py` | The run ledger of a pipeline run: format, digests, the stale rule, approvals and safe writing ([ADR 0015](../../docs/adr/0015-pipeline-and-run-ledger.md)) |
 
 ## Agent Spec v0.1
@@ -259,6 +260,32 @@ agent-suite lint my-agent.yaml --catalog tools.yaml --policy policy.yaml
 The comparison is conservative: if it cannot show that the new pattern fits inside the old one, the change is classified as widening. It does not interpret the content of the instruction text. Reasons: [ADR 0009](../../docs/adr/0009-design-agent-and-change-guard.md).
 
 A new spec can be started from the commented template: `agent-suite spec init --name my-agent --out agent.yaml`.
+
+## Pipeline v0.1
+
+A pipeline file (`kind: Pipeline`) declares what one pipeline run works on, and how. The decisions behind it are in [ADR 0015](../../docs/adr/0015-pipeline-and-run-ledger.md). The full example is [`examples/pipeline.example.yaml`](../../examples/pipeline.example.yaml). The model is in [`src/agent_spec/pipeline.py`](src/agent_spec/pipeline.py), and [`pipeline.schema.json`](pipeline.schema.json) is generated from it:
+
+```bash
+agent-suite schema --kind pipeline > packages/agent-spec/pipeline.schema.json
+agent-suite validate examples/pipeline.example.yaml
+```
+
+| Field | Content |
+|---|---|
+| `subject` | `spec` and `policy` (required), plus `catalog`, `tasks`, and `tools` (a Python reference) or `mcp` (a file). Optionally `sources`: governance documents for `policy sources --strict`. |
+| `approvers` | At least one `{name, public_key}`. The public key is an Ed25519 key in PEM, from `agent-factory keygen`. Only listed approvers' signed approvals count. |
+| `stages` | `static`, `build` and `behaviour`, in this order. `build` needs `static` before it, and `behaviour` needs `build`. |
+| `behaviour` | `model` (`profile:model`), `repeats`, `recordings` (the directory the replay rule reads) and `budget.limit_eur` |
+
+What the format does not allow, by design:
+
+- **Dropping an approval.** The spec is approved after `static`, and the agent after `behaviour`. No field turns either off, and unknown fields are rejected.
+- **Changing what the policy decides.** There are no threshold or rule fields: thresholds come only from the policy.
+- **Paths outside the pipeline's directory.** Absolute paths and `..` are refused, as in the run ledger. Every named file must exist under the pipeline file's directory.
+- **Credentials.** A value that looks like a key or token, or that equals a credential environment variable's value, is rejected. So is any named file that contains a private key. Credentials are referred to by environment variable name in the provider profile.
+- **A paid model without a budget.** If the model's profile has `access: api`, or its access cannot be told, `behaviour` needs `budget.limit_eur`. Subscription and local profiles need none. The provider's own hard cap stays the outer limit.
+
+`agent-suite validate` names the field in every error: for example `stages[2].behaviour.budget: …` or `approvers[0].public_key: …`.
 
 ## Run ledger v0.1
 

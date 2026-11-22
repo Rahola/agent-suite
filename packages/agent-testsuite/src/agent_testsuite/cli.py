@@ -26,8 +26,12 @@ from agent_spec import (
     default_agent_text,
     default_policy_text,
     effective_thresholds,
+    PipelineError,
+    check_pipeline,
     json_schema,
     ledger_json_schema,
+    parse_pipeline,
+    pipeline_json_schema,
     load_catalog,
     load_policy,
     load_spec,
@@ -107,6 +111,8 @@ def _validate(path: str) -> int:
         kind = (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("kind")
     except (OSError, yaml.YAMLError, AttributeError) as exc:
         raise SystemExit(f"error: {path}: {exc}") from exc
+    if kind == "Pipeline":
+        return _validate_pipeline(path)
     if kind == "ToolCatalog":
         catalog = _load_catalog(path)
         print(f"ok: tool catalog {catalog.metadata.name}, {len(catalog.tools)} tool(s)")
@@ -117,6 +123,33 @@ def _validate(path: str) -> int:
     else:
         spec = _load(path)
         print(f"ok: {spec.metadata.name} ({spec.apiVersion}), {len(spec.tools)} tool grant(s)")
+    return 0
+
+
+def _profile_access(ref: str) -> str | None:
+    """The access (api, subscription, local) of a model reference's profile, or None when it cannot be told."""
+    try:
+        from agent_providers import load_profiles
+
+        profile = load_profiles().get(ref.split(":", 1)[0])
+    except Exception:  # no providers package, or a broken config: treat the model as possibly paid
+        return None
+    return profile.access if profile else None
+
+
+def _validate_pipeline(path: str) -> int:
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    try:
+        pipeline = parse_pipeline(raw)
+    except PipelineError as exc:
+        raise SystemExit(f"error: {path}: {exc}") from exc
+    problems = check_pipeline(pipeline, Path(path).parent, raw=raw, access_of=_profile_access)
+    if problems:
+        for problem in problems:
+            print(f"error: {path}: {problem}", file=sys.stderr)
+        return 1
+    stages = " → ".join(pipeline.stage_names())
+    print(f"ok: pipeline {pipeline.metadata.name}, stages {stages}, {len(pipeline.approvers)} approver(s)")
     return 0
 
 
@@ -409,11 +442,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-suite")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("validate", help="validate an Agent Spec or Policy file")
+    p = sub.add_parser("validate", help="validate an Agent Spec, Policy, ToolCatalog or Pipeline file")
     p.add_argument("spec")
 
     p = sub.add_parser("schema", help="print a JSON Schema")
-    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run"], default="agent")
+    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run", "pipeline"], default="agent")
 
     p = sub.add_parser("lint", help="check a spec against a policy and/or a tool catalog (static, no agent needed)")
     p.add_argument("spec")
@@ -493,7 +526,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "skill-test":
         return _skill_test(args)
     if args.command == "schema":
-        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema, "run": ledger_json_schema}.get(args.kind, json_schema)
+        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema, "run": ledger_json_schema, "pipeline": pipeline_json_schema}.get(args.kind, json_schema)
         print(json.dumps(schema(), indent=2))
         return 0
     if args.command == "spec":
