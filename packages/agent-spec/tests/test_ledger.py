@@ -323,3 +323,13 @@ def test_loading_reports_bad_files(work):
     (work["run"] / LEDGER_FILE).write_text('{"format": "agent-suite/run-v0.1"}')
     with pytest.raises(LedgerError, match="not a valid run ledger"):
         load_ledger(work["run"])
+
+
+def test_ledger_path_is_the_run_directory_or_a_json_file(work):
+    ledger = _ledger(work)
+    assert write_ledger(ledger, work["run"]) == work["run"] / LEDGER_FILE
+    assert write_ledger(ledger, work["run"] / "other.json") == work["run"] / "other.json"
+    assert write_ledger(ledger, work["run"] / "new-run") == work["run"] / "new-run" / LEDGER_FILE
+    with pytest.raises(LedgerError, match="run directory or a .json"):
+        write_ledger(ledger, work["run"] / "ledger.txt")
+    assert not (work["run"] / "ledger.txt").exists()
