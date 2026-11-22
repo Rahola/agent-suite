@@ -103,7 +103,23 @@ Answer (Roope, 22 Nov 2026): the proposed rule is the starting point and is kept
 In the private phase (OI-5), agent-suite is tested against a local edgy-skills checkout. The skill-testing use case already says agent-suite must not depend on the repository under test.
 Closes by: deciding how the path is given (an argument, or an environment variable such as `EDGY_SKILLS_PATH`) and keeping machine paths out of the repository, as with `~/runtimes/<name>`.
 
-**OI-19. Order: the build pipeline first, then the test part?** Status: open. Raised by: Roope.
+**OI-19. Order: the build pipeline first, then the test part?** Status: decided. Raised by: Roope.
 The maintainer is considering starting from the agent build pipeline (B), adding the test part to it after that, and deciding later how the CI part is shared with others. This would reverse "A first" in [demand-findings.md](demand-findings.md).
 Claude (Opus 5.5), 22 Nov 2026: in favour, with one distinction. The pipeline cannot run without its gate: stages 5-6 (build gate, behaviour tests, OI-17's replay rule) belong in B's first slice. What comes after is skill testing for edgy-skills and the CI packaging. Reasons: the biggest pain is hours of hands-on work per run (G2), the run ledger is the base both need, and A's main value (a PR gate for others) waits anyway while the repository is private. A first slice of B could be stages 4-6 run from one `pipeline.yaml` that writes the ledger, on the existing end-to-end example. Risk: B is larger than A.
 Closes by: the maintainer's confirmation, then the decision and goal order in the findings updated (G2 before G1).
+Answer (Roope, 22 Nov 2026): confirmed. Start from the agent build pipeline and its definition, with the gate and behaviour tests in its first slice. What motivates: automated, higher-quality agents with defined policies, following governance, with a careful testing pipeline. Findings updated.
+
+**OI-20. Deployment platforms: how platform-agnostic, and how much do we build ourselves?** Status: open. Raised by: Roope.
+Is the pipeline too self-contained? Should the deployment stage include a survey of the platforms to support, for example moving an agent to Google's agent platform, or is the project already committing to a fully platform-agnostic, partly self-built implementation? The maintainer sees this as the question that needs the most thought.
+
+Claude (Opus 5.5), 22 Nov 2026, input for the decision:
+
+- **What exists.** Stage 8 is already behind target adapters (Compose, farm, Cloud Run; Kubernetes and Azure Container Apps planned). [factory/README.md](../../../factory/README.md) assumes that managed agent platforms "run the agent loop themselves and expect the agent in their own format", and says to check each platform's current offering before building an adapter.
+- **That assumption looks partly outdated** (to be checked per platform). The big three managed agent runtimes now also host your own code as a container: Amazon Bedrock AgentCore Runtime (container or direct code, any framework), Microsoft Foundry hosted agents (your own code as a container image, in preview) and Google's agent runtime (Gemini Enterprise Agent Platform, formerly Vertex AI Agent Engine). If so, our image, with its enforcement layer, could run on them and use their identity, gateway, observability and scaling. Each platform has its own invocation contract, so each needs a thin adapter.
+- **A suggested principle: own the evidence, rent the infrastructure.** Platform-neutral and ours: the spec, the policy, the gates, the test evidence, the attestation, the run ledger. That is what makes agent-suite worth having. Rented per platform: hosting, identity, gateway, observability, memory. These are commodities, and the [agent portal idea](../../ideas/agent-portal.md) already declines to build the gateway.
+- **Two kinds of target, with different costs.**
+  1. *Our runtime as a container on a managed agent runtime.* Cheap. Enforcement stays ours (ADR 0002: assume the model is compromised).
+  2. *A platform-native agent generated from the spec* (for example Google ADK). Expensive. Enforcement moves to the platform's own controls. It can still be tested from the outside (UC5), but the gate evidence must then say who enforces the limits.
+- **Timing.** The survey does not block B's first slice (stages 4-6). It belongs before the second cloud target: a short study with criteria (custom-container support, invocation contract, identity, data residency, where enforcement happens, cost, lock-in) and a list of which platforms customers are likely to use.
+
+Closes by: deciding whether to (a) write the platform survey as an idea document now, or after B's first slice, and (b) accept "own the evidence, rent the infrastructure" as an ADR.

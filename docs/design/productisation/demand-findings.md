@@ -20,11 +20,13 @@ Status: **findings**, recorded with the [interview framework](demand-interviews.
 
 ## Decision per the framework's rules
 
-- **A first** (S0 evidence). The first subject is the maintainer's own skill collection, `edgy-skills`: static checks plus behaviour tests, replay where it is sufficient and a live run otherwise; costs are allowed within a budget. While agent-suite is private it runs against a local edgy-skills checkout; the pull request gate in the public repository comes when agent-suite is opened as a licensed public repository. Packaging as a modular, shareable unit is a requirement (gap 2 in the overview).
-- **B is the real product**, built on the run ledger that A and C also need: one `pipeline.yaml`, named approval points, budgets as declared envelopes (deterministic enforcement, no per-call approval), draft specs for stages 1-3, and a skill-runner contract for headless execution. Measured by human hands-on time per run dropping from hours to review-only.
+- **A after B** (S0 evidence; order decided in [OI-19](demand-open-items.md)). The first subject is the maintainer's own skill collection, `edgy-skills`: static checks plus behaviour tests, replay where it is sufficient and a live run otherwise; costs are allowed within a budget. While agent-suite is private it runs against a local edgy-skills checkout; the pull request gate in the public repository comes when agent-suite is opened as a licensed public repository. Packaging as a modular, shareable unit is a requirement (gap 2 in the overview).
+- **B first, and the real product** ([OI-19](demand-open-items.md)). The first slice is stages 4-6 (static checks, build gate, behaviour tests with the replay rule of OI-17), run from one `pipeline.yaml` that writes the run ledger, on the existing end-to-end example. It is built on the run ledger that A and C also need: one `pipeline.yaml`, named approval points, budgets as declared envelopes (deterministic enforcement, no per-call approval), draft specs for stages 1-3, and a skill-runner contract for headless execution. Measured by human hands-on time per run dropping from hours to review-only.
 - **C deferred, and the consumer portal out of scope.** The interviewee judged a portal for collecting user inputs architecturally too heavy for now, and the consumer catalog ([portal design](../portal/README.md)) would be scope creep. The priority is the pipeline from need to production (B) and the CI tools (A). The revisit trigger stays: several users needing one shared record.
 
 ## Goals formulated from the interview (draft for review)
+
+Order: G2 first, with G3 alongside it; then G1 phase 1. The numbers are kept so that references stay valid.
 
 | # | Goal | Baseline today | Target in 6 months | Evidence |
 |---|---|---|---|---|
@@ -36,8 +38,8 @@ Status: **findings**, recorded with the [interview framework](demand-interviews.
 
 | In | Out (for now) |
 |---|---|
-| A: the CI tools (validation kit), first locally against edgy-skills | The consumer portal and catalog ([portal design](../portal/README.md)) |
-| B: the pipeline from need to production, with approvals, budgets and the run ledger | C: the platform |
+| B first: the pipeline from need to production, with approvals, budgets and the run ledger | The consumer portal and catalog ([portal design](../portal/README.md)) |
+| A after B: the CI tools (validation kit), locally against edgy-skills | C: the platform |
 | The flowchart report per run, as part of A and B | A separate customer demo |
 
 ## Review questions 1-4, answered with this evidence
