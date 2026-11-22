@@ -9,6 +9,7 @@ Status: **proposal for review**, 22 Nov 2026. Nothing here is built. Review the 
 | [proposal-b.md](proposal-b.md) | **B. Pipeline runner**: one declarative pipeline, one run ledger, one command, a flowchart report |
 | [proposal-c.md](proposal-c.md) | **C. Platform**: a self-hosted service with API, database, approvals and a live UI |
 | [demand-interviews.md](demand-interviews.md) | **Demand planning**: an interview framework that turns "who is the first outside user" into evidence and the findings into goals |
+| [demand-findings.md](demand-findings.md) | **Findings**: what the first interview showed, the decision it supports and the goals formulated from it |
 
 ## Goal
 
