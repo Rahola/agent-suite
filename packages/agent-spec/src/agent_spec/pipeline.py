@@ -269,6 +269,9 @@ def inline_secrets(data: Any) -> list[str]:
 
 
 _PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+# Every named file is read whole to look for a private key. Pipeline inputs are specs, policies
+# and governance documents; a file larger than this is reported instead of skipped.
+_MAX_SCAN_BYTES = 10 * 1024 * 1024
 
 
 def _referenced_files(pipeline: Pipeline, base_dir: Path) -> list[tuple[str, str]]:
@@ -337,11 +340,15 @@ def check_pipeline(
                 problems.append(f"{field}: {approver.public_key} is not an Ed25519 public key in PEM (make one with `agent-factory keygen`)")
 
     for field, rel in _referenced_files(pipeline, base_dir):
+        target = base_dir / rel
         try:
-            head = (base_dir / rel).read_bytes()[:65536].decode("utf-8", errors="replace")
+            if target.stat().st_size > _MAX_SCAN_BYTES:
+                problems.append(f"{field}: {rel} is larger than {_MAX_SCAN_BYTES // (1024 * 1024)} MiB and cannot be checked for private keys")
+                continue
+            text = target.read_bytes().decode("utf-8", errors="replace")
         except OSError:
             continue
-        if _PRIVATE_KEY.search(head) and not field.startswith("approvers"):
+        if _PRIVATE_KEY.search(text) and not field.startswith("approvers"):
             problems.append(f"{field}: {rel} contains a private key; private keys must never be referenced from a pipeline")
 
     behaviour = pipeline.behaviour()

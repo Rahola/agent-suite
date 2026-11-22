@@ -108,11 +108,12 @@ def _sha256(path: str) -> str:
 def _validate(path: str) -> int:
     """Accepts either kind of file; the ``kind`` field decides."""
     try:
-        kind = (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("kind")
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        kind = raw.get("kind")
     except (OSError, yaml.YAMLError, AttributeError) as exc:
         raise SystemExit(f"error: {path}: {exc}") from exc
     if kind == "Pipeline":
-        return _validate_pipeline(path)
+        return _validate_pipeline(path, raw)
     if kind == "ToolCatalog":
         catalog = _load_catalog(path)
         print(f"ok: tool catalog {catalog.metadata.name}, {len(catalog.tools)} tool(s)")
@@ -137,8 +138,7 @@ def _profile_access(ref: str) -> str | None:
     return profile.access if profile else None
 
 
-def _validate_pipeline(path: str) -> int:
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+def _validate_pipeline(path: str, raw: dict) -> int:
     try:
         pipeline = parse_pipeline(raw)
     except PipelineError as exc:

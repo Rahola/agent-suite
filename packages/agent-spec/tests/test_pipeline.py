@@ -245,3 +245,18 @@ def test_inline_value_of_a_credential_variable(workdir, monkeypatch):
 def test_credential_fields_are_unknown(raw):
     _reject(raw, lambda d: d["stages"][2]["behaviour"].update(api_key="x"), "api_key")
     _reject(raw, lambda d: d["approvers"][0].update(private_key="keys/a.key"), "private_key")
+
+
+def test_a_private_key_deep_in_a_large_document_is_found(workdir):
+    raw = yaml.safe_load((workdir / "pipeline.yaml").read_text())
+    (workdir / "governance").mkdir()
+    (workdir / "governance" / "policy.md").write_text("# AI policy\n" + "Text.\n" * 20000 + PRIVATE)
+    raw["subject"]["sources"] = ["governance/"]
+    assert (workdir / "governance" / "policy.md").stat().st_size > 65536
+    assert any(p.startswith("subject.sources[0]:") and "private key" in p for p in _problems(workdir, raw))
+
+
+def test_a_file_too_large_to_check_is_reported(workdir, monkeypatch):
+    monkeypatch.setattr("agent_spec.pipeline._MAX_SCAN_BYTES", 100)
+    raw = yaml.safe_load((workdir / "pipeline.yaml").read_text())
+    assert any("cannot be checked for private keys" in p for p in _problems(workdir, raw))
