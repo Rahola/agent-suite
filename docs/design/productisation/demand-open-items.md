@@ -32,9 +32,10 @@ Replay fails when the tested artefact changes (proposal A), and the portal shows
 Closes by: a decision on what gate a PR that changes a skill gets (static checks plus a live run within a budget, or static checks plus a visible "evidence stale" result), and G1's target rewritten to match. For example: zero model cost for PRs that do not change a tested artefact; within budget X for those that do.
 Answer (Roope, 22 Nov 2026): Costs are allowed. Replay is used where it is recognised as sufficient; a change to the tested artefact gets a live run. This was the intent. G1 in [demand-findings.md](demand-findings.md) is rewritten to match; the rule for "sufficient" is open as OI-17.
 
-**OI-4. Skill testing does not exist yet, and G1's baseline is unclear.** Status: open. Raised by: Claude (Opus 5.5).
+**OI-4. Skill testing does not exist yet, and G1's baseline is unclear.** Status: open (premise corrected). Raised by: Claude (Opus 5.5).
 G1 depends on the [skill quality testing](../../use-cases.md#testing-the-quality-of-a-skill-collection) use case, which is planned, not built. The baseline "gate run by hand per change" does not match edgy-skills today: it has its own checks (`tools/check.sh`: validator, registry sync, example references, privacy scan) in its own CI.
 Closes by: stating what agent-suite adds on top of `check.sh` (triggering, tasks on models, injection and spoof), and a baseline that names today's checks.
+Correction (Claude, 22 Nov 2026): the premise was wrong. Skill testing exists (`agent-suite skill-test`, and `agent-factory skills` for the catalog page with recorded results); the item was written from an older branch. What stays open is G1's baseline and what agent-suite adds on top of `check.sh`.
 
 **OI-5. A private agent-suite and a public edgy-skills.** Status: decided. Raised by: Claude (Opus 5.5).
 `Rahola/agent-suite` is private, and `Rahola/edgy-skills` is public. As far as known, a workflow in a public repository cannot use an action from a private repository, and a private container image needs registry credentials in the public repository's CI. "Start private" (licence finding) therefore collides with G1.
