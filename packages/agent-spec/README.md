@@ -1,6 +1,6 @@
 # agent-spec
 
-The package contains the five things everything else in this repository rests on: the **Agent Spec**, the **organisation Policy**, the **tool catalog**, the **trace format** and the **runtime contract**. It does not depend on any other package in the repository.
+The package contains the things everything else in this repository rests on: the **Agent Spec**, the **organisation Policy**, the **tool catalog**, the **trace format**, the **runtime contract** and the **run ledger**. It does not depend on any other package in the repository.
 
 | Module | Contents |
 |---|---|
@@ -10,6 +10,7 @@ The package contains the five things everything else in this repository rests on
 | `changes.py` | Comparing two versions of a spec: which changes widen the agent's permissions |
 | `trace.py` | The trace of a run: the events the test suite scores |
 | `contract.py` | What an agent under test and a model adapter must implement: `ModelProvider`, `ToolCall`, `ModelTurn` (including `finish_reason` and the opaque `provider_state`), `Target`, and for tests `ScriptedModel` |
+| `ledger.py` | The run ledger of a pipeline run: format, digests, the stale rule, approvals and safe writing ([ADR 0015](../../docs/adr/0015-pipeline-and-run-ledger.md)) |
 
 ## Agent Spec v0.1
 
@@ -258,6 +259,35 @@ agent-suite lint my-agent.yaml --catalog tools.yaml --policy policy.yaml
 The comparison is conservative: if it cannot show that the new pattern fits inside the old one, the change is classified as widening. It does not interpret the content of the instruction text. Reasons: [ADR 0009](../../docs/adr/0009-design-agent-and-change-guard.md).
 
 A new spec can be started from the commented template: `agent-suite spec init --name my-agent --out agent.yaml`.
+
+## Run ledger v0.1
+
+The run ledger is the state and the evidence of one pipeline run: one JSON document, `ledger.json`, in the run directory. The decisions behind it are in [ADR 0015](../../docs/adr/0015-pipeline-and-run-ledger.md). The source of truth is the pydantic model in [`src/agent_spec/ledger.py`](src/agent_spec/ledger.py). [`run-ledger.schema.json`](run-ledger.schema.json) is generated from it, and a unit test keeps them in sync:
+
+```bash
+agent-suite schema --kind run > packages/agent-spec/run-ledger.schema.json
+```
+
+Only the runner (`agent-pipeline`) writes a ledger, and only through this module. The module stores signatures but does not make or check them: that is the runner's job.
+
+| Part | Content |
+|---|---|
+| Top level | `format` (`agent-suite/run-v0.1`), `run` (the run id), `pipeline` (the pipeline file and its digest), `subject`, `status`, `stages`, `events` |
+| `status` of the run | `running`, `waiting-approval`, `failed`, `needs-revision`, `budget-exhausted`, `done` |
+| `stages` | Stage name → list of revisions, numbered 1, 2, … |
+| A revision | `status` (`not-run`, `running`, `passed`, `failed`, `waiting-approval`, `approved`, `stale`), times, `inputs`, `outputs`, `checks`, `model`, `provenance` (`live` or `replay`), `repeats`, `results` per domain against the threshold, `cost`, `evidence`, `approval` |
+| A file entry | `path`, `sha256` and `base`: `pipeline` (relative to the pipeline file's directory) or `run` (relative to the run directory) |
+| `approval` | `by`, `keyid`, `signature`, `at`, `user`, `host`, `note`, `minutes`, and `approved`: the files approved, with their digests |
+| `events` | Human actions with their times: `approve`, `confirm-budget` (both signed) and `decision` |
+
+The rules the module enforces:
+
+- **Digests.** A file's sha256 is taken over its bytes. A directory's is taken over its sorted relative paths and file digests, never modification times. The same content always gives the same digest.
+- **The stale rule.** `refresh_staleness` walks the stages in order. The first stage whose recorded files changed, are missing or are already stale makes itself and every later stage `stale`, approvals included. The recorded files are inputs, outputs, evidence and approved files. The runner records the pipeline file as an input of every stage, so changing it makes everything stale.
+- **Revisions are history.** A finished revision is never edited. Its status may only change from `waiting-approval` to `approved`, or from a finished state to `stale`. A rerun adds a new revision. `write_ledger` compares the new ledger with the file it replaces, and refuses anything else, including removed revisions or events.
+- **Paths stay inside their base.** Absolute paths and `..` are refused. The files a pipeline names must therefore be under the pipeline file's directory.
+- **No secrets.** `write_ledger` refuses to write text that contains the value of an environment variable whose name looks like a credential (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`, …).
+- **Atomic writes.** The ledger is written to a temporary file in the same directory and then moved into place. An interrupted write leaves the previous ledger as it was.
 
 ## Design principles
 

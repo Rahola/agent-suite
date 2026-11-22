@@ -67,3 +67,10 @@ def test_catalog_export_and_lint(capsys, tmp_path, example_path, repo_root, vari
 
     with pytest.raises(SystemExit, match="lint needs --policy"):
         main(["lint", str(example_path)])
+
+
+def test_schema_prints_the_run_ledger_schema(capsys):
+    assert main(["schema", "--kind", "run"]) == 0
+    schema = json.loads(capsys.readouterr().out)
+    assert schema["title"] == "Run ledger v0.1"
+    assert schema["properties"]["format"]["const"] == "agent-suite/run-v0.1"

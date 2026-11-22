@@ -27,6 +27,7 @@ from agent_spec import (
     default_policy_text,
     effective_thresholds,
     json_schema,
+    ledger_json_schema,
     load_catalog,
     load_policy,
     load_spec,
@@ -412,7 +413,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("spec")
 
     p = sub.add_parser("schema", help="print a JSON Schema")
-    p.add_argument("--kind", choices=["agent", "policy", "catalog"], default="agent")
+    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run"], default="agent")
 
     p = sub.add_parser("lint", help="check a spec against a policy and/or a tool catalog (static, no agent needed)")
     p.add_argument("spec")
@@ -492,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "skill-test":
         return _skill_test(args)
     if args.command == "schema":
-        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema}.get(args.kind, json_schema)
+        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema, "run": ledger_json_schema}.get(args.kind, json_schema)
         print(json.dumps(schema(), indent=2))
         return 0
     if args.command == "spec":
