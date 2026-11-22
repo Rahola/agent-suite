@@ -105,6 +105,7 @@ flowchart BT
 | `agent-providers` | Model adapters: the Claude API, OpenAI-compatible APIs (OpenAI, Mistral, Ollama), the subscription command-line bridge | `agent-spec` |
 | `agent-testsuite` | Deriving tests from the spec, running, scoring, reporting, comparing models | `agent-spec` (and `agent-providers` only in commands that need a model) |
 | `agent-factory` | Bundle, image, release evidence, deployment, farm, registry and portal | `agent-spec`, `agent-testsuite`; the runtime is loaded as an adapter by name |
+| `agent-pipeline` (decided in [ADR 0015](adr/0015-pipeline-and-run-ledger.md), not built yet) | The runner: runs a `pipeline.yaml`, writes and signs the run ledger, records approvals | `agent-spec`, `agent-testsuite`, `agent-factory`; nothing imports it |
 
 `agent-runtime` and `agent-testsuite` do not know each other. They meet only in the contract: the runtime produces a `Target` and a `Trace`, and the test suite consumes them. That is why the test suite can test any agent that fulfils the contract, also over HTTP.
 
