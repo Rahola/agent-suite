@@ -47,17 +47,23 @@ The constraints say "own server, portable to the cloud". A GitHub-hosted runner 
 Closes by: choosing the runner, and a rule for pull requests from forks (for example: static checks only, live runs only after a maintainer's label).
 Answer (Claude, 22 Nov 2026), from the OI-5 decision: in the private phase the gate runs locally on the maintainer's machine. The runner and the fork rule are decided when the repository is opened.
 
-**OI-7. Subscriptions in headless automation.** Status: open. Raised by: Claude (Opus 5.5).
+**OI-7. Subscriptions in headless automation.** Status: answered. Raised by: Claude (Opus 5.5).
 The findings prefer the user's own subscriptions over API tokens. Check that the terms of each subscription (Claude, Mistral) allow non-interactive, automated use from CI before building on it. If they do not, the budget has to be API keys.
 Closes by: checking the current terms per provider and recording the result with its date.
+Answer (Roope, 22 Nov 2026): the maintainer has run both headless himself (Claude Code in print mode, `claude -p`, and Mistral directly) and sees no problem for his own use. Note (Claude): this is the maintainer's own use on his own machine. The terms were not re-checked; check them again before the pipeline runs on someone else's behalf or in shared CI.
 
-**OI-8. The budget envelope is undefined.** Status: open. Raised by: Claude (Opus 5.5).
+**OI-8. The budget envelope is undefined.** Status: decided. Raised by: Claude (Opus 5.5).
 "Declared envelope, enforced deterministically" is a good principle, but it is not yet specified.
 Closes by: answering four questions. What is the unit (EUR per run, per PR or per month)? Who sets it? What happens when it runs out (stop and report, or a cheaper model)? How is subscription use counted when it has no EUR metering?
+Answer (Roope, 22 Nov 2026):
+- **When the budget runs out**, the run stops with an error and an explanation of what ran out and where. The person can then raise the budget, check the credits of the API subscription behind the key, or stop the run there.
+- **Two limits.** If planning decides to use paid API keys, the person is asked to confirm the available budget and the hard limits before the run. The outer limit is the provider's own hard cap (for example, a 10 EUR maximum set in Mistral's console for that key). The pipeline's budget is the inner limit and stops first.
+- **Subscriptions** (Claude Code headless, a Mistral subscription) are not counted in EUR; their own quotas are the limit.
 
-**OI-9. G2 has no measurable baseline.** Status: open. Raised by: Claude (Opus 5.5).
+**OI-9. G2 has no measurable baseline.** Status: answered. Raised by: Claude (Opus 5.5).
 "Several hours hands-on per run" is not a number, so the target "approvals and final review only" cannot be shown to be met.
 Closes by: recording hands-on minutes per stage in the run log of the next run, and a numeric target (for example, at most N minutes per release besides approvals).
+Answer (Roope, 22 Nov 2026): the end-to-end run took about five hours of active work at the machine (from 21:00 to 02:00), following the run and pair-programming with Claude the whole time. This is G2's baseline. A numeric target is still to be set; proposal (Claude): at most 30 minutes of hands-on time per run besides approvals and the final review, measured from the run ledger.
 
 **OI-10. G3 "one ADR per agent decision" is vague.** Status: open. Raised by: Claude (Opus 5.5).
 Closes by: answering three questions. Which decisions need an ADR (model choice, granted tools, a refused request, an accepted risk)? Who writes it (the agent proposes, a person approves)? Where does it live (with the agent, or in `docs/adr/`)?
@@ -78,9 +84,21 @@ Answer (Claude, 22 Nov 2026), from the OI-11 decision: no separate goal for now.
 "Agents that build agents" and "understand agent behaviour deeply" appear in the context, but not in G1-G3.
 Closes by: marking each as a later goal, a non-goal for 6 months, or a measure, so the 6-month scope is explicit.
 
-**OI-14. The modularity concern has no requirement.** Status: open. Raised by: Claude (Opus 5.5).
+**OI-14. The modularity concern has no requirement.** Status: decided. Raised by: Claude (Opus 5.5).
 "The whole package breaks if the process is not split into modular phases" is the interviewee's main worry, but no goal tests it.
 Closes by: a non-functional requirement, for example: each stage can be run alone with file inputs and outputs, and the run ledger is the only coupling between stages.
+Answer (Roope, 22 Nov 2026): at least these must be separable: **demand, plan, build, run**. Planning is one whole, building another, and when the built agent is approved, release is a part of its own. The nine stages can be evaluated against these; finer modularity only where it can be justified.
+
+Proposed mapping (Claude; to be confirmed):
+
+| Module | Stages | Ends with |
+|---|---|---|
+| Demand | 1 Policy from governance (per organisation, reused), 2 Need | approved need |
+| Plan | 3 Spec from need, 4 Static checks | approved spec |
+| Build | 5 Build and gate, 6 Behaviour tests | approved agent |
+| Run | 7 Sign and release, 8 Deploy, 9 Monitor | running, monitored agent |
+
+The requirement: each module can be run on its own from files, and the run ledger is the only thing that ties them together. B's first slice (stages 4-6) crosses the plan/build boundary on purpose, which tests that coupling early.
 
 **OI-15. The interview skill for stages 1-3.** Status: open. Raised by: Claude (Opus 5.5).
 The findings ask for a skill that iterates the need with a person, knows the pipeline and raises contradictions. `agent-spec-from-need` and `policy-from-governance` exist.
