@@ -40,6 +40,7 @@ Closes by: stating what agent-suite adds on top of `check.sh` (triggering, tasks
 `Rahola/agent-suite` is private, and `Rahola/edgy-skills` is public. As far as known, a workflow in a public repository cannot use an action from a private repository, and a private container image needs registry credentials in the public repository's CI. "Start private" (licence finding) therefore collides with G1.
 Closes by: checking GitHub's current rules, then a decision: publish only the CI kit (package or image), run the gate on our own runner triggered from the public repository, or open the kit before the rest.
 Answer (Roope, 22 Nov 2026): agent-suite stays private while it takes shape. Until then it is bound to and tested with a local checkout of edgy-skills on the maintainer's machine, not with the public repository's CI. Later it is opened as a public, licensed repository; the PR gate in `Rahola/edgy-skills` comes then. G1 is split into these two phases.
+Answer (Roope, 22 Nov 2026, later): not public for now, with no date. How the CI part is shared with others is decided later.
 
 **OI-6. Where G1's gate runs.** Status: answered. Raised by: Claude (Opus 5.5).
 The constraints say "own server, portable to the cloud". A GitHub-hosted runner with subscription or API credentials puts a secret outside our control. A self-hosted runner on a public repository runs code from outside pull requests.
@@ -93,10 +94,16 @@ Answer (Claude, 22 Nov 2026): README now cites PR #20. The report file is on the
 
 ## Added after the answers
 
-**OI-17. When is replay sufficient?** Status: open. Raised by: Claude (Opus 5.5).
+**OI-17. When is replay sufficient?** Status: decided. Raised by: Claude (Opus 5.5).
 OI-3 decided that replay is used where it is recognised as sufficient. That needs a rule a command can apply, not a judgement per run.
 Closes by: a rule, for example: replay is sufficient when the digests of the tested artefact (`SKILL.md` and its files, or the spec), the policy and the test cases are unchanged, and the recording's model is still the one the gate names. Anything else gets a live run within the budget (OI-8).
+Answer (Roope, 22 Nov 2026): the proposed rule is the starting point and is kept. Otherwise a live run may use the agreed budget when it is needed. No expiry for recordings for now.
 
 **OI-18. Binding to a local edgy-skills checkout.** Status: open. Raised by: Claude (Opus 5.5).
 In the private phase (OI-5), agent-suite is tested against a local edgy-skills checkout. The skill-testing use case already says agent-suite must not depend on the repository under test.
 Closes by: deciding how the path is given (an argument, or an environment variable such as `EDGY_SKILLS_PATH`) and keeping machine paths out of the repository, as with `~/runtimes/<name>`.
+
+**OI-19. Order: the build pipeline first, then the test part?** Status: open. Raised by: Roope.
+The maintainer is considering starting from the agent build pipeline (B), adding the test part to it after that, and deciding later how the CI part is shared with others. This would reverse "A first" in [demand-findings.md](demand-findings.md).
+Claude (Opus 5.5), 22 Nov 2026: in favour, with one distinction. The pipeline cannot run without its gate: stages 5-6 (build gate, behaviour tests, OI-17's replay rule) belong in B's first slice. What comes after is skill testing for edgy-skills and the CI packaging. Reasons: the biggest pain is hours of hands-on work per run (G2), the run ledger is the base both need, and A's main value (a PR gate for others) waits anyway while the repository is private. A first slice of B could be stages 4-6 run from one `pipeline.yaml` that writes the ledger, on the existing end-to-end example. Risk: B is larger than A.
+Closes by: the maintainer's confirmation, then the decision and goal order in the findings updated (G2 before G1).
