@@ -226,7 +226,8 @@ A run where behaviour failed on revision 1 and passed on revision 2, after a spe
   "events": [
     {"at": "2026-11-23T18:40:00Z", "action": "confirm-budget", "by": "Roope", "keyid": "k-4e1…", "signature": "MEQ…",
      "limit_eur": 5.0, "provider_cap_eur": 10.0},
-    {"at": "2026-11-23T19:05:00Z", "action": "approve", "stage": "static", "revision": 2, "by": "Roope"}
+    {"at": "2026-11-23T19:05:00Z", "action": "approve", "stage": "static", "revision": 2, "by": "Roope",
+     "keyid": "k-4e1…", "signature": "MEU…", "minutes": 10}
   ]
 }
 ```
