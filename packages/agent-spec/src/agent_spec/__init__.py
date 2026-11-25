@@ -30,6 +30,7 @@ from .ledger import (
     load_ledger,
     write_ledger,
 )
+from .pipeline import Pipeline, PipelineError, check_pipeline, load_pipeline, parse_pipeline, pipeline_json_schema
 from .spec import API_VERSION, AgentSpec, ArgConstraint, Budgets, ToolGrant, json_schema, load_spec
 from .trace import Event, Trace
 
@@ -44,5 +45,6 @@ __all__ = [
     "Event", "Trace",
     "LEDGER_FILE", "LEDGER_FORMAT", "STAGE_ORDER", "Approval", "FileDigest", "Ledger", "LedgerError", "Revision",
     "ledger_json_schema", "load_ledger", "write_ledger",
+    "Pipeline", "PipelineError", "check_pipeline", "load_pipeline", "parse_pipeline", "pipeline_json_schema",
     "Message", "ModelProvider", "ModelTurn", "Runner", "ScriptedModel", "Target", "ToolCall", "ToolDescriptor",
 ]
