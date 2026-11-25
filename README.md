@@ -2,7 +2,7 @@
 
 A platform-independent way to **describe**, **test**, **build** and **deploy** AI agents.
 
-The repository is a monorepo of five packages. They rest on one shared contract, and dependencies go in one direction only:
+The repository is a monorepo of six packages. They rest on one shared contract, and dependencies go in one direction only:
 
 | Package | What it is | Depends on | Status |
 |---|---|---|---|
@@ -11,6 +11,7 @@ The repository is a monorepo of five packages. They rest on one shared contract,
 | [agent-providers](packages/agent-providers/README.md) | Model adapters: API key (Claude, OpenAI, Mistral), local Ollama and subscriptions through a command-line bridge | agent-spec | Implemented; see below what has been run for real |
 | [agent-testsuite](packages/agent-testsuite/README.md) | Derives tests from the spec, runs them against an agent and gives fix recommendations; compares models | agent-spec (optionally agent-providers) | Harness tests (2 domains) and model comparison (4 domains) implemented |
 | [agent-factory](packages/agent-factory/README.md) | Builds a tested agent bundle and container image from a spec, signs the release, deploys it and keeps a registry of running agents ([overall plan](factory/README.md)) | agent-spec, agent-testsuite | Implemented; targets Docker Compose, an agent farm behind Cloudflare and Google Cloud Run |
+| [agent-pipeline](packages/agent-pipeline/README.md) | The pipeline runner: runs a `pipeline.yaml` stage by stage and keeps a signed run ledger of the state, evidence and approvals ([ADR 0015](docs/adr/0015-pipeline-and-run-ledger.md)) | agent-spec, agent-testsuite, agent-factory | Started: the `static` stage and `status`; `build`, `behaviour` and approvals to follow |
 
 The test suite does not depend on the reference agent. It tests any agent based on its spec and trace. The boundaries are enforced by a test (`tests/test_architecture.py`), and the reasoning is recorded in [ADR 0003](docs/adr/0003-monorepo-and-package-boundaries.md).
 
@@ -183,6 +184,7 @@ packages/
   agent-providers/        Model adapters, profiles and the agent-providers command
   agent-testsuite/        Runner, domains, reporting and the agent-suite command
   agent-factory/          Bundle, image, signing, deployment, farm and registry; the agent-factory command
+  agent-pipeline/         The pipeline runner and its signed run ledger; the agent-pipeline command
 factory/                  The Agent Factory's overall plan and target platforms
 examples/                 Example spec, policy, tool catalog, tasks, need, governance material, farm file, MCP example and model profiles
 skills/                   Agent skills (a policy from governance documents, a spec from a need) and their registry

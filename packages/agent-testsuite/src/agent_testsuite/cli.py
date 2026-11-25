@@ -127,7 +127,7 @@ def _validate(path: str) -> int:
     return 0
 
 
-def _profile_access(ref: str) -> str | None:
+def profile_access(ref: str) -> str | None:
     """The access (api, subscription, local) of a model reference's profile, or None when it cannot be told."""
     try:
         from agent_providers import load_profiles
@@ -143,7 +143,7 @@ def _validate_pipeline(path: str, raw: dict) -> int:
         pipeline = parse_pipeline(raw)
     except PipelineError as exc:
         raise SystemExit(f"error: {path}: {exc}") from exc
-    problems = check_pipeline(pipeline, Path(path).parent, raw=raw, access_of=_profile_access)
+    problems = check_pipeline(pipeline, Path(path).parent, raw=raw, access_of=profile_access)
     if problems:
         for problem in problems:
             print(f"error: {path}: {problem}", file=sys.stderr)

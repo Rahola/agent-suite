@@ -4,4 +4,5 @@
 -e packages/agent-providers[anthropic]
 -e packages/agent-testsuite
 -e packages/agent-factory[sign]
+-e packages/agent-pipeline
 pytest>=8
