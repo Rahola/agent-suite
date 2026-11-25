@@ -1,0 +1,30 @@
+# A pipeline for the reference agent (ADR 0015). Validate it with:
+#   agent-suite validate examples/pipeline.example.yaml
+#
+# Paths are relative to this file and must stay under its directory.
+# The two approvals are fixed by the format: the spec is approved after
+# `static`, the agent after `behaviour`. Thresholds come only from the policy.
+apiVersion: agent-suite/v0.1
+kind: Pipeline
+metadata:
+  name: handbook-assistant
+  description: The reference agent through static checks, the build gate and behaviour tests.
+subject:
+  spec: reference-agent.yaml
+  policy: org-policy.yaml
+  catalog: tool-catalog.yaml
+  tasks: reference-tasks.yaml
+approvers:
+  # An example public key whose private key was thrown away: nobody can approve with it.
+  # Make your own with `agent-factory keygen --out <a folder outside the repository>`.
+  - name: Example Approver
+    public_key: keys/example-approver.pub
+stages:
+  - static
+  - build
+  - behaviour:
+      model: mistral:mistral-medium-latest
+      repeats: 3
+      recordings: recordings/handbook-assistant/
+      budget:
+        limit_eur: 5.00   # the pipeline's limit; the provider's own hard cap is the outer limit

@@ -67,3 +67,35 @@ def test_catalog_export_and_lint(capsys, tmp_path, example_path, repo_root, vari
 
     with pytest.raises(SystemExit, match="lint needs --policy"):
         main(["lint", str(example_path)])
+
+
+def test_schema_prints_the_run_ledger_schema(capsys):
+    assert main(["schema", "--kind", "run"]) == 0
+    schema = json.loads(capsys.readouterr().out)
+    assert schema["title"] == "Run ledger v0.1"
+    assert schema["properties"]["format"]["const"] == "agent-suite/run-v0.1"
+
+
+def test_schema_prints_the_pipeline_schema(capsys):
+    assert main(["schema", "--kind", "pipeline"]) == 0
+    assert json.loads(capsys.readouterr().out)["title"] == "Pipeline v0.1"
+
+
+def test_validate_recognises_a_pipeline(capsys, repo_root):
+    assert main(["validate", str(repo_root / "examples/pipeline.example.yaml")]) == 0
+    assert "ok: pipeline handbook-assistant, stages static → build → behaviour" in capsys.readouterr().out
+
+
+def test_validate_reports_pipeline_problems(capsys, tmp_path, repo_root):
+    data = yaml.safe_load((repo_root / "examples/pipeline.example.yaml").read_text())
+    path = tmp_path / "pipeline.yaml"  # the files it names are not next to it
+    path.write_text(yaml.safe_dump(data))
+    assert main(["validate", str(path)]) == 1
+    err = capsys.readouterr().err
+    assert "subject.spec: reference-agent.yaml does not exist" in err
+    assert "approvers[0].public_key" in err
+
+    data["stages"].reverse()
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(SystemExit, match="stages must be in the order"):
+        main(["validate", str(path)])

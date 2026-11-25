@@ -32,6 +32,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--adapter", default=DEFAULT_ADAPTER, help="runtime adapter module")
     p.add_argument("--version", default="0.1.0")
     p.add_argument("--force", action="store_true", help="replace an existing bundle directory")
+    p.add_argument("--model", help="also run the behaviour domains on this real model (costs money; needed when the policy sets a behaviour threshold)")
+    p.add_argument("--repeats", type=int, default=3, help="runs per behaviour case with --model (default 3)")
+    p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
+    p.add_argument("--save-answers", help="with --model: write every behaviour run (tool calls and answer) as JSON into this directory")
 
     p = sub.add_parser("catalog", help="write a tool catalog from the tools MCP servers or a Python module offer")
     p.add_argument("--mcp", help="tools config file listing MCP servers")
@@ -125,6 +129,17 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("--out", default="portal/index.html")
     q.add_argument("--title", default="Agents")
 
+    p = sub.add_parser("skills", help="a catalog page of agent skills with their recorded agent-suite results")
+    ssub = p.add_subparsers(dest="skills_command", required=True)
+    q = ssub.add_parser("portal", help="write the static skill catalog page")
+    q.add_argument("--collection", action="append", required=True, metavar="NAME=PATH[,repo=URL][,public]",
+                   help="a skill collection: a directory with registry.yaml; `public` marks a repository readers can clone; repeatable")
+    q.add_argument("--results", help="directory of results written by `agent-suite skill-test`")
+    q.add_argument("--registry", help="agent registry, only to show the number of running agents")
+    q.add_argument("--downloads", help="also package every skill here as <collection>/<id>-<version>.zip and link it from its card")
+    q.add_argument("--out", default="portal/index.html")
+    q.add_argument("--title", default="Agent-suite")
+
     p = sub.add_parser("farm", help="several agents on one host behind a Cloudflare Tunnel and Access")
     fsub = p.add_subparsers(dest="farm_command", required=True)
     q = fsub.add_parser("render", help="write compose, Cloudflare Terraform, systemd timer and portal for a farm file")
@@ -137,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "build":
             manifest = build_bundle(args.spec, args.out, args.policy, args.catalog, args.tasks, args.tools, args.mcp,
-                                    args.adapter, args.version, args.force)
+                                    args.adapter, args.version, args.force, args.model, args.repeats, args.providers, args.save_answers)
             print(describe(manifest))
             print(f"wrote:   {args.out}")
             return 0
@@ -315,6 +330,29 @@ def main(argv: list[str] | None = None) -> int:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(registry.portal(args.registry, args.title), encoding="utf-8")
             print(f"wrote {out}: {len(registry.entries(args.registry))} agent(s)")
+            return 0
+
+        if args.command == "skills":
+            from . import registry
+            from .skills_portal import load_catalog, skills_page
+
+            collections = []
+            for spec_ in args.collection:
+                head, *rest = spec_.split(",")
+                name, sep, path = head.partition("=")
+                extra = [r for r in rest if r != "public" and not r.startswith("repo=")]
+                if not sep or not name or not path or extra:
+                    raise FactoryError(f"--collection {spec_!r}: expected NAME=PATH[,repo=URL][,public]")
+                repo = next((r[5:] for r in rest if r.startswith("repo=")), None)
+                collections.append({"name": name, "path": path, "public": "public" in rest, **({"repo": repo} if repo else {})})
+            out = Path(args.out)
+            downloads = Path(args.downloads) if args.downloads else None
+            catalog = load_catalog(collections, args.results, downloads)
+            agents = len(registry.entries(args.registry)) if args.registry else 0
+            href = os.path.relpath(downloads, out.parent).replace(os.sep, "/") if downloads else "downloads"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(skills_page(catalog, collections, agents, args.title, href), encoding="utf-8")
+            print(f"wrote {out}: {len(catalog)} skill(s), {sum(s['evidence']['state'] == 'passed' for s in catalog)} passed")
             return 0
 
         if args.command == "runtime-dockerfile":

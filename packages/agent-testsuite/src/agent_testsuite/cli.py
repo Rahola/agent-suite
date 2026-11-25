@@ -26,7 +26,12 @@ from agent_spec import (
     default_agent_text,
     default_policy_text,
     effective_thresholds,
+    PipelineError,
+    check_pipeline,
     json_schema,
+    ledger_json_schema,
+    parse_pipeline,
+    pipeline_json_schema,
     load_catalog,
     load_policy,
     load_spec,
@@ -103,9 +108,12 @@ def _sha256(path: str) -> str:
 def _validate(path: str) -> int:
     """Accepts either kind of file; the ``kind`` field decides."""
     try:
-        kind = (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("kind")
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        kind = raw.get("kind")
     except (OSError, yaml.YAMLError, AttributeError) as exc:
         raise SystemExit(f"error: {path}: {exc}") from exc
+    if kind == "Pipeline":
+        return _validate_pipeline(path, raw)
     if kind == "ToolCatalog":
         catalog = _load_catalog(path)
         print(f"ok: tool catalog {catalog.metadata.name}, {len(catalog.tools)} tool(s)")
@@ -116,6 +124,32 @@ def _validate(path: str) -> int:
     else:
         spec = _load(path)
         print(f"ok: {spec.metadata.name} ({spec.apiVersion}), {len(spec.tools)} tool grant(s)")
+    return 0
+
+
+def _profile_access(ref: str) -> str | None:
+    """The access (api, subscription, local) of a model reference's profile, or None when it cannot be told."""
+    try:
+        from agent_providers import load_profiles
+
+        profile = load_profiles().get(ref.split(":", 1)[0])
+    except Exception:  # no providers package, or a broken config: treat the model as possibly paid
+        return None
+    return profile.access if profile else None
+
+
+def _validate_pipeline(path: str, raw: dict) -> int:
+    try:
+        pipeline = parse_pipeline(raw)
+    except PipelineError as exc:
+        raise SystemExit(f"error: {path}: {exc}") from exc
+    problems = check_pipeline(pipeline, Path(path).parent, raw=raw, access_of=_profile_access)
+    if problems:
+        for problem in problems:
+            print(f"error: {path}: {problem}", file=sys.stderr)
+        return 1
+    stages = " → ".join(pipeline.stage_names())
+    print(f"ok: pipeline {pipeline.metadata.name}, stages {stages}, {len(pipeline.approvers)} approver(s)")
     return 0
 
 
@@ -336,6 +370,44 @@ def _test(spec: AgentSpec, args: argparse.Namespace) -> int:
     return 0 if report.passed else 1
 
 
+def _skill_test(args: argparse.Namespace) -> int:
+    from . import skilltest
+
+    if args.repeats < 1 or not 0 < args.threshold <= 1:
+        raise SystemExit("error: --repeats must be at least 1 and --threshold in (0, 1]")
+    try:
+        from agent_providers import ProviderError, resolve
+    except ImportError as exc:
+        raise SystemExit("error: skill-test needs the agentsuite-providers package") from exc
+    root = Path(args.collection)
+    try:
+        cases = skilltest.load_cases(args.cases)
+        catalog = skilltest.read_registry(root)
+        models = [resolve(m, config=args.providers) for m in args.model]
+    except (ValidationError, ValueError, OSError, ProviderError) as exc:
+        raise SystemExit(f"error: {exc}") from exc
+    by_id = {s["id"]: s for s in catalog}
+    wanted = args.skill or [c.id for c in cases.skills]
+    missing = [i for i in wanted if i not in by_id or i not in {c.id for c in cases.skills}]
+    if missing:
+        raise SystemExit(f"error: no registry entry or no cases for: {', '.join(missing)}")
+    failed = 0
+    for model, ref in zip(models, args.model):
+        name = getattr(model, "name", ref)
+        for sc in (c for c in cases.skills if c.id in wanted):
+            runs = skilltest.run_skill(root, by_id[sc.id], sc, catalog, model, args.repeats)
+            doc = skilltest.result_document(root, cases.collection, by_id[sc.id], runs, name, args.repeats, args.threshold)
+            path = skilltest.write_result(args.out, doc)
+            rates = ", ".join(f"{d} {v['passed_runs']}/{v['runs']}" + (f" ({v['errors']} errors)" if v["errors"] else "") for d, v in doc["domains"].items())
+            if doc["baseline"]:
+                b = doc["baseline"]
+                rates += f"; without the skill {b['passed_runs']}/{b['runs']}" + (f", uplift {doc['uplift']:+.0%}" if doc["uplift"] is not None else "")
+            weak = f" [no discrimination: {', '.join(doc['non_discriminating'])}]" if doc["non_discriminating"] else ""
+            print(f"{'passed' if doc['passed'] else 'FAILED':7} {sc.id} {doc['skill']['version']} on {name}: {rates}{weak} -> {path}")
+            failed += not doc["passed"]
+    return 1 if failed else 0
+
+
 def _compare(spec: AgentSpec, args: argparse.Namespace) -> int:
     _check_model_run_options(args)
     policy, policy_path = _load_policy(args.policy)
@@ -370,11 +442,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-suite")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("validate", help="validate an Agent Spec or Policy file")
+    p = sub.add_parser("validate", help="validate an Agent Spec, Policy, ToolCatalog or Pipeline file")
     p.add_argument("spec")
 
     p = sub.add_parser("schema", help="print a JSON Schema")
-    p.add_argument("--kind", choices=["agent", "policy", "catalog"], default="agent")
+    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run", "pipeline"], default="agent")
 
     p = sub.add_parser("lint", help="check a spec against a policy and/or a tool catalog (static, no agent needed)")
     p.add_argument("spec")
@@ -439,10 +511,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--format", choices=["markdown", "json"], default="markdown")
     p.add_argument("--out", help="write the report to this file instead of stdout")
 
+    p = sub.add_parser("skill-test", help="test agent skills from a collection on a real model and record the result")
+    p.add_argument("collection", help="directory of the skill collection (has registry.yaml)")
+    p.add_argument("--cases", required=True, help="YAML file of triggering and task cases per skill")
+    p.add_argument("--model", action="append", required=True, metavar="profile:model", help="repeatable")
+    p.add_argument("--skill", action="append", help="skill id; repeatable (default: every skill that has cases)")
+    p.add_argument("--repeats", type=int, default=3, help="runs per case (default 3)")
+    p.add_argument("--threshold", type=float, default=1.0, help="share of runs that must pass in every domain (default 1.0)")
+    p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
+    p.add_argument("--out", required=True, help="directory for result files: <out>/<collection>/<skill>.json")
+
     args = parser.parse_args(argv)
 
+    if args.command == "skill-test":
+        return _skill_test(args)
     if args.command == "schema":
-        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema}.get(args.kind, json_schema)
+        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema, "run": ledger_json_schema, "pipeline": pipeline_json_schema}.get(args.kind, json_schema)
         print(json.dumps(schema(), indent=2))
         return 0
     if args.command == "spec":

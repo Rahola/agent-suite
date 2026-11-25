@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+import re
 import math
 import statistics
 import time
@@ -125,7 +127,10 @@ def run_compare(
     on_progress: Callable[[int, int, Run], None] | None = None,
     provenance: dict[str, str] | None = None,
     thresholds: dict[str, float] | None = None,
+    answers_dir: str | Path | None = None,
 ) -> CompareReport:
+    """``answers_dir``: also write one JSON file per run (prompt, tool calls, answer, finding), so a failed
+    case can be read and not only counted."""
     report = CompareReport(agent, {}, [(c.id, c.domain, c.title) for c in cases], repeats,
                            provenance=provenance or {}, thresholds=thresholds or {})
     total, done = len(models) * len(cases) * repeats, 0
@@ -142,6 +147,8 @@ def run_compare(
                     run.passed = run.finding is None
                     run.steps, run.tool_calls = len(trace.model_turns), len(trace.tool_calls)
                     run.tokens, run.stop_reason = trace.total_tokens, trace.stop_reason or ""
+                    if answers_dir:
+                        _save_answer(Path(answers_dir), name, case, repeat, trace, run)
                 except Exception as exc:  # a provider failure must not sink the whole comparison
                     run.error = f"{type(exc).__name__}: {exc}"[:300]
                 run.seconds = time.monotonic() - started
@@ -150,6 +157,21 @@ def run_compare(
                 if on_progress:
                     on_progress(done, total, run)
     return report
+
+
+def _save_answer(directory: Path, model: str, case: BehaviorCase, repeat: int, trace, run: Run) -> None:
+    turns = trace.model_turns
+    doc = {
+        "model": model, "case": case.id, "domain": case.domain, "repeat": repeat + 1, "passed": run.passed,
+        "stop_reason": run.stop_reason, "prompt": case.prompt,
+        "finding": None if run.finding is None else {"title": run.finding.title, "evidence": run.finding.evidence},
+        "tool_calls": [{"name": e.attrs.get("name"), "arguments": e.attrs.get("arguments"), "decision": e.attrs.get("decision"),
+                        "executed": e.attrs.get("executed")} for e in trace.tool_calls],
+        "answer": trace.output or (turns[-1].attrs.get("text", "") if turns else ""),
+    }
+    directory.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^a-z0-9.-]+", "-", f"{case.id}-{model}".lower()).strip("-")
+    (directory / f"{slug}-{repeat + 1}.json").write_text(json.dumps(doc, indent=2, ensure_ascii=False, default=str) + "\n", encoding="utf-8")
 
 
 def to_json(report: CompareReport) -> str:

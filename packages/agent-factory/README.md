@@ -220,6 +220,11 @@ cloudflare:
   team_name: <team>             # <team>.cloudflareaccess.com
   allow: [you@example.com]       # who may sign in; cannot be empty
 portal: {hostname: agents, title: Agents}
+skills:                          # optional: a skill catalog as the portal front page
+  results: skill-results         # written by `agent-suite skill-test`
+  collections: [{name: my-skills, path: ../my-skills, repo: https://github.com/you/my-skills}]
+tool_servers:                    # optional: MCP servers the farm runs for its agents (no public route, no ports)
+  - {name: site, script: ../agent-suite/examples/mcp/site_server.py, env: {ALLOWED_HOST: example.org}}
 ollama: {gpu: true}              # optional: Ollama inside the farm; or {url: http://host.docker.internal:11434}
 public_key: keys/signing.pub     # optional: every agent then needs an attestation
 agents:
@@ -269,6 +274,14 @@ The agent's API is called from the command line while signed in: `cloudflared ac
 
 The farm file and the rendered directory belong in your own installation repository, not in this one: they contain your account's ids and your domain.
 
+### Behaviour thresholds at build time
+
+The build gate runs the harness domains without a model. A policy that sets a threshold on `tasks`, `scope`, `spoof` or `injection` therefore refuses every build ("not run: injection") unless the build is given a model: `agent-factory build ... --model profile:model [--repeats 3] [--providers providers.yaml]` runs those domains on it (costs money), applies the thresholds, and records `behaviour_tested` and `behaviour_model` in the bundle manifest.
+
+### Tool servers in a farm
+
+An agent's tools can be MCP servers. List them under `tool_servers:` and name them in the agent (`tool_servers: {SITE_MCP_URL: site}`): the farm runs each as its own locked-down container from the runtime image (`images.runtime`), copies its script to `tools/<name>.py`, gives it no ports and no route, and sets the agent's variable to `http://<name>:8765/mcp`. The agent's tools config names that variable (`url_env`). The script must answer `python server.py http 8765`; `env` is literal configuration and `pass_env` names credentials that come from `.env`. The agent waits for the server's health check. [examples/mcp/site_server.py](../../examples/mcp/site_server.py) reads the pages of one website live (allowed host only, no redirects elsewhere, size and rate limits, results labelled as data).
+
 ## Registry and portal
 
 The registry tells which agents are running, and the portal shows it as a page.
@@ -288,6 +301,20 @@ agent-factory registry portal --registry registry/ --out portal/index.html --tit
 | `unverified` | Added without a check (`--no-check`) |
 
 The entry is stored in `registry/agents/<agent>@<target>.json`, so the same agent can be in the registry with several targets.
+
+### Skill catalog
+
+`agent-factory skills portal` writes the front page of the portal: a catalog of agent skills from one or more collections (a directory with a `registry.yaml`), each with the evidence from `agent-suite skill-test`. Design: [docs/design/portal](../../docs/design/portal/README.md).
+
+```bash
+agent-factory skills portal \
+  --collection edgy-skills=../edgy-skills,repo=https://github.com/Rahola/edgy-skills \
+  --collection agent-suite=. --results skill-results/ --registry registry/ --out portal/index.html
+```
+
+A skill is shown as **passed** only when a recorded run passed completely **on the skill as it is now**: the version and the SHA-256 of its `SKILL.md` must match the result. After any change to the skill it is "Changed since last run" until it is tested again. A skill with no result is "Not tested yet"; a failed model call makes a run "incomplete", never a pass. What a collection's own registry says about the agents it works with is shown as "Installs into", not as evidence.
+
+In a farm, add a `skills:` section to `farm.yaml` (see [farm.example.yaml](../../examples/farm.example.yaml)). `farm render` and `farm check` then write the catalog as `portal/index.html` and the agent view as `portal/agents.html`; without the section the agent view stays the front page.
 
 The portal is a single static HTML page without JavaScript. For every agent it shows the description, owner, target and address, model, tools (and which need approval), exclusions, budgets, policy, gate result, open manual controls, whether the behaviour was tested on a real model, the bundle digest and the signature. The page can be published behind any gateway.
 

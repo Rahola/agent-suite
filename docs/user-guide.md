@@ -28,7 +28,7 @@ You now have three commands:
 
 | Command | What for |
 |---|---|
-| `agent-suite` | Validating and comparing specs, policy and catalog checks, running tests, running on a real model and comparing models |
+| `agent-suite` | Validating specs, policies, catalogs and pipelines, policy and catalog checks, running tests, running on a real model and comparing models |
 | `agent-providers` | Model profiles and the conformance check |
 | `agent-factory` | Building, containerising, signing and deploying agents, the farm and the registry |
 
@@ -648,6 +648,32 @@ agent-suite run my-agent.yaml "task" --target my_package.targets:my_target --mod
 The exact fields of the trace events and a minimal working example: [test suite README](../packages/agent-testsuite/README.md#connecting-your-own-agent).
 
 The easiest way to start is to use the repository's own loop with your own tools. A model to follow is in `packages/agent-runtime/src/agent_runtime/reference.py`.
+
+## 7b. A pipeline and its run ledger
+
+A **pipeline file** (`kind: Pipeline`) declares what one pipeline run works on (the spec, the policy, the tool catalog, the test tasks), which stages to run (`static`, `build`, `behaviour`), the model and budget of the behaviour tests, and who may approve. The decisions behind the format are in [ADR 0015](adr/0015-pipeline-and-run-ledger.md), and a complete example is [`examples/pipeline.example.yaml`](../examples/pipeline.example.yaml).
+
+Validate a pipeline like any other file; every error names its field:
+
+```bash
+agent-suite validate examples/pipeline.example.yaml
+agent-suite schema --kind pipeline      # the JSON Schema of the format
+```
+
+Output: `ok: pipeline handbook-assistant, stages static → build → behaviour, 1 approver(s)`
+
+What the format enforces by design:
+
+- **The two approvals are fixed.** The spec is approved after `static`, the agent after `behaviour`. No field turns an approval off: `skip_approval` is rejected as an unknown field.
+- **Thresholds come only from the policy.** The pipeline file has no threshold or rule field that could override them.
+- **Paths stay under the pipeline file's directory.** Absolute paths and `..` are refused, and every named file must exist there.
+- **No credentials in the file.** Token-like values, private key text and the values of credential environment variables are rejected, and so is any named file that contains a private key. Credentials are referred to by environment variable name in the provider profile.
+- **A paid model needs a budget.** When the model's profile has `access: api`, or its access cannot be told, `behaviour` must declare `budget.limit_eur`. Subscription and local models need none. The provider's own hard cap stays the outer limit.
+- **Approvers are Ed25519 public keys** in PEM, made with `agent-factory keygen` (outside the repository). The example's public key has no private key anywhere, so nobody can approve with it.
+
+Each run writes a **run ledger**, `ledger.json` in the run directory: the state and the evidence of the run. It holds the stages as numbered revisions with the sha256 of their inputs and outputs, the checks, the results against the thresholds, the cost, the signed approvals and every human action as an event. Print the schema of the format (`agent-suite/run-v0.1`) with `agent-suite schema --kind run`. The rules are in the [agent-spec README](../packages/agent-spec/README.md#run-ledger-v01): a finished revision is never edited, one changed input makes its stage and every later stage `stale` (approvals included), paths stay inside their base directory, and the file is written atomically.
+
+The runner that executes a pipeline (`agent-pipeline run`, `approve`, `confirm-budget`) is the next slice ([ADR 0015](adr/0015-pipeline-and-run-ledger.md)); in this version the format, the validation and the ledger library are what exist.
 
 ## 8. Use in CI
 
