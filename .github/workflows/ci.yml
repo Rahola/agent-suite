@@ -70,7 +70,7 @@ jobs:
             --out dist/second-attestation.json
           sed -e 's|# public_key: keys/signing.pub|public_key: '"$RUNNER_TEMP"'/keys/signing.pub|' \
               -e 's|bundle: bundles/handbook|bundle: ../dist/handbook|' \
-              -e 's|    # attestation: ../dist/attestation.json|    attestation: ../dist/attestation.json|' \
+              -e 's|    # attestation: bundles/attestation.json|    attestation: ../dist/attestation.json|' \
               examples/farm.example.yaml > examples/ci-farm.yaml
           cat >> examples/ci-farm.yaml <<'YAML'
             - bundle: ../dist/second
