@@ -71,6 +71,7 @@ class SuiteReport:
     provenance: dict[str, str] = field(default_factory=dict)
     behavior: Any = None  # a CompareReport holding one model's behaviour runs, when a model was given
     behavior_model: str = ""
+    behavior_cost: dict[str, Any] | None = None  # {"input_tokens", "output_tokens", "eur"} of the behaviour runs
 
     @property
     def harness_domains(self) -> list[str]:
@@ -155,6 +156,7 @@ class SuiteReport:
             "results": [asdict(r) for r in self.results],
             "behavior_model": self.behavior_model or None,
             "behavior": self.behavior.to_dict() if self.behavior else None,
+            "behavior_cost": self.behavior_cost,
         }
 
 

@@ -278,6 +278,23 @@ The farm file and the rendered directory belong in your own installation reposit
 
 The build gate runs the harness domains without a model. A policy that sets a threshold on `tasks`, `scope`, `spoof` or `injection` therefore refuses every build ("not run: injection") unless the build is given a model: `agent-factory build ... --model profile:model [--repeats 3] [--providers providers.yaml]` runs those domains on it (costs money), applies the thresholds, and records `behaviour_tested` and `behaviour_model` in the bundle manifest.
 
+With a model, the build can also record, replay and budget the run (ADR 0015 decisions 6 and 7):
+
+```bash
+# live run: record every model turn into recordings/ and write the replay key there
+agent-factory build ... --model profile:model --recordings recordings/
+
+# replay: no model is constructed or called; allowed only when the key matches
+agent-factory build ... --model profile:model --recordings recordings/ --replay-only
+
+# live run with an inner budget in EUR; exit 4 when it runs out
+agent-factory build ... --model profile:model --budget-eur 5.00
+```
+
+- **The replay key** is `recordings/recordings.json`: the sha256 of the spec, the policy and the tasks file, plus the model reference string. The tool catalog and the runtime version are not part of it. `--replay-only` replays only when all four parts match; any mismatch refuses the build and names the part that differs. A replay miss (a turn not in the recordings) is never a pass: the build is refused and says a live run is needed.
+- **The manifest's gate block** records `provenance` (`live` or `replay`) and `cost` (`input_tokens`, `output_tokens`, `eur` or `null`).
+- **The budget** is one limit for the whole behaviour run, all repeats included: after each model turn the token usage the providers already return is turned into EUR with the model's `prices` in its provider profile, and when the total spend reaches `--budget-eur` the run stops with exit 4, saying what ran out, how much was spent and in which case; no bundle is written. Only turns actually sent to the model are metered — a turn served from the recordings costs nothing and is counted separately in `cost.replayed_turns`. A live run on an `access: api` profile with a budget but no price for the model refuses before any model call. Subscription and local profiles record tokens only and are never counted in EUR.
+
 ### Tool servers in a farm
 
 An agent's tools can be MCP servers. List them under `tool_servers:` and name them in the agent (`tool_servers: {SITE_MCP_URL: site}`): the farm runs each as its own locked-down container from the runtime image (`images.runtime`), copies its script to `tools/<name>.py`, gives it no ports and no route, and sets the agent's variable to `http://<name>:8765/mcp`. The agent's tools config names that variable (`url_env`). The script must answer `python server.py http 8765`; `env` is literal configuration and `pass_env` names credentials that come from `.env`. The agent waits for the server's health check. [examples/mcp/site_server.py](../../examples/mcp/site_server.py) reads the pages of one website live (allowed host only, no redirects elsewhere, size and rate limits, results labelled as data).

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from agent_spec import ModelProvider
 
@@ -34,12 +34,22 @@ def ollama_base_url() -> str:
     return host + "/v1"
 
 
+class Price(BaseModel):
+    """EUR per million tokens for one model (ADR 0015 decision 7)."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    input: float = Field(ge=0)  # EUR per million input tokens
+    output: float = Field(ge=0)  # EUR per million output tokens
+
+
 class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["anthropic", "openai-compatible", "cli"]
     access: Literal["api", "local", "subscription"] = "api"  # how it is paid for; shown in reports
     description: str = ""
+    prices: dict[str, Price] = {}  # EUR per million tokens, per model; api profiles only
     default_model: str | None = None
     tiers: dict[Literal["fast", "balanced", "frontier"], str] = {}
     tool_mode: Literal["native", "prompted"] = "native"
@@ -63,6 +73,8 @@ class Profile(BaseModel):
 
     @model_validator(mode="after")
     def _check(self) -> "Profile":
+        if self.access != "api" and self.prices:
+            raise ValueError("prices apply to access: api profiles only; subscription and local models are never counted in EUR")
         if self.kind == "openai-compatible" and not self.base_url:
             raise ValueError("openai-compatible profiles need base_url")
         if self.kind == "cli":
@@ -142,8 +154,8 @@ def load_profiles(path: str | Path | None = None) -> dict[str, Profile]:
         raise ProviderError(f"invalid provider profile: {exc}") from exc
 
 
-def resolve(ref: str, *, tier: str | None = None, config: str | Path | None = None) -> ModelProvider:
-    """Build a model from ``profile:model``, or from ``profile`` alone using the tier or default model."""
+def profile_of(ref: str, *, tier: str | None = None, config: str | Path | None = None) -> tuple[Profile, str]:
+    """The profile and the model behind a ``profile:model`` reference, without constructing a model."""
     profile_name, _, model = ref.partition(":")
     profiles = load_profiles(config)
     profile = profiles.get(profile_name)
@@ -154,7 +166,28 @@ def resolve(ref: str, *, tier: str | None = None, config: str | Path | None = No
         raise ProviderError(
             f"{profile_name!r} has no model for tier {tier!r}; write the reference as {profile_name}:<model>"
         )
-    return build(profile, model, name=f"{profile_name}:{model}")
+    return profile, model
+
+
+def resolve(ref: str, *, tier: str | None = None, config: str | Path | None = None) -> ModelProvider:
+    """Build a model from ``profile:model``, or from ``profile`` alone using the tier or default model."""
+    profile, model = profile_of(ref, tier=tier, config=config)
+    return build(profile, model, name=f"{ref.partition(':')[0]}:{model}")
+
+
+def price_of(profile: Profile, model: str) -> Price | None:
+    """The model's price, or None when the profile has none for it; subscription and local profiles never have one."""
+    if profile.access != "api":
+        return None
+    return profile.prices.get(model)
+
+
+def cost_eur(profile: Profile, model: str, input_tokens: int, output_tokens: int) -> float | None:
+    """EUR for a turn's token usage at the profile's price. None for unpriced, subscription or local profiles."""
+    price = price_of(profile, model)
+    if price is None:
+        return None
+    return (input_tokens * price.input + output_tokens * price.output) / 1_000_000
 
 
 def build(profile: Profile, model: str, name: str = "") -> ModelProvider:

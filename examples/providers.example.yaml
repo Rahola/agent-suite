@@ -15,6 +15,11 @@ profiles:
     default_model: my-model
     params:
       temperature: 0
+    # EUR per million tokens, per model. Needed to count a live run in EUR
+    # (agent-factory build --model --budget-eur). Subscription and local
+    # profiles have no prices and are never counted in EUR.
+    # prices:
+    #   my-model: {input: 0.40, output: 2.00}
 
   # --- API: Claude with explicit settings
   anthropic:

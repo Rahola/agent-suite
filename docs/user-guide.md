@@ -424,6 +424,8 @@ Useful:
 - `--domain tasks` limits the run to one domain.
 - Only compare models that use the same way of tool calling (`native` or `prompted`).
 
+The same behaviour gate also runs at build time, on `agent-factory build … --model profile:model`, with recording, replay and a budget added: `--recordings DIR` records every model turn and writes `DIR/recordings.json` with the replay key (the sha256 of the spec, the policy and the tasks file, plus the model reference); `--replay-only` replays without calling a model and refuses when any key part differs or a turn is missing; `--budget-eur X` stops a live run when the spend reaches X EUR (the model needs a `prices` entry in its provider profile; exit code 4). The bundle manifest's gate block records the provenance (`live`/`replay`) and the cost. Details: [agent-factory README](../packages/agent-factory/README.md#behaviour-thresholds-at-build-time).
+
 A closer description of the domains, the tasks file and the limitations: [test suite README](../packages/agent-testsuite/README.md#comparing-models).
 
 ## 5c. The agent as a container
