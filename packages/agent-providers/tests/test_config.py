@@ -99,3 +99,44 @@ def test_config_file_still_wins_over_ollama_host(tmp_path, monkeypatch):
     monkeypatch.setenv("OLLAMA_HOST", "ollama:11434")
     (tmp_path / "providers.yaml").write_text("profiles:\n  ollama:\n    base_url: http://other:1/v1\n")
     assert load_profiles()["ollama"].base_url == "http://other:1/v1"
+
+
+def test_prices_load_and_profile_of_resolves_without_building(tmp_path):
+    from agent_providers import cost_eur, price_of, profile_of
+
+    (tmp_path / "providers.yaml").write_text(
+        "profiles:\n  gw:\n    kind: openai-compatible\n    base_url: https://llm.example.com/v1\n"
+        "    default_model: my-model\n"
+        "    prices:\n      my-model: {input: 0.40, output: 2.00}\n      other: {input: 1, output: 3}\n"
+    )
+    profile, model = profile_of("gw", config=tmp_path / "providers.yaml")
+    assert (profile.access, model) == ("api", "my-model")
+    assert price_of(profile, "my-model") == price_of(profile, "my-model")
+    assert (price_of(profile, "my-model").input, price_of(profile, "my-model").output) == (0.40, 2.00)
+    assert price_of(profile, "unknown-model") is None
+    assert cost_eur(profile, "my-model", 1_000_000, 500_000) == pytest.approx(0.40 + 2.00 * 0.5)
+    assert cost_eur(profile, "unknown-model", 10, 10) is None
+
+
+def test_cost_is_none_for_subscription_and_local():
+    from agent_providers import cost_eur, load_profiles, price_of
+
+    profiles = load_profiles()
+    assert price_of(profiles["claude-cli"], "sonnet") is None  # subscription: never counted in EUR
+    assert price_of(profiles["ollama"], "llama3.2") is None  # local
+    assert cost_eur(profiles["claude-cli"], "sonnet", 1_000_000, 1_000_000) is None
+    assert cost_eur(profiles["ollama"], "llama3.2", 1_000_000, 1_000_000) is None
+
+
+@pytest.mark.parametrize("body, message", [
+    ("profiles:\n  x:\n    kind: openai-compatible\n    base_url: https://x/v1\n    prices:\n      m: {input: -1, output: 2}\n", "greater than or equal to 0"),
+    ("profiles:\n  x:\n    kind: openai-compatible\n    base_url: https://x/v1\n    prices:\n      m: {input: 1}\n", "output"),
+    ("profiles:\n  x:\n    kind: openai-compatible\n    base_url: https://x/v1\n    prices:\n      m: {input: 1, output: 2, bogus: 3}\n", "bogus"),
+    ("profiles:\n  x:\n    kind: openai-compatible\n    base_url: https://x/v1\n    prices:\n      m: five\n", "prices"),
+    ("profiles:\n  x:\n    kind: openai-compatible\n    base_url: https://x/v1\n    access: subscription\n    prices:\n      m: {input: 1, output: 2}\n", "access: api"),
+    ("profiles:\n  x:\n    kind: openai-compatible\n    base_url: https://x/v1\n    access: local\n    prices:\n      m: {input: 1, output: 2}\n", "access: api"),
+])
+def test_invalid_prices(tmp_path, body, message):
+    (tmp_path / "providers.yaml").write_text(body)
+    with pytest.raises(ProviderError, match=message):
+        load_profiles()

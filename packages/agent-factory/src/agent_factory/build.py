@@ -39,6 +39,24 @@ class FactoryError(RuntimeError):
         self.report = report
 
 
+class BudgetExhausted(FactoryError):
+    """The behaviour run on a model reached its EUR budget. No bundle is written.
+
+    Carries the spend (``input_tokens``, ``output_tokens``, ``eur``), the ``budget_eur`` and the
+    ``case_id`` that was running when the budget ran out (ADR 0015 decision 7).
+    """
+
+    def __init__(self, message: str, *, input_tokens: int = 0, output_tokens: int = 0, eur: float | None = None,
+                 budget_eur: float | None = None, case_id: str | None = None,
+                 details: list[str] | None = None, report: Any = None):
+        super().__init__(message, details, report=report)
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
+        self.eur = eur
+        self.budget_eur = budget_eur
+        self.case_id = case_id
+
+
 def load_adapter(name: str = DEFAULT_ADAPTER):
     try:
         return importlib.import_module(name)
@@ -61,6 +79,9 @@ def build_bundle(
     repeats: int = 3,
     providers: str | None = None,
     answers_dir: str | None = None,
+    recordings: str | Path | None = None,
+    replay_only: bool = False,
+    budget_eur: float | None = None,
 ) -> dict[str, Any]:
     out = Path(out)
     if out.exists() and any(out.iterdir()) and not force:
@@ -106,17 +127,42 @@ def build_bundle(
         provenance["policy_sha256"] = file_sha256(policy_path)
     report = run_suite(spec, target, None, policy, provenance)
     if model:  # behaviour domains on a real model: costs money, so only when asked for
-        from agent_testsuite.gate import run_behaviour
+        from agent_testsuite.gate import RECORDINGS_FILE, BudgetExhausted as BehaviourBudgetExhausted
+        from agent_testsuite.gate import key_mismatches, load_replay_key, replay_key, run_behaviour, save_replay_key
+        from agent_testsuite.recording import ReplayMiss
 
         if tasks_path:
             provenance["tasks_sha256"] = file_sha256(tasks_path)
+        if replay_only and not recordings:
+            raise FactoryError("replay-only needs a recordings directory (--recordings DIR)")
+        if replay_only:
+            # ADR 0015 decision 6: replay is allowed only when all four key parts match; no model is constructed.
+            recorded = load_replay_key(recordings)
+            current = replay_key(spec_path, policy_path, tasks_path, model)
+            if recorded is None:
+                raise FactoryError(f"no recordings in {recordings} (no {RECORDINGS_FILE}): a live run with --recordings is needed",
+                                   report=report)
+            mismatches = key_mismatches(recorded, current)
+            if mismatches:
+                raise FactoryError("replay refused, " + "; ".join(mismatches) + "; a live run is needed", report=report)
+        elif recordings:
+            save_replay_key(recordings, replay_key(spec_path, policy_path, tasks_path, model))
         try:
             run_behaviour(report, spec, target, model, str(tasks_path) if tasks_path else None, repeats, providers,
                           lambda done, total, run: print(f"[{done}/{total}] {run.case_id} #{run.repeat + 1}: "
                                                          f"{'error' if run.error else 'pass' if run.passed else 'FAIL'}", file=sys.stderr),
-                          answers_dir)
+                          answers_dir, recordings=recordings, replay_only=replay_only, budget_eur=budget_eur)
+        except ReplayMiss as exc:  # a turn not in the recordings is never a pass
+            raise FactoryError(f"replay miss: {exc}; a live run is needed", report=report) from exc
+        except BehaviourBudgetExhausted as exc:
+            raise BudgetExhausted(
+                f"the budget ran out in case {exc.case_id or '?'}: {exc.eur:.6f} EUR of the {exc.budget_eur:.2f} EUR budget spent "
+                f"({exc.input_tokens} input + {exc.output_tokens} output tokens); no bundle was written",
+                input_tokens=exc.input_tokens, output_tokens=exc.output_tokens, eur=exc.eur,
+                budget_eur=exc.budget_eur, case_id=exc.case_id, report=report,
+            ) from exc
         except Exception as exc:  # provider or case errors must refuse the build, not crash it
-            raise FactoryError(f"the behaviour run failed: {exc}") from exc
+            raise FactoryError(f"the behaviour run failed: {exc}", report=report) from exc
     if not report.passed:
         details = [f"{v.rule_id} {v.spec_path}: {v.message}" for v in (report.policy.violations if report.policy else [])]
         details += [f"not run: {d}" for d in report.domains_not_run]
@@ -149,6 +195,8 @@ def build_bundle(
             "manual_controls": [m["rule_id"] for m in (report.policy.manual if report.policy else [])],
             "behaviour_tested": bool(report.behavior),
             "behaviour_model": report.behavior_model if report.behavior else None,
+            # ADR 0015 decisions 6 and 7: how the behaviour results were obtained, and what they cost.
+            **({"provenance": report.provenance.get("behaviour"), "cost": report.behavior_cost} if report.behavior else {}),
         },
     }
     return write_manifest(out, meta)
@@ -167,7 +215,13 @@ def describe(manifest: dict[str, Any]) -> str:
         lines.append(f"manual:  {len(gate['manual_controls'])} control(s) still need a person: {', '.join(gate['manual_controls'])}")
     if not gate["behaviour_tested"]:
         lines.append("note:    behaviour (tasks, scope, spoof, injection) has not been tested on a real model")
+    else:
+        cost = gate.get("cost") or {}
+        eur = cost.get("eur")
+        lines.append(f"model:   {gate['behaviour_model']} ({gate.get('provenance')}), "
+                     f"{cost.get('input_tokens', 0)} input + {cost.get('output_tokens', 0)} output tokens"
+                     + (f", {eur:.6f} EUR" if eur is not None else ""))
     return "\n".join(lines)
 
 
-__all__ = ["FactoryError", "build_bundle", "describe", "load_adapter", "asdict", "json"]
+__all__ = ["BudgetExhausted", "FactoryError", "build_bundle", "describe", "load_adapter", "asdict", "json"]

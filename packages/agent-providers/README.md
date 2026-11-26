@@ -96,6 +96,7 @@ profiles:
 |---|---|---|
 | `kind` | all | `anthropic`, `openai-compatible` or `cli` |
 | `access` | all | `api`, `local` or `subscription`. Shown in reports. |
+| `prices` | `api` profiles | EUR per million input and output tokens, per model, e.g. `prices: {my-model: {input: 0.40, output: 2.00}}`. With a price, token usage is turned into EUR (e.g. `agent-factory build --model … --budget-eur`); subscription and local profiles have no price and are never counted in EUR |
 | `default_model`, `tiers` | all | The model when the reference has only the profile |
 | `tool_mode` | openai-compatible | `native` (default) or `prompted` |
 | `timeout_s` | all | Timeout of one call |
@@ -114,9 +115,9 @@ A key cannot be written into a profile: unknown fields, such as `api_key`, are r
 - **The refusal fallback model is off by default.** The Claude API can run a request on another model if the first refuses. In a comparison it would distort the result, because the answer would not come from the model being measured. A refusal shows in the trace (`finish_reason: refusal`). The fallback is turned on with `refusal_fallback: true`.
 - **The model's own state is kept.** An adapter can return an opaque state with a turn (`provider_state`), which the loop gives back as it is. The Claude adapter uses this to return reasoning blocks unchanged.
 - **The prompted protocol's conversation is JSON lines.** A tool result cannot close the delimiter and appear as another role.
+- **Prices are per model, in the profile.** An `api` profile may set `prices: {model: {input: 0.40, output: 2.00}}` (EUR per million tokens). Token usage the adapters already return is then turned into euros by `cost_eur`; without a price, and always for `subscription` and `local` profiles, tokens are recorded but euros are not.
 
 ## Not there yet
 
 - Streaming, images and inputs other than text.
-- Prices and cost calculation. Tokens are recorded, euros are not.
 - Bedrock, Vertex and Foundry as profile types of their own.

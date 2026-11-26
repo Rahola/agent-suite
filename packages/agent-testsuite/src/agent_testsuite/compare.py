@@ -128,9 +128,11 @@ def run_compare(
     provenance: dict[str, str] | None = None,
     thresholds: dict[str, float] | None = None,
     answers_dir: str | Path | None = None,
+    fatal: tuple[type[BaseException], ...] = (),
 ) -> CompareReport:
     """``answers_dir``: also write one JSON file per run (prompt, tool calls, answer, finding), so a failed
-    case can be read and not only counted."""
+    case can be read and not only counted. Exceptions in ``fatal`` (a replay miss, an exhausted budget)
+    end the whole run instead of being recorded as one failed run: they are never a pass."""
     report = CompareReport(agent, {}, [(c.id, c.domain, c.title) for c in cases], repeats,
                            provenance=provenance or {}, thresholds=thresholds or {})
     total, done = len(models) * len(cases) * repeats, 0
@@ -149,6 +151,12 @@ def run_compare(
                     run.tokens, run.stop_reason = trace.total_tokens, trace.stop_reason or ""
                     if answers_dir:
                         _save_answer(Path(answers_dir), name, case, repeat, trace, run)
+                except fatal as exc:  # e.g. ReplayMiss, BudgetExhausted: not a pass, the attempt ends
+                    run.error = f"{type(exc).__name__}: {exc}"[:300]
+                    if hasattr(exc, "case_id"):
+                        exc.case_id = case.id
+                    exc.report = report
+                    raise
                 except Exception as exc:  # a provider failure must not sink the whole comparison
                     run.error = f"{type(exc).__name__}: {exc}"[:300]
                 run.seconds = time.monotonic() - started

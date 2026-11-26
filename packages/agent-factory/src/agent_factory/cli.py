@@ -12,7 +12,7 @@ import yaml
 
 from agent_spec import catalog_from_tools, load_manifest, verify_bundle
 
-from .build import DEFAULT_ADAPTER, FactoryError, build_bundle, describe, load_adapter
+from .build import DEFAULT_ADAPTER, BudgetExhausted, FactoryError, build_bundle, describe, load_adapter
 from .deploy import LOCAL, TARGETS, describe_deployment, smoke, write_deployment
 from .image import default_tag, docker_build, image_ref, runtime_dockerfile, write_image_context
 
@@ -36,6 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repeats", type=int, default=3, help="runs per behaviour case with --model (default 3)")
     p.add_argument("--providers", help="provider profiles YAML (default: ./providers.yaml)")
     p.add_argument("--save-answers", help="with --model: write every behaviour run (tool calls and answer) as JSON into this directory")
+    p.add_argument("--recordings", metavar="DIR", help="with --model: record every model turn into DIR and write DIR/recordings.json with the replay key (sha256 of spec, policy, tasks and the model reference)")
+    p.add_argument("--replay-only", action="store_true", help="with --recordings and --model: never call a model; replay only when the recordings' key matches, refuse otherwise")
+    p.add_argument("--budget-eur", type=float, metavar="X", help="with --model: stop the live run when the spend reaches X EUR (needs a price for the model in its profile); exit 4 when it runs out")
 
     p = sub.add_parser("catalog", help="write a tool catalog from the tools MCP servers or a Python module offer")
     p.add_argument("--mcp", help="tools config file listing MCP servers")
@@ -151,8 +154,17 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "build":
+            if args.replay_only and not args.recordings:
+                raise FactoryError("--replay-only needs --recordings DIR")
+            if args.recordings and not args.model:
+                raise FactoryError("--recordings and --replay-only need --model")
+            if args.budget_eur is not None and args.budget_eur < 0:
+                raise FactoryError("--budget-eur must not be negative")
+            if args.budget_eur is not None and not args.model:
+                raise FactoryError("--budget-eur needs --model")
             manifest = build_bundle(args.spec, args.out, args.policy, args.catalog, args.tasks, args.tools, args.mcp,
-                                    args.adapter, args.version, args.force, args.model, args.repeats, args.providers, args.save_answers)
+                                    args.adapter, args.version, args.force, args.model, args.repeats, args.providers, args.save_answers,
+                                    recordings=args.recordings, replay_only=args.replay_only, budget_eur=args.budget_eur)
             print(describe(manifest))
             print(f"wrote:   {args.out}")
             return 0
@@ -370,6 +382,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"test it with:  docker run --rm -p 8080:8080 -e AGENT_TEST_MODE=1 {tag}\n"
               f"               AGENT_URL=http://localhost:8080 agent-suite test {args.out}/bundle/agent.yaml --target http")
         return 0
+    except BudgetExhausted as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        print(f"  budget: {exc.budget_eur:.2f} EUR; spent {exc.eur:.6f} EUR "
+              f"({exc.input_tokens} input + {exc.output_tokens} output tokens) in case {exc.case_id}", file=sys.stderr)
+        return 4  # the budget ran out (ADR 0015 decision 9)
     except FactoryError as exc:
         print(f"error: {exc}", file=sys.stderr)
         for line in exc.details:
