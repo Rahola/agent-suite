@@ -279,6 +279,18 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
     code, run_status = EXIT_DONE, None
     for stage in pipeline.stage_names():
         latest = None if stage in interrupted else ledger.latest(stage)
+        if stage == "behaviour" and behaviour.stopped_by_budget(latest):
+            limit = pipeline.behaviour().budget.limit_eur if pipeline.behaviour().budget else None
+            if limit is not None and approvals.valid_confirmation(ledger, limit) is not None:
+                # A newer confirmation is a person's consent to spend up to the same limit once more; the limit itself
+                # changes only with the pipeline file. Turns already recorded are replayed, not paid for again.
+                lines.append(f"behaviour: revision {latest.revision} ran out of budget; a newer budget confirmation allows another live run")
+                latest = None
+            else:
+                lines.append(f"behaviour: revision {latest.revision} ran out of budget ({latest.note}); "
+                             "a new budget confirmation allows another live run at the same limit")
+                code, run_status = EXIT_BUDGET, "budget-exhausted"
+                break
         if latest is not None and latest.status != "stale":
             if latest.status == "approved":
                 lines.append(f"{stage}: revision {latest.revision} approved by {latest.approval.by}")
@@ -292,6 +304,8 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
             else:
                 lines.append(f"{stage}: revision {latest.revision} failed with these inputs; not run again until an input changes")
                 code = EXIT_FAILED
+                if stage == "behaviour":
+                    run_status = "needs-revision"  # ADR 0015 decision 5: the spec is revised and approved again
             break
         if stage not in IMPLEMENTED:
             lines.append(f"{stage}: this version of the runner cannot run it yet ({COMING.get(stage, 'a later issue')})")

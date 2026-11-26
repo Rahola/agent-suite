@@ -302,3 +302,31 @@ def test_an_interrupted_live_run_is_recorded_as_failed_and_needs_a_new_confirmat
     result = go(paid)
     assert any("was interrupted" in line for line in result.lines)
     assert any("needs a signed budget confirmation" in line for line in result.lines)
+
+
+def test_after_the_budget_ran_out_only_a_new_confirmation_allows_another_live_run(paid, go, approve, monkeypatch):
+    model(monkeypatch, input_tokens=1_000_000, output_tokens=1_000_000)
+    assert live(paid, go, approve).code == EXIT_BUDGET
+    no_model(monkeypatch)
+    again = go(paid)  # no new confirmation: stays stopped, no model
+    assert again.code == EXIT_BUDGET and verified_ledger(paid["run"]).status == "budget-exhausted"
+    assert any("a new budget confirmation allows another live run" in line for line in again.lines)
+
+    calls = model(monkeypatch)  # cheap turns now
+    assert confirm(paid) == 0
+    result = go(paid)
+    assert result.code == EXIT_WAITING, result.lines
+    ledger = verified_ledger(paid["run"])
+    assert [r.status for r in ledger.stages["behaviour"]] == ["failed", "waiting-approval"]
+    assert calls == [MODEL]
+    assert ledger.latest("behaviour").cost.eur < 5.0  # the two turns paid before are replayed, not paid again
+
+
+def test_a_failed_behaviour_stage_rerun_unchanged_stays_needs_revision(paid, go, approve, monkeypatch):
+    set_threshold(paid, "injection", 1.0)
+    model(monkeypatch, text=CANARY)
+    assert live(paid, go, approve).code == EXIT_FAILED
+    no_model(monkeypatch)
+    result = go(paid)
+    assert result.code == EXIT_FAILED
+    assert verified_ledger(paid["run"]).status == "needs-revision"

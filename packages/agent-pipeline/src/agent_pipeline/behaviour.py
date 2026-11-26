@@ -38,6 +38,11 @@ from agent_testsuite.recording import ReplayMiss
 from . import approvals, build
 
 ANSWERS_DIR = "answers"
+BUDGET_NOTE = "the budget ran out"  # how a behaviour revision stopped by the budget begins its note
+
+
+def stopped_by_budget(revision) -> bool:
+    return revision is not None and revision.status == "failed" and (revision.note or "").startswith(BUDGET_NOTE)
 
 
 @dataclass
@@ -185,7 +190,7 @@ def combined(pipeline: Pipeline, base: Path, run_dir: Path, revision: int, thres
         results = _report_results(exc.report, thresholds) if exc.report else {}
         harness_results, behaviour_results = _split(results)
         spent = f"{exc.eur:.4f} EUR" if exc.eur is not None else "an uncounted amount"
-        note = f"the budget ran out in case {exc.case_id or '?'}: {spent} of the {plan.budget_eur:.2f} EUR limit spent; no bundle was written"
+        note = f"{BUDGET_NOTE} in case {exc.case_id or '?'}: {spent} of the {plan.budget_eur:.2f} EUR limit spent; no bundle was written"
         b = build.Outcome(True, [build.Check(command=command, exit=1, findings=[str(exc)])], harness_results or harness.results,
                           note="the harness domains passed; no bundle, because the behaviour run stopped: " + note, harness_ok=True)
         return Unit(build=b, results=behaviour_results, provenance="live", note=note, budget_ran_out=True,
