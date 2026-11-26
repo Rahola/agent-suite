@@ -78,10 +78,10 @@ The steps:
    - a signed budget confirmation newer than the last live run (`agent-pipeline confirm-budget`), otherwise exit 3.
 
    Subscription and local models need none of these. They record tokens only.
-4. **The budget is enforced across the whole run, all repeats together.** When the spend reaches the limit, the run stops after recording that turn: the overshoot is at most one turn. The ledger records the spend and the case, and the run ends `budget-exhausted` with exit 4. No bundle is written.
+4. **The budget is enforced across the whole run, all repeats together.** When the spend reaches the limit, the run stops after recording that turn: the overshoot is at most one turn. The ledger records the spend and the case, and the run ends `budget-exhausted` with exit 4. No bundle is written. Running again stays at exit 4 until a listed approver signs a new confirmation of the same limit. The next live run then replays the turns already recorded and pays only for the rest. Raising the limit means changing the pipeline file, which makes every stage stale.
 5. **Outcomes.**
    - Passing behaviour domains: `behaviour` is `waiting-approval` for the agent approval, and the bundle is in `bundle/r<n>/`.
-   - A failing behaviour domain: `behaviour` is `failed`, the ledger names the domain, its pass rate and its threshold, the saved answers are kept, and the run is `needs-revision`. The spec is revised outside the runner and approved again (decision 5). Nothing loosens a threshold or a budget.
+   - A failing behaviour domain: `behaviour` is `failed`, the ledger names the domain, its pass rate and its threshold, the saved answers are kept, and the run is `needs-revision` (also on a later run with unchanged inputs). The spec is revised outside the runner and approved again (decision 5). Nothing loosens a threshold or a budget.
    - Behaviour domains the policy sets no threshold for are reported, but not gated.
 
 **Budget confirmation.** `confirm-budget` confirms exactly the pipeline's `budget.limit_eur`: it cannot raise or lower it, because that changes only with the pipeline file. It also records the hard cap the person says they have set at the provider, which is the outer limit. Like an approval, it is signed with a listed approver's key, written to `approvals/budget-<time>.json`, and verified and recorded as an event by the next `run`. Each live run needs its own confirmation, an interrupted one included.

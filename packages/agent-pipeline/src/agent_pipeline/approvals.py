@@ -224,13 +224,16 @@ def confirm_budget(ledger: Ledger, pipeline: Pipeline, base: Path, run_dir: Path
     if provider_cap_eur <= 0:
         raise ApprovalError("--provider-cap-eur must be the positive hard cap set at the provider")
     _, private = _listed_key(pipeline, base, by, key_path)
-    at = (now or datetime.now(timezone.utc)).replace(microsecond=0)
+    # Full precision: whether it is newer than the last live run's start is decided on this time.
+    at = now or datetime.now(timezone.utc)
     unsigned = Event(at=at, action="confirm-budget", by=by, keyid="-", signature="-", stage="behaviour",
                      limit_eur=limit_eur, provider_cap_eur=provider_cap_eur, note=note, minutes=minutes)
     envelope = sign_envelope(budget_payload(ledger.run, unsigned), PAYLOAD_TYPE, private)
-    target = run_dir / APPROVALS_DIR / f"{BUDGET_PREFIX}{at:%Y%m%dT%H%M%SZ}.json"
-    if target.exists():
-        raise ApprovalError(f"{target} exists; wait a second and confirm again")
+    stem = f"{BUDGET_PREFIX}{at:%Y%m%dT%H%M%SZ}"
+    target, n = run_dir / APPROVALS_DIR / f"{stem}.json", 1
+    while target.exists():  # two confirmations within one second
+        n += 1
+        target = run_dir / APPROVALS_DIR / f"{stem}-{n}.json"
     _write_atomic(target, (json.dumps(envelope, indent=2) + "\n").encode("utf-8"))
     return target
 
