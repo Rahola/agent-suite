@@ -8,6 +8,7 @@ from pathlib import Path
 
 from agent_spec.ledger import STAGE_ORDER, Ledger, Revision
 
+from .approvals import describe_pending
 from .runner import check_name
 from .signing import PUBLIC_KEY_FILE, SIGNATURE_FILE, verified_ledger
 
@@ -30,6 +31,19 @@ def _why(stage: str, rev: Revision | None) -> str:
     return rev.note or ""
 
 
+G2_TARGET_MINUTES = 30  # hands-on work per run besides the approvals and the final review (ADR 0015 decision 11)
+
+
+def _waiting(ledger: Ledger) -> timedelta:
+    """Time revisions spent waiting for a person: from finishing to being approved."""
+    total = timedelta()
+    for revs in ledger.stages.values():
+        for r in revs:
+            if r.approval and r.finished:
+                total += max(r.approval.at - r.finished, timedelta())
+    return total
+
+
 def _times(ledger: Ledger) -> list[str]:
     revisions = [r for revs in ledger.stages.values() for r in revs]
     started = [r.started for r in revisions if r.started]
@@ -37,10 +51,21 @@ def _times(ledger: Ledger) -> list[str]:
     lines = []
     if started and finished:
         wall: timedelta = max(finished) - min(started)
-        lines.append(f"wall time {wall}")
+        lines.append(f"wall time {wall}, of which waiting for a person {_waiting(ledger)}")
     minutes = sum(e.minutes or 0 for e in ledger.events)
-    lines.append(f"hands-on minutes reported: {minutes} ({len(ledger.events)} recorded human action(s))")
+    verdict = "within" if minutes <= G2_TARGET_MINUTES else "over"
+    lines.append(f"hands-on minutes reported: {minutes} of the {G2_TARGET_MINUTES}-minute target ({verdict}; "
+                 f"{len(ledger.events)} recorded human action(s))")
     return lines
+
+
+def _events(ledger: Ledger) -> list[str]:
+    out = []
+    for e in ledger.events:
+        what = f"{e.action} {e.stage} revision {e.revision}" if e.stage else e.action
+        extra = "".join([f", {e.minutes} min" if e.minutes is not None else "", f": {e.note}" if e.note else ""])
+        out.append(f"  {e.at:%Y-%m-%d %H:%M} UTC  {what} by {e.by} (key {e.keyid}){extra}")
+    return out
 
 
 def render(ledger: Ledger, keyid: str, key_source: str) -> str:
@@ -55,7 +80,10 @@ def render(ledger: Ledger, keyid: str, key_source: str) -> str:
     for stage in names:
         rev = ledger.latest(stage)
         out.append(f"{stage:<10} {rev.revision if rev else '-':>3}  {rev.status if rev else 'not-run':<17} {_why(stage, rev)}".rstrip())
+    if ledger.events:
+        out += ["", "human actions:", *_events(ledger)]
     out += ["", *_times(ledger)]
+    out += ["", "identity in v0.1 is a name and a key file: a verified approval shows that a listed approver's key signed it, not who held the key"]
     return "\n".join(out)
 
 
@@ -65,8 +93,10 @@ def status(run_dir: str | Path, public_key: str | Path | None = None, as_json: b
     envelope = json.loads((run_dir / SIGNATURE_FILE).read_text(encoding="utf-8"))
     keyid = (envelope.get("signatures") or [{}])[0].get("keyid", "?")
     source = f"the key you gave, {public_key}" if public_key else f"{PUBLIC_KEY_FILE} in the run directory; give --public-key to check against a key you trust"
+    pending = describe_pending(run_dir, ledger)
     if as_json:
         data = ledger.model_dump(mode="json", exclude_none=True)
         return json.dumps({"signature": {"verified": True, "keyid": keyid, "key": str(public_key) if public_key else PUBLIC_KEY_FILE},
-                           "ledger": data}, indent=2, ensure_ascii=False)
-    return render(ledger, keyid, source)
+                           "pending_approvals": pending, "ledger": data}, indent=2, ensure_ascii=False)
+    text = render(ledger, keyid, source)
+    return text + ("\n\npending approvals:\n" + "\n".join(f"  {p}" for p in pending) if pending else "")

@@ -1,4 +1,4 @@
-"""Command line: ``agent-pipeline run | status`` (ADR 0015 decision 9).
+"""Command line: ``agent-pipeline run | status | approve`` (ADR 0015 decision 9).
 
 Exit codes: 0 done, 1 a stage failed, 2 wrong use or an input error (including a ledger
 signature that does not verify), 3 waiting for a person, 4 the budget ran out.
@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from agent_spec.ledger import LedgerError
 
-from .runner import EXIT_USAGE, run
-from .signing import SignatureError
+from . import approvals
+from .approvals import ApprovalError
+from .runner import EXIT_USAGE, UsageError, load, run
+from .signing import SignatureError, check_key_location, verified_ledger
 from .status import status
 
 
@@ -31,7 +34,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--public-key", help="verify against this public key (default: ledger.pub in the run directory)")
     p.add_argument("--json", action="store_true", help="print the verified ledger as JSON")
 
+    p = sub.add_parser("approve", help="sign an approval of the spec or the agent; the next run records it")
+    p.add_argument("run_dir", help="the run's directory")
+    p.add_argument("--stage", required=True, choices=sorted(approvals.APPROVAL_STAGES),
+                   help="spec: after the static checks; agent: after the behaviour tests")
+    p.add_argument("--by", required=True, help="your name exactly as listed under approvers in the pipeline file")
+    p.add_argument("--key", required=True, help="your Ed25519 private key (agent-factory keygen); must be outside any repository")
+    p.add_argument("--note", help="why you approve, or what you checked")
+    p.add_argument("--minutes", type=int, help="hands-on minutes you spent since the previous human action (G2)")
+    p.add_argument("--pipeline", help="the pipeline file (default: the one the last run used)")
+
     args = parser.parse_args(argv)
+    if args.command == "approve":
+        return _approve(args)
     if args.command == "run":
         result = run(args.pipeline, args.run_dir, args.signing_key)
         stream = sys.stderr if result.code == EXIT_USAGE else sys.stdout
@@ -42,6 +57,32 @@ def main(argv: list[str] | None = None) -> int:
     except (SignatureError, LedgerError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
+    return 0
+
+
+def _approve(args) -> int:
+    run_dir = Path(args.run_dir)
+    try:
+        if args.minutes is not None and args.minutes < 0:
+            raise ApprovalError("--minutes cannot be negative")
+        ledger = verified_ledger(run_dir)
+        pipeline_path = Path(args.pipeline) if args.pipeline else approvals.pipeline_pointer(run_dir)
+        if pipeline_path is None:
+            raise ApprovalError(f"{run_dir} does not say which pipeline it ran; give --pipeline")
+        approvals.check_pipeline_digest(ledger, pipeline_path)
+        pipeline = load(pipeline_path)
+        key = Path(args.key)
+        if not key.is_file():
+            raise ApprovalError(f"the key {key} does not exist")
+        check_key_location(key, pipeline_path.parent, Path.cwd())
+        written = approvals.create(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), args.stage,
+                                   args.by, key, note=args.note, minutes=args.minutes)
+    except (ApprovalError, SignatureError, LedgerError, UsageError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    stage = approvals.APPROVAL_STAGES[args.stage]
+    print(f"approval of the {args.stage} ({stage} revision {ledger.latest(stage).revision}) signed by {args.by}: {written}")
+    print("it is verified and recorded in the ledger on the next `agent-pipeline run`")
     return 0
 
 

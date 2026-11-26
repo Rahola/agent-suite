@@ -155,6 +155,7 @@ The ledger is signed already in v0.1, with two kinds of key. Both are Ed25519 ke
   - It proves that the ledger has not changed since the pipeline key signed it, and that each approval was made with the key of a listed approver.
   - It does not prove who held a key, and it does not protect against someone who holds both the pipeline key and an approver key on the same machine.
   - Changing the `approvers` list changes the pipeline file's digest, so every stage and approval becomes stale (decision 4).
+- **How an approval reaches the ledger** (decided with #27). `approve` and `confirm-budget` hold only the approver's key, while `ledger.json` is signed only with the pipeline key. So they do not write the ledger. They write the signed record to `approvals/<stage>-r<n>.json` in the run directory, and the next `run` verifies it against `approvers`, records it in the ledger and signs the ledger. An approval made before a change to what it approves is never recorded. The approvers' public key files are inputs of `static`, so replacing one lapses the approvals like a changed `approvers` list does.
 - **Later.** v0.2 can turn the ledger into an append-only event log with a hash chain (decision 3). The release stage (7) should refuse a ledger whose signatures do not verify.
 
 ### 11. Measuring G2

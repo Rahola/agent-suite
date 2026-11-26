@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import shutil
-from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -11,8 +10,7 @@ import pytest
 from agent_factory.attest import keygen
 from agent_pipeline import static
 from agent_pipeline.runner import run
-from agent_pipeline.signing import LedgerSigner
-from agent_spec.ledger import Approval, digest, record_approval
+from agent_pipeline.cli import main
 
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
 FILES = ["pipeline.example.yaml", "reference-agent.yaml", "org-policy.yaml", "tool-catalog.yaml",
@@ -27,7 +25,11 @@ def work(tmp_path):
         (src / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(EXAMPLES / name, src / name)
     key, pub = keygen(tmp_path / "keys")
-    return {"pipeline": src / "pipeline.example.yaml", "src": src, "run": tmp_path / "run", "key": key, "pub": pub}
+    # The example's approver key has no private half; the copy gets one whose private key the tests hold.
+    approver_key, approver_pub = keygen(tmp_path / "approver")
+    shutil.copyfile(approver_pub, src / "keys/example-approver.pub")
+    return {"pipeline": src / "pipeline.example.yaml", "src": src, "run": tmp_path / "run", "key": key, "pub": pub,
+            "approver": "Example Approver", "approver_key": approver_key}
 
 
 def _go(work, **kw):
@@ -50,17 +52,13 @@ def _counting():
     return calls, checks
 
 
-def _approve(work) -> None:
-    """Stand-in for `agent-pipeline approve` (#27): record an approval and re-sign the ledger."""
-    signer = LedgerSigner(work["key"])
-    ledger = signer.open(work["run"])
-    approval = Approval(by="Example Approver", keyid="ed25519:test", signature="test", at=datetime.now(timezone.utc),
-                        approved=[digest("reference-agent.yaml", work["src"])])
-    record_approval(ledger, "static", approval)
-    ledger.status = "running"
-    signer.save(ledger, work["run"])
-
-
+def _approve(work, stage: str = "spec", **kw) -> int:
+    """`agent-pipeline approve` as the listed test approver. The next run records it."""
+    args = ["approve", str(work["run"]), "--stage", stage, "--by", kw.pop("by", work["approver"]),
+            "--key", str(kw.pop("key", work["approver_key"]))]
+    for name, value in kw.items():
+        args += [f"--{name}", str(value)]
+    return main(args)
 
 
 @pytest.fixture
