@@ -27,11 +27,16 @@ DEFAULT_ADAPTER = "agent_runtime.adapter"
 
 
 class FactoryError(RuntimeError):
-    """The build was refused. ``details`` lists what has to be fixed."""
+    """The build was refused. ``details`` lists what has to be fixed.
 
-    def __init__(self, message: str, details: list[str] | None = None):
+    When the gate itself failed, ``report`` is the gate's report, so a caller can say which
+    domain fell below which threshold.
+    """
+
+    def __init__(self, message: str, details: list[str] | None = None, report: Any = None):
         super().__init__(message)
         self.details = details or []
+        self.report = report
 
 
 def load_adapter(name: str = DEFAULT_ADAPTER):
@@ -116,7 +121,7 @@ def build_bundle(
         details = [f"{v.rule_id} {v.spec_path}: {v.message}" for v in (report.policy.violations if report.policy else [])]
         details += [f"not run: {d}" for d in report.domains_not_run]
         details += [f"{r.id}: {r.finding.title}" for r in report.findings]
-        raise FactoryError("the agent did not pass its gate", details)
+        raise FactoryError("the agent did not pass its gate", details, report=report)
 
     if out.exists():
         shutil.rmtree(out)
