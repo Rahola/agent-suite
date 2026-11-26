@@ -17,15 +17,10 @@ jobs:
       - run: pytest -q
       - name: Quality gate on the reference agent
         run: agent-suite test examples/reference-agent.yaml --policy examples/org-policy.yaml
-      - name: Pipeline static stage on the example (stops waiting for the spec approval, exit 3)
-        run: |
-          agent-factory keygen --out "$RUNNER_TEMP/pipeline-key"
-          set +e
-          agent-pipeline run examples/pipeline.example.yaml --run-dir "$RUNNER_TEMP/run" --signing-key "$RUNNER_TEMP/pipeline-key/signing.key"
-          code=$?
-          set -e
-          test "$code" -eq 3
-          agent-pipeline status "$RUNNER_TEMP/run" --public-key "$RUNNER_TEMP/pipeline-key/signing.pub"
+      - name: Pipeline stages 4-6 end to end, replay only, no model call (issue #28)
+        # Throwaway keys and a marked test approver are made inside the run; nothing is committed.
+        # Replays examples/recordings/handbook-assistant/ when committed, else synthetic recordings.
+        run: python tools/pipeline_e2e.py
 
   container:
     runs-on: ubuntu-latest
