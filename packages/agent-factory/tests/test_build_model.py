@@ -83,6 +83,7 @@ def test_record_then_replay_without_a_model(tmp_path, paths, policy_file, monkey
     live_gate = load_manifest(live)["gate"]
     assert live_gate["provenance"] == "live" and live_gate["behaviour_model"] == MODEL_REF
     assert live_gate["cost"]["eur"] is not None and live_gate["cost"]["input_tokens"] > 0
+    assert live_gate["cost"]["replayed_turns"] == 0
 
     no_model(monkeypatch)  # replay must not construct or call a model
     replayed = tmp_path / "replayed"
@@ -91,9 +92,23 @@ def test_record_then_replay_without_a_model(tmp_path, paths, policy_file, monkey
     capsys.readouterr()
     replay_gate = load_manifest(replayed)["gate"]
     assert replay_gate["provenance"] == "replay"
-    assert replay_gate["cost"]["eur"] is None  # a replay spends nothing now
-    assert replay_gate["cost"]["input_tokens"] == live_gate["cost"]["input_tokens"]
+    # a replay calls no model: nothing is metered, the turns served from disk are counted separately
+    assert replay_gate["cost"] == {"input_tokens": 0, "output_tokens": 0, "eur": None, "replayed_turns": 8}
     assert replay_gate["domains"] == live_gate["domains"]
+
+
+def test_a_second_live_run_meters_only_new_calls(tmp_path, paths, policy_file, monkeypatch, capsys):
+    """Turns already in the recordings are served from disk: they cost nothing and are not metered."""
+    providers = providers_file(tmp_path)
+    recordings = tmp_path / "recordings"
+    scripted_model(monkeypatch)
+    extra = ["--model", MODEL_REF, "--repeats", "1", "--providers", providers, "--recordings", str(recordings)]
+    assert main(build_args(paths, policy_file, tmp_path / "b1", *extra)) == 0
+    assert main(build_args(paths, policy_file, tmp_path / "b2", *extra)) == 0
+    capsys.readouterr()
+    gate = load_manifest(tmp_path / "b2")["gate"]
+    assert gate["provenance"] == "live"
+    assert gate["cost"] == {"input_tokens": 0, "output_tokens": 0, "eur": 0.0, "replayed_turns": 8}
 
 
 @pytest.mark.parametrize("part", ["spec", "policy", "tasks", "model"])
@@ -159,6 +174,21 @@ def test_budget_exhaustion_stops_the_run_with_spend_and_case(tmp_path, paths, po
     assert exc.eur == pytest.approx(3.6) and exc.budget_eur == 2.0
     assert (exc.input_tokens, exc.output_tokens) == (1_200_000, 1_200_000)
     assert exc.case_id and exc.report is not None and exc.report.behavior_cost["eur"] == pytest.approx(3.6)
+    assert not out.exists()
+
+
+def test_budget_covers_all_repeats_not_one(tmp_path, paths, policy_file, monkeypatch):
+    """One repeat alone stays under the budget, the two together do not: the spend is shared (review finding 1)."""
+    providers = providers_file(tmp_path)  # 1 EUR/M input, 2 EUR/M output; one turn = 0.3 EUR
+    scripted_model(monkeypatch, input_tokens=100_000, output_tokens=100_000)
+    out = tmp_path / "out"
+    with pytest.raises(BudgetExhausted) as excinfo:  # 8 cases x 2 repeats x 0.3 EUR = 4.8 EUR > 4.0
+        build_bundle(paths["spec"], out, policy_path=policy_file, catalog_path=paths["catalog"],
+                     tasks_path=paths["tasks"], model=MODEL_REF, repeats=2, providers=providers, budget_eur=4.0)
+    exc = excinfo.value
+    assert exc.eur == pytest.approx(4.2)  # stopped on the 14th turn, in the second repeat
+    assert (exc.input_tokens, exc.output_tokens) == (1_400_000, 1_400_000)
+    assert exc.case_id and exc.report is not None
     assert not out.exists()
 
 

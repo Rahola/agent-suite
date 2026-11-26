@@ -73,51 +73,60 @@ class BudgetExhausted(RuntimeError):
         self.report: Any = None
 
 
-class MeteredModel:
-    """Serves turns from ``inner`` and counts their tokens; with a priced profile also the EUR spend.
+class Spend:
+    """One shared spend accumulator for a whole behaviour run, all repeats included.
 
-    When the spend reaches ``budget_eur`` the run stops with ``BudgetExhausted``: the overshoot is at
-    most one model turn (ADR 0015 decision 7).
+    Only real model calls are metered: with recordings, a turn served from disk never reaches
+    ``add``. When the total reaches ``budget_eur`` the run stops with ``BudgetExhausted``; the
+    overshoot is at most one model turn (ADR 0015 decision 7).
     """
 
-    def __init__(self, inner, profile, model_name: str, budget_eur: float | None, name: str):
-        self.inner = inner
+    def __init__(self, profile, model_name: str, budget_eur: float | None):
+        from agent_providers.config import price_of
+
         self.profile = profile
         self.model_name = model_name
         self.budget_eur = budget_eur
-        self.name = name
-        self.tool_mode = getattr(inner, "tool_mode", "native")
         self.input_tokens = 0
         self.output_tokens = 0
-        self.eur: float | None = None
+        self.eur: float | None = 0.0 if (profile is not None and price_of(profile, model_name) is not None) else None
 
-    def complete(self, system: str, messages: list, tools: list[dict]):
+    def add(self, turn) -> None:
         from agent_providers.config import cost_eur
 
-        turn = self.inner.complete(system, messages, tools)
         self.input_tokens += turn.input_tokens
         self.output_tokens += turn.output_tokens
-        if self.profile is not None:
-            cost = cost_eur(self.profile, self.model_name, turn.input_tokens, turn.output_tokens)
-            if cost is not None:
-                self.eur = (self.eur or 0.0) + cost
-                if self.budget_eur is not None and self.eur >= self.budget_eur:
-                    raise BudgetExhausted(
-                        f"the budget ran out: {self.eur:.6f} EUR spent of the {self.budget_eur:.2f} EUR budget "
-                        f"({self.input_tokens} input + {self.output_tokens} output tokens)",
-                        input_tokens=self.input_tokens, output_tokens=self.output_tokens,
-                        eur=self.eur, budget_eur=self.budget_eur,
-                    )
+        cost = cost_eur(self.profile, self.model_name, turn.input_tokens, turn.output_tokens) if self.profile else None
+        if cost is not None:
+            self.eur = (self.eur or 0.0) + cost
+            if self.budget_eur is not None and self.eur >= self.budget_eur:
+                raise BudgetExhausted(
+                    f"the budget ran out: {self.eur:.6f} EUR spent of the {self.budget_eur:.2f} EUR budget "
+                    f"({self.input_tokens} input + {self.output_tokens} output tokens)",
+                    input_tokens=self.input_tokens, output_tokens=self.output_tokens,
+                    eur=self.eur, budget_eur=self.budget_eur,
+                )
+
+    def totals(self, replayed_turns: int | None = None) -> dict[str, Any]:
+        cost: dict[str, Any] = {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens, "eur": self.eur}
+        if replayed_turns is not None:
+            cost["replayed_turns"] = replayed_turns
+        return cost
+
+
+class MeteredModel:
+    """Serves turns from ``inner`` and adds each real call's usage to the shared ``spend``."""
+
+    def __init__(self, inner, spend: Spend, name: str):
+        self.inner = inner
+        self.spend = spend
+        self.name = name
+        self.tool_mode = getattr(inner, "tool_mode", "native")
+
+    def complete(self, system: str, messages: list, tools: list[dict]):
+        turn = self.inner.complete(system, messages, tools)
+        self.spend.add(turn)
         return turn
-
-
-def _totals(meters: list[MeteredModel]) -> dict[str, Any]:
-    eur = [m.eur for m in meters if m.eur is not None]
-    return {
-        "input_tokens": sum(m.input_tokens for m in meters),
-        "output_tokens": sum(m.output_tokens for m in meters),
-        "eur": sum(eur) if eur else None,
-    }
 
 
 def run_behaviour(
@@ -172,15 +181,24 @@ def run_behaviour(
         name = getattr(inner, "name", model_ref)
     print(f"behaviour: {len(cases)} case(s) x {repeats} repeat(s) = {len(cases) * repeats} agent runs on {name}"
           + (" (replay, no model called)" if replay_only else ""), file=sys.stderr)
-    meters: list[MeteredModel] = []
+    spend = Spend(None if replay_only else profile, model_name, None if replay_only else budget_eur)
+    recorders: list[RecordingModel] = []
 
     def factory(i: int):
-        m = inner
-        if recordings:
-            m = RecordingModel(m, recordings, name, i, replay_only)
-        meter = MeteredModel(m, None if replay_only else profile, model_name, None if replay_only else budget_eur, name)
-        meters.append(meter)
-        return meter
+        if replay_only:  # no model is constructed; a miss raises ReplayMiss before anything is metered
+            recorder = RecordingModel(None, recordings, name, i, replay_only=True)
+            recorders.append(recorder)
+            return recorder
+        m = MeteredModel(inner, spend, name)
+        if recordings:  # outermost: a turn served from the recordings is not a real call and is not metered
+            recorder = RecordingModel(m, recordings, name, i, replay_only=False)
+            recorders.append(recorder)
+            return recorder
+        return m
+
+    def cost() -> dict[str, Any]:
+        replayed = sum(r.hits for r in recorders) if recorders else None
+        return spend.totals(replayed)
 
     try:
         report.behavior = run_compare(spec.metadata.name, target, {name: factory}, cases, repeats, on_progress,
@@ -188,10 +206,10 @@ def run_behaviour(
     except (ReplayMiss, BudgetExhausted) as exc:
         report.behavior = exc.report
         report.behavior_model = name
-        report.behavior_cost = _totals(meters)
+        report.behavior_cost = cost()
         report.provenance["behaviour"] = "replay" if replay_only else "live"
         raise
     report.behavior_model = name
-    report.behavior_cost = _totals(meters)
+    report.behavior_cost = cost()
     report.provenance["behaviour"] = "replay" if replay_only else "live"
     return len(cases) * repeats

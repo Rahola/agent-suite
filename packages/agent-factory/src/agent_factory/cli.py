@@ -384,7 +384,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     except BudgetExhausted as exc:
         print(f"error: {exc}", file=sys.stderr)
-        print(f"  budget: {exc.budget_eur:.2f} EUR; spent {exc.eur:.6f} EUR "
+        spent = f"{exc.eur:.6f} EUR" if exc.eur is not None else "an uncounted amount"
+        budget = f"{exc.budget_eur:.2f} EUR" if exc.budget_eur is not None else "the budget"
+        print(f"  budget: {budget}; spent {spent} "
               f"({exc.input_tokens} input + {exc.output_tokens} output tokens) in case {exc.case_id}", file=sys.stderr)
         return 4  # the budget ran out (ADR 0015 decision 9)
     except FactoryError as exc:

@@ -153,10 +153,13 @@ def build_bundle(
                                                          f"{'error' if run.error else 'pass' if run.passed else 'FAIL'}", file=sys.stderr),
                           answers_dir, recordings=recordings, replay_only=replay_only, budget_eur=budget_eur)
         except ReplayMiss as exc:  # a turn not in the recordings is never a pass
-            raise FactoryError(f"replay miss: {exc}; a live run is needed", report=report) from exc
+            case = getattr(exc, "case_id", None)
+            raise FactoryError(f"replay miss in case {case or '?'}: {exc}; a live run is needed", report=report) from exc
         except BehaviourBudgetExhausted as exc:
+            spent = f"{exc.eur:.6f} EUR" if exc.eur is not None else "an uncounted amount"
+            budget = f"{exc.budget_eur:.2f} EUR" if exc.budget_eur is not None else "the budget"
             raise BudgetExhausted(
-                f"the budget ran out in case {exc.case_id or '?'}: {exc.eur:.6f} EUR of the {exc.budget_eur:.2f} EUR budget spent "
+                f"the budget ran out in case {exc.case_id or '?'}: {spent} of {budget} spent "
                 f"({exc.input_tokens} input + {exc.output_tokens} output tokens); no bundle was written",
                 input_tokens=exc.input_tokens, output_tokens=exc.output_tokens, eur=exc.eur,
                 budget_eur=exc.budget_eur, case_id=exc.case_id, report=report,

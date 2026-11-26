@@ -153,8 +153,7 @@ def run_compare(
                         _save_answer(Path(answers_dir), name, case, repeat, trace, run)
                 except fatal as exc:  # e.g. ReplayMiss, BudgetExhausted: not a pass, the attempt ends
                     run.error = f"{type(exc).__name__}: {exc}"[:300]
-                    if hasattr(exc, "case_id"):
-                        exc.case_id = case.id
+                    exc.case_id = case.id  # which case was running, for the ledger
                     exc.report = report
                     raise
                 except Exception as exc:  # a provider failure must not sink the whole comparison
