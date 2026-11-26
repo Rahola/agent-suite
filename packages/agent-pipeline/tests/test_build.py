@@ -189,3 +189,19 @@ def test_changed_build_input_makes_build_stale(work, go, approve, field):
         assert result.code == EXIT_DONE and [r.status for r in ledger.stages["build"]] == ["stale", "passed"]
     else:  # the catalog is a static input: the spec needs approving again before the build
         assert result.code == EXIT_WAITING and ledger.stages["static"][0].status == "stale"
+
+
+def test_unexpected_build_error_is_a_failed_stage_on_the_record(work, go, approve):
+    without_behaviour(work)
+    approved(work, go, approve)
+
+    def crashing(**kwargs):
+        raise RuntimeError("harness crashed")
+
+    result = go(work, build_fn=crashing)
+    assert result.code == EXIT_FAILED, result.lines
+    ledger = verified_ledger(work["run"])
+    rev = ledger.latest("build")
+    assert rev.status == "failed" and ledger.status == "failed" and rev.outputs == []
+    assert "RuntimeError: harness crashed" in rev.note
+    assert any("RuntimeError: harness crashed" in f for f in rev.checks[0].findings)

@@ -30,9 +30,12 @@ BUNDLE_DIR = "bundle"
 BuildFn = Callable[..., dict[str, Any]]
 
 
-def not_yet(pipeline: Pipeline, base: Path) -> str | None:
-    """Why this version cannot run the stage at all (exit 2, nothing recorded), or None."""
-    if "behaviour" in pipeline.stage_names() and behaviour_thresholds(pipeline, base):
+def not_yet(pipeline: Pipeline, thresholds: dict[str, float]) -> str | None:
+    """Why this version cannot run the stage at all (exit 2, nothing recorded), or None.
+
+    ``thresholds`` are the effective thresholds (see ``thresholds``).
+    """
+    if "behaviour" in pipeline.stage_names() and any(d in BEHAVIOR_DOMAINS for d in thresholds):
         return ("the policy sets a behaviour threshold, so build and behaviour run as one `build --model` call "
                 "(ADR 0015 decision 12); the runner adds that with #26")
     return None
@@ -64,9 +67,9 @@ def inputs(pipeline: Pipeline) -> list[str]:
     return [f for f in (s.spec, s.policy, s.catalog, s.tasks, s.mcp) if f]
 
 
-def behaviour_thresholds(pipeline: Pipeline, base: Path) -> dict[str, float]:
-    spec, policy = load_spec(base / pipeline.subject.spec), load_policy(base / pipeline.subject.policy)
-    return {d: t for d, t in effective_thresholds(spec, policy).items() if d in BEHAVIOR_DOMAINS}
+def thresholds(pipeline: Pipeline, base: Path) -> dict[str, float]:
+    """The effective thresholds: the policy's, raised where the spec raises them. Loaded once per run."""
+    return effective_thresholds(load_spec(base / pipeline.subject.spec), load_policy(base / pipeline.subject.policy))
 
 
 def _command(pipeline: Pipeline, out: str) -> str:
@@ -98,8 +101,12 @@ def _below(report: Any, results: dict[str, DomainResult]) -> list[str]:
     return lines
 
 
-def run_build(pipeline: Pipeline, base: Path, run_dir: Path, out: Path, build_fn: BuildFn = build_bundle) -> Outcome:
-    """Build the bundle into ``out`` (inside ``run_dir``) and say what to record."""
+def run_build(pipeline: Pipeline, base: Path, run_dir: Path, out: Path, thresholds: dict[str, float],
+              build_fn: BuildFn = build_bundle) -> Outcome:
+    """Build the bundle into ``out`` (inside ``run_dir``) and say what to record.
+
+    ``thresholds`` only label the recorded results; the gate itself reads them from the policy file.
+    """
     s = pipeline.subject
     rel_out = out.relative_to(run_dir).as_posix()
     command = _command(pipeline, rel_out)
@@ -123,9 +130,12 @@ def run_build(pipeline: Pipeline, base: Path, run_dir: Path, out: Path, build_fn
         findings = [str(exc), *below, *(d for d in exc.details if not d.startswith("not run: "))]
         return Outcome(False, [Check(command=command, exit=1, findings=findings)], results,
                        note="the gate failed: " + "; ".join(below or exc.details or [str(exc)]))
+    except Exception as exc:  # an unexpected error in the build is a failed stage on the record, not a lost one
+        error = f"{type(exc).__name__}: {exc}"
+        return Outcome(False, [Check(command=command, exit=1, findings=[f"the build stopped with an unexpected error: {error}"])],
+                       note=f"the build stopped with an unexpected error: {error}")
 
     gate = manifest["gate"]
-    thresholds = effective_thresholds(load_spec(base / s.spec), load_policy(base / s.policy))
     results = {d: DomainResult(passed=v["passed"], runs=v["runs"], threshold=thresholds.get(d, DEFAULT_THRESHOLD))
                for d, v in gate["domains"].items()}
     manual = gate.get("manual_controls") or []

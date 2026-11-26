@@ -45,7 +45,7 @@ The factory's stage 1, `agent-factory build`, called through its library API wit
   - the open manual controls;
   - the input digests.
 - **The thresholds are the policy's.** The spec may only raise them. The runner passes the policy file and nothing that could change a threshold.
-- **On a failed gate** the stage is `failed`, no bundle is kept, nothing after it runs, and the note names each domain that fell below its threshold, or that the policy requires and did not run.
+- **On a failed gate** the stage is `failed`, no bundle is kept, nothing after it runs, and the note names each domain that fell below its threshold, or that the policy requires and did not run. An unexpected error in the build is recorded the same way, as a failed check with the error, and the ledger is still signed.
 - **Behaviour thresholds (ADR 0015 decision 12).**
   - When the policy sets a threshold for a behaviour domain and the pipeline has no `behaviour` stage, the build fails: that domain did not run.
   - When the pipeline has a `behaviour` stage, `build` and `behaviour` are one `build --model` call. That comes with #26; until then the runner stops with exit 2 and records nothing.

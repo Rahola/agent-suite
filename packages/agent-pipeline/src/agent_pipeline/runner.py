@@ -128,13 +128,13 @@ def _run_static(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledg
 
 
 def _run_build(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledger, run_dir: Path,
-               signer: LedgerSigner, build_fn: build.BuildFn) -> tuple[str, list[str]]:
+               signer: LedgerSigner, thresholds: dict[str, float], build_fn: build.BuildFn) -> tuple[str, list[str]]:
     inputs = [digest(rel, base) for rel in (pipeline_file, *build.inputs(pipeline))]
     revision = start_revision(ledger, "build", inputs)
     signer.save(ledger, run_dir)  # the running revision is recorded before the build runs
 
     out = run_dir / build.BUNDLE_DIR / f"r{revision.revision}"
-    outcome = build.run_build(pipeline, base, run_dir, out, build_fn)
+    outcome = build.run_build(pipeline, base, run_dir, out, thresholds, build_fn)
     outputs = [digest(out.relative_to(run_dir).as_posix(), run_dir, base="run")] if outcome.passed else []
     status = "passed" if outcome.passed else "failed"
     finish_revision(ledger, "build", status, checks=outcome.checks, results=outcome.results, outputs=outputs, note=outcome.note)
@@ -203,18 +203,16 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
             code = EXIT_USAGE
             break
         if stage == "build":
-            refused = build.precondition(ledger)
-            if refused:
-                lines.append(f"build: refused to start: {refused}")
-                code = EXIT_WAITING  # the spec needs a person's (new) approval first
-                break
-            missing = build.not_yet(pipeline, base)
+            # The format puts static before build, and the loop stops at static unless it is approved.
+            assert build.precondition(ledger) is None, build.precondition(ledger)
+            thresholds = build.thresholds(pipeline, base)
+            missing = build.not_yet(pipeline, thresholds)
             if missing:
                 lines.append(f"build: this version of the runner cannot run it yet: {missing}")
                 code = EXIT_USAGE
                 break
             status, stage_lines = _run_build(pipeline, base, pipeline_path.name, ledger, run_dir, signer,
-                                             build_fn or build.build_bundle)
+                                             thresholds, build_fn or build.build_bundle)
         else:
             status, stage_lines = _run_static(pipeline, base, pipeline_path.name, ledger, run_dir, signer, checks_fn)
         lines.append(f"{stage}: revision {ledger.latest(stage).revision} {status}")
