@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agentsuite-pipeline"
+version = "0.1.0"
+description = "Runs a declared agent pipeline and keeps its signed run ledger (ADR 0015)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["agentsuite-spec", "agentsuite-testsuite", "agentsuite-factory[sign]", "pyyaml"]
+
+[project.scripts]
+agent-pipeline = "agent_pipeline.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agent_pipeline"]

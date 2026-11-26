@@ -94,7 +94,8 @@ def keygen(out_dir: str | Path, name: str = "signing") -> tuple[Path, Path]:
     return private, public
 
 
-def _load_private(path: str | Path):
+def load_private_key(path: str | Path):
+    """An Ed25519 private key from a PEM file. Raises FactoryError otherwise."""
     serialization, Ed25519PrivateKey, _ = _crypto()
     try:
         key = serialization.load_pem_private_key(Path(path).read_bytes(), password=None)
@@ -105,7 +106,8 @@ def _load_private(path: str | Path):
     return key
 
 
-def _load_public(path: str | Path):
+def load_public_key(path: str | Path):
+    """An Ed25519 public key from a PEM file. Raises FactoryError otherwise."""
     serialization, _, Ed25519PublicKey = _crypto()
     try:
         key = serialization.load_pem_public_key(Path(path).read_bytes())
@@ -122,10 +124,42 @@ def keyid(public_key) -> str:
     return "ed25519:" + hashlib.sha256(raw).hexdigest()[:16]
 
 
-def _pae(payload_type: str, payload: bytes) -> bytes:
+def pae(payload_type: str, payload: bytes) -> bytes:
     """DSSE pre-authentication encoding: what is actually signed."""
     t = payload_type.encode()
     return b"DSSEv1 %d %s %d %s" % (len(t), t, len(payload), payload)
+
+
+def sign_envelope(payload: bytes, payload_type: str, private_key) -> dict[str, Any]:
+    """A DSSE envelope over ``payload``, signed with an Ed25519 private key."""
+    return {
+        "payloadType": payload_type,
+        "payload": base64.b64encode(payload).decode(),
+        "signatures": [{"keyid": keyid(private_key.public_key()),
+                        "sig": base64.b64encode(private_key.sign(pae(payload_type, payload))).decode()}],
+    }
+
+
+def verify_envelope(envelope: dict[str, Any], payload_type: str, public_key) -> bytes:
+    """The payload, if ``envelope`` has this type and a valid signature by ``public_key``. Raises FactoryError otherwise."""
+    from cryptography.exceptions import InvalidSignature
+
+    if not isinstance(envelope, dict) or envelope.get("payloadType") != payload_type:
+        raise FactoryError(f"the envelope is not of type {payload_type}")
+    try:
+        payload = base64.b64decode(envelope["payload"], validate=True)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise FactoryError("the envelope payload is not valid base64") from exc
+    wanted = keyid(public_key)
+    for signature in envelope.get("signatures") or []:
+        if not isinstance(signature, dict) or signature.get("keyid") != wanted:
+            continue
+        try:
+            public_key.verify(base64.b64decode(signature["sig"], validate=True), pae(payload_type, payload))
+        except (InvalidSignature, KeyError, TypeError, ValueError) as exc:
+            raise FactoryError("the signature is not valid") from exc
+        return payload
+    raise FactoryError(f"the envelope is not signed by key {wanted}")
 
 
 # --- SBOM -------------------------------------------------------------------------------
@@ -181,19 +215,14 @@ def attest(image: str, bundle: str | Path, key_path: str | Path, sbom_path: str 
         predicate["sbom"] = {"sha256": hashlib.sha256(Path(sbom_path).read_bytes()).hexdigest(), "format": "CycloneDX 1.5"}
     statement = {"_type": STATEMENT_TYPE, "subject": subjects, "predicateType": PREDICATE_TYPE, "predicate": predicate}
     payload = json.dumps(statement, sort_keys=True, separators=(",", ":")).encode()
-    key = _load_private(key_path)
-    return {
-        "payloadType": PAYLOAD_TYPE,
-        "payload": base64.b64encode(payload).decode(),
-        "signatures": [{"keyid": keyid(key.public_key()), "sig": base64.b64encode(key.sign(_pae(PAYLOAD_TYPE, payload))).decode()}],
-    }
+    return sign_envelope(payload, PAYLOAD_TYPE, load_private_key(key_path))
 
 
 def verify(envelope: dict[str, Any], public_key_path: str | Path) -> dict[str, Any]:
     """The statement, if the envelope is signed by this key. Raises FactoryError otherwise."""
     from cryptography.exceptions import InvalidSignature
 
-    key = _load_public(public_key_path)
+    key = load_public_key(public_key_path)
     if envelope.get("payloadType") != PAYLOAD_TYPE:
         raise FactoryError("not an in-toto attestation")
     try:
@@ -205,7 +234,7 @@ def verify(envelope: dict[str, Any], public_key_path: str | Path) -> dict[str, A
         if signature.get("keyid") != wanted:
             continue
         try:
-            key.verify(base64.b64decode(signature["sig"]), _pae(PAYLOAD_TYPE, payload))
+            key.verify(base64.b64decode(signature["sig"]), pae(PAYLOAD_TYPE, payload))
         except (InvalidSignature, ValueError, KeyError) as exc:
             raise FactoryError("the attestation signature is not valid") from exc
         statement = json.loads(payload)
@@ -254,5 +283,5 @@ def release_record(envelope_path: str | Path, public_key_path: str | Path, bundl
     statement, problems = check_release(envelope_path, public_key_path, bundle, image, local_image=local_image)
     if problems:
         raise FactoryError("the attestation does not cover this deployment", problems)
-    return {"keyid": keyid(_load_public(public_key_path)),
+    return {"keyid": keyid(load_public_key(public_key_path)),
             "subjects": sorted(f"sha256:{s['digest']['sha256']}" for s in statement["subject"])}

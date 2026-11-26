@@ -673,7 +673,17 @@ What the format enforces by design:
 
 Each run writes a **run ledger**, `ledger.json` in the run directory: the state and the evidence of the run. It holds the stages as numbered revisions with the sha256 of their inputs and outputs, the checks, the results against the thresholds, the cost, the signed approvals and every human action as an event. Print the schema of the format (`agent-suite/run-v0.1`) with `agent-suite schema --kind run`. The rules are in the [agent-spec README](../packages/agent-spec/README.md#run-ledger-v01): a finished revision is never edited, one changed input makes its stage and every later stage `stale` (approvals included), paths stay inside their base directory, and the file is written atomically.
 
-The runner that executes a pipeline (`agent-pipeline run`, `approve`, `confirm-budget`) is the next slice ([ADR 0015](adr/0015-pipeline-and-run-ledger.md)); in this version the format, the validation and the ledger library are what exist.
+### Running a pipeline
+
+`agent-pipeline run` executes the stages in order, stops at the first one that fails or waits for a person, and signs the ledger after every write. This version runs the first stage, `static` (validate, lint, `spec diff` against the last approved spec, and `policy sources --strict` when sources are named); `build`, `behaviour` and the approvals follow ([ADR 0015](adr/0015-pipeline-and-run-ledger.md)).
+
+```bash
+agent-factory keygen --out ~/keys/pipeline     # outside the repository; a key inside one is refused
+agent-pipeline run examples/pipeline.example.yaml --run-dir runs/handbook --signing-key ~/keys/pipeline/signing.key
+agent-pipeline status runs/handbook --public-key ~/keys/pipeline/signing.pub
+```
+
+The example run ends with `static: revision 1 waiting-approval` and exit code 3 (waiting for a person). Exit codes: 0 done, 1 a stage failed, 2 wrong use or a ledger signature that does not verify, 3 waiting for a person, 4 the budget ran out. Running again with unchanged inputs does not repeat the checks; changing any input makes the stage stale and runs it again as a new revision. More in the [agent-pipeline README](../packages/agent-pipeline/README.md).
 
 ## 8. Use in CI
 

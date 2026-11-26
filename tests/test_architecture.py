@@ -14,6 +14,7 @@ PACKAGES = {
     "agent_providers": "agent-providers",
     "agent_factory": "agent-factory",
     "agent_testsuite": "agent-testsuite",
+    "agent_pipeline": "agent-pipeline",
 }
 
 ALLOWED = {
@@ -25,6 +26,8 @@ ALLOWED = {
     "agent_providers": {"agent_spec"},
     # Optional and imported lazily: only commands that need a real model load it.
     "agent_testsuite": {"agent_spec", "agent_providers"},
+    # The runner calls the existing checks and the factory's signing as libraries; nothing imports it.
+    "agent_pipeline": {"agent_spec", "agent_testsuite", "agent_factory"},
 }
 
 
