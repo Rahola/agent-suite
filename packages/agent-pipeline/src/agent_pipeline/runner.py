@@ -5,8 +5,8 @@ unchanged since its last revision is not run again; changed inputs make it stale
 runs again as a new revision. Every ledger write goes through ``agent_spec.ledger`` and is
 signed with the pipeline's key.
 
-This version runs stage 4, ``static``. ``build`` and ``behaviour`` come with #25 and #26,
-and the approvals with #27.
+This version runs stage 4, ``static``, and stage 5, ``build``, on the path without a model.
+``behaviour`` comes with #26 and the approvals with #27.
 """
 
 from __future__ import annotations
@@ -34,14 +34,14 @@ from agent_spec.ledger import (
 )
 from agent_spec.pipeline import Pipeline, PipelineError, check_pipeline, parse_pipeline
 
-from . import static
+from . import build, static
 from .signing import LedgerSigner, SignatureError, check_key_location
 
 EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING, EXIT_BUDGET = 0, 1, 2, 3, 4
 
 # Stages this version can run; the issue that adds each of the others.
-IMPLEMENTED = {"static"}
-COMING = {"build": "#25", "behaviour": "#26"}
+IMPLEMENTED = {"static", "build"}
+COMING = {"behaviour": "#26"}
 EVIDENCE_DIR = "evidence"
 
 ChecksFn = Callable[[Pipeline, Path, "Path | None"], list[Check]]
@@ -110,9 +110,13 @@ def _run_static(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledg
         checks.append(Check(command="agent-suite spec diff", exit=1, findings=[problem]))
 
     copy = Path(EVIDENCE_DIR) / "static" / f"r{revision.revision}" / Path(pipeline.subject.spec).name
-    (run_dir / copy).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(base / pipeline.subject.spec, run_dir / copy)
-    evidence = [digest(copy.as_posix(), run_dir, base="run")]
+    evidence = []
+    try:
+        (run_dir / copy).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(base / pipeline.subject.spec, run_dir / copy)
+        evidence = [digest(copy.as_posix(), run_dir, base="run")]
+    except (OSError, LedgerError) as exc:
+        checks.append(Check(command="keep a copy of the spec as evidence", exit=1, findings=[f"{pipeline.subject.spec}: {exc}"]))
 
     failed = [c for c in checks if c.exit != 0]
     status = "failed" if failed else "waiting-approval"
@@ -123,8 +127,28 @@ def _run_static(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledg
     return status, lines
 
 
+def _run_build(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledger, run_dir: Path,
+               signer: LedgerSigner, build_fn: build.BuildFn) -> tuple[str, list[str]]:
+    inputs = [digest(rel, base) for rel in (pipeline_file, *build.inputs(pipeline))]
+    revision = start_revision(ledger, "build", inputs)
+    signer.save(ledger, run_dir)  # the running revision is recorded before the build runs
+
+    out = run_dir / build.BUNDLE_DIR / f"r{revision.revision}"
+    outcome = build.run_build(pipeline, base, run_dir, out, build_fn)
+    outputs = [digest(out.relative_to(run_dir).as_posix(), run_dir, base="run")] if outcome.passed else []
+    status = "passed" if outcome.passed else "failed"
+    finish_revision(ledger, "build", status, checks=outcome.checks, results=outcome.results, outputs=outputs, note=outcome.note)
+    lines = [f"  {name} {r.passed}/{r.runs}" + (f" (threshold {r.threshold})" if r.threshold is not None else "")
+             for name, r in outcome.results.items()]
+    lines += [f"  {'ok  ' if c.exit == 0 else 'FAIL'} {c.command}" + "".join(f"\n         {f}" for f in c.findings)
+              for c in outcome.checks]
+    if outcome.passed:
+        lines.append(f"  bundle: {out}")
+    return status, lines
+
+
 def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
-        checks_fn: ChecksFn = static.run_checks) -> Result:
+        checks_fn: ChecksFn = static.run_checks, build_fn: build.BuildFn | None = None) -> Result:
     pipeline_path, run_dir, key = Path(pipeline_path), Path(run_dir), Path(signing_key)
     try:
         pipeline = load(pipeline_path)
@@ -178,15 +202,32 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
             lines.append(f"{stage}: this version of the runner cannot run it yet ({COMING.get(stage, 'a later issue')})")
             code = EXIT_USAGE
             break
-        status, check_lines = _run_static(pipeline, base, pipeline_path.name, ledger, run_dir, signer, checks_fn)
-        revision = ledger.latest(stage).revision
-        lines.append(f"{stage}: revision {revision} {status}")
-        lines += check_lines
+        if stage == "build":
+            refused = build.precondition(ledger)
+            if refused:
+                lines.append(f"build: refused to start: {refused}")
+                code = EXIT_WAITING  # the spec needs a person's (new) approval first
+                break
+            missing = build.not_yet(pipeline, base)
+            if missing:
+                lines.append(f"build: this version of the runner cannot run it yet: {missing}")
+                code = EXIT_USAGE
+                break
+            status, stage_lines = _run_build(pipeline, base, pipeline_path.name, ledger, run_dir, signer,
+                                             build_fn or build.build_bundle)
+        else:
+            status, stage_lines = _run_static(pipeline, base, pipeline_path.name, ledger, run_dir, signer, checks_fn)
+        lines.append(f"{stage}: revision {ledger.latest(stage).revision} {status}")
+        lines += stage_lines
+        if status == "passed":
+            continue
         code = EXIT_WAITING if status == "waiting-approval" else EXIT_FAILED
         break
 
     ledger.status = {EXIT_DONE: "done", EXIT_WAITING: "waiting-approval", EXIT_FAILED: "failed"}.get(code, ledger.status)
     if code == EXIT_WAITING and ledger.latest("static") and ledger.latest("static").status == "waiting-approval":
+        if "build" in pipeline.stage_names():
+            lines.append(f"build: not started: {build.precondition(ledger)}")
         lines.append("next: a listed approver approves the spec (agent-pipeline approve, coming with #27)")
     try:
         signer.save(ledger, run_dir)

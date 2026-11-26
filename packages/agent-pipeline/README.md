@@ -2,7 +2,7 @@
 
 The pipeline runner ([ADR 0015](../../docs/adr/0015-pipeline-and-run-ledger.md)). It reads a pipeline file (`kind: Pipeline`), runs its stages in order, and keeps the run's state and evidence in a **signed run ledger** (`ledger.json` + `ledger.json.sig`) in the run directory.
 
-This version runs stage 4, **`static`**. `build` comes with #25, `behaviour` with #26, and `approve` / `confirm-budget` with #27.
+This version runs stage 4, **`static`**, and stage 5, **`build`** (without a model). `behaviour` comes with #26, and `approve` / `confirm-budget` with #27.
 
 ## Commands
 
@@ -32,9 +32,29 @@ No agent, no model, no network. The existing checks are called as libraries and 
 
 If every check passes, the stage ends `waiting-approval` and the run exits 3. Otherwise it ends `failed`, nothing after it runs, and the run exits 1.
 
+## What `build` does
+
+The factory's stage 1, `agent-factory build`, called through its library API with the spec, policy, catalog, tasks and tools or MCP config the pipeline names. No model is called.
+
+- **It starts only when the spec is approved.** The latest `static` revision must be `approved` and not `stale`. Otherwise the run stops with `build: not started` and exit 3.
+- **The bundle goes into the run directory**, `bundle/r<n>/`. `agent-factory verify <run-dir>/bundle/r<n>` checks it.
+- **The ledger records:**
+  - the bundle as an output with its sha256;
+  - the manifest digest, in the build check's findings and the note;
+  - each domain's score against its threshold (`results`);
+  - the open manual controls;
+  - the input digests.
+- **The thresholds are the policy's.** The spec may only raise them. The runner passes the policy file and nothing that could change a threshold.
+- **On a failed gate** the stage is `failed`, no bundle is kept, nothing after it runs, and the note names each domain that fell below its threshold, or that the policy requires and did not run.
+- **Behaviour thresholds (ADR 0015 decision 12).**
+  - When the policy sets a threshold for a behaviour domain and the pipeline has no `behaviour` stage, the build fails: that domain did not run.
+  - When the pipeline has a `behaviour` stage, `build` and `behaviour` are one `build --model` call. That comes with #26; until then the runner stops with exit 2 and records nothing.
+
+The approval that `build` checks is not yet verified against an approver key: `agent-pipeline approve` and its signature check come with #27.
+
 ## Re-runs and staleness
 
-The stage's inputs (the pipeline file, spec, policy, catalog and sources) are recorded with their sha256. Running again with unchanged inputs does not run the checks again: the runner reports the recorded result. One changed byte makes the stage, and every later stage, `stale` (approvals included), and the stage runs again as a new revision. A revision left `running` by an interrupted run is recorded as `failed` and run again.
+Each stage's inputs are recorded with their sha256: the pipeline file, spec, policy and catalog for both stages, the sources for `static`, and the tasks and MCP config for `build`. The bundle is recorded as `build`'s output, so a changed bundle also makes `build` stale. Running again with unchanged inputs does not run the checks or the build again: the runner reports the recorded result. One changed byte makes the stage, and every later stage, `stale` (approvals included), and the stage runs again as a new revision. A revision left `running` by an interrupted run is recorded as `failed` and run again.
 
 ## Signing
 

@@ -12,6 +12,8 @@ The signing itself is the factory's Ed25519 DSSE signing, reused.
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from pathlib import Path
 
 from agent_factory.attest import keyid, load_private_key, load_public_key, sign_envelope, verify_envelope
@@ -52,6 +54,18 @@ def check_key_location(key: Path, *within: Path) -> None:
             )
 
 
+def _write_atomic(path: Path, data: bytes) -> None:
+    """Write through a temporary file in the same directory and rename it, like ``write_ledger``."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 class LedgerSigner:
     """Writes the ledger through the ledger library, then signs it with the pipeline's private key."""
 
@@ -71,7 +85,7 @@ class LedgerSigner:
         run_dir = Path(run_dir)
         path = write_ledger(ledger, run_dir)
         envelope = sign_envelope(path.read_bytes(), PAYLOAD_TYPE, self._key)
-        (run_dir / SIGNATURE_FILE).write_text(json.dumps(envelope, indent=2) + "\n", encoding="utf-8")
+        _write_atomic(run_dir / SIGNATURE_FILE, (json.dumps(envelope, indent=2) + "\n").encode("utf-8"))
         public = run_dir / PUBLIC_KEY_FILE
         if not public.exists():
             public.write_bytes(self.public_pem())

@@ -6,67 +6,15 @@ No network and no model: only the static stage runs.
 from __future__ import annotations
 
 import json
-import shutil
-from datetime import datetime, timezone
-from pathlib import Path
-
-import pytest
 
 from agent_factory.attest import keygen
-from agent_pipeline import static
 from agent_pipeline.cli import main
 from agent_pipeline.runner import EXIT_FAILED, EXIT_USAGE, EXIT_WAITING, run
-from agent_pipeline.signing import SIGNATURE_FILE, LedgerSigner, verified_ledger
-from agent_spec.ledger import LEDGER_FILE, Approval, digest, record_approval
-
-EXAMPLES = Path(__file__).resolve().parents[3] / "examples"
-FILES = ["pipeline.example.yaml", "reference-agent.yaml", "org-policy.yaml", "tool-catalog.yaml",
-         "reference-tasks.yaml", "keys/example-approver.pub"]
+from agent_pipeline.signing import SIGNATURE_FILE, verified_ledger
+from agent_spec.ledger import LEDGER_FILE
 
 
-@pytest.fixture
-def work(tmp_path):
-    """A copy of the example pipeline and its inputs, a run directory and a key, all outside the repository."""
-    src = tmp_path / "src"
-    for name in FILES:
-        (src / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(EXAMPLES / name, src / name)
-    key, pub = keygen(tmp_path / "keys")
-    return {"pipeline": src / "pipeline.example.yaml", "src": src, "run": tmp_path / "run", "key": key, "pub": pub}
-
-
-def go(work, **kw):
-    return run(work["pipeline"], work["run"], work["key"], **kw)
-
-
-def edit(path: Path, old: str, new: str) -> None:
-    text = path.read_text(encoding="utf-8")
-    assert old in text
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-def counting():
-    calls = []
-
-    def checks(pipeline, base, approved):
-        calls.append(approved)
-        return static.run_checks(pipeline, base, approved)
-
-    return calls, checks
-
-
-def approve(work) -> None:
-    """Stand-in for `agent-pipeline approve` (#27): record an approval and re-sign the ledger."""
-    signer = LedgerSigner(work["key"])
-    ledger = signer.open(work["run"])
-    approval = Approval(by="Example Approver", keyid="ed25519:test", signature="test", at=datetime.now(timezone.utc),
-                        approved=[digest("reference-agent.yaml", work["src"])])
-    record_approval(ledger, "static", approval)
-    ledger.status = "running"
-    signer.save(ledger, work["run"])
-
-
-def test_example_pipeline_waits_for_spec_approval_with_a_signed_ledger(work):
+def test_example_pipeline_waits_for_spec_approval_with_a_signed_ledger(work, go):
     result = go(work)
     assert result.code == EXIT_WAITING, result.lines
     ledger = verified_ledger(work["run"], public_key_path=work["pub"])
@@ -80,7 +28,7 @@ def test_example_pipeline_waits_for_spec_approval_with_a_signed_ledger(work):
     assert (work["run"] / SIGNATURE_FILE).is_file()
 
 
-def test_lint_failure_fails_the_stage_and_nothing_runs_after_it(work):
+def test_lint_failure_fails_the_stage_and_nothing_runs_after_it(work, go, edit):
     edit(work["src"] / "reference-agent.yaml", "requires_approval: true", "requires_approval: false")
     result = go(work)
     assert result.code == EXIT_FAILED, result.lines
@@ -92,7 +40,7 @@ def test_lint_failure_fails_the_stage_and_nothing_runs_after_it(work):
     assert ledger.latest("build") is None
 
 
-def test_widening_change_against_the_approved_revision_fails(work):
+def test_widening_change_against_the_approved_revision_fails(work, go, edit, approve):
     assert go(work).code == EXIT_WAITING
     approve(work)
     edit(work["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 9")
@@ -104,7 +52,7 @@ def test_widening_change_against_the_approved_revision_fails(work):
     assert diff.exit == 1 and any(f.startswith("widening") for f in diff.findings)
 
 
-def test_narrowing_change_against_the_approved_revision_passes(work):
+def test_narrowing_change_against_the_approved_revision_passes(work, go, edit, approve):
     assert go(work).code == EXIT_WAITING
     approve(work)
     edit(work["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 7")
@@ -112,7 +60,7 @@ def test_narrowing_change_against_the_approved_revision_passes(work):
     assert verified_ledger(work["run"]).latest("static").revision == 2
 
 
-def test_unchanged_inputs_are_not_checked_again(work):
+def test_unchanged_inputs_are_not_checked_again(work, go, counting):
     calls, checks = counting()
     assert go(work, checks_fn=checks).code == EXIT_WAITING
     assert go(work, checks_fn=checks).code == EXIT_WAITING
@@ -120,7 +68,7 @@ def test_unchanged_inputs_are_not_checked_again(work):
     assert len(verified_ledger(work["run"]).stages["static"]) == 1
 
 
-def test_one_byte_change_makes_the_stage_stale_and_runs_a_new_revision(work):
+def test_one_byte_change_makes_the_stage_stale_and_runs_a_new_revision(work, go, counting):
     calls, checks = counting()
     assert go(work, checks_fn=checks).code == EXIT_WAITING
     spec = work["src"] / "reference-agent.yaml"
@@ -132,7 +80,7 @@ def test_one_byte_change_makes_the_stage_stale_and_runs_a_new_revision(work):
     assert [r.status for r in verified_ledger(work["run"]).stages["static"]] == ["stale", "waiting-approval"]
 
 
-def test_failed_stage_is_not_rerun_until_an_input_changes(work):
+def test_failed_stage_is_not_rerun_until_an_input_changes(work, go, edit, counting):
     edit(work["src"] / "reference-agent.yaml", "requires_approval: true", "requires_approval: false")
     calls, checks = counting()
     assert go(work, checks_fn=checks).code == EXIT_FAILED
@@ -140,7 +88,7 @@ def test_failed_stage_is_not_rerun_until_an_input_changes(work):
     assert len(calls) == 1
 
 
-def test_tampered_ledger_is_refused_naming_the_signature(work):
+def test_tampered_ledger_is_refused_naming_the_signature(work, go):
     go(work)
     ledger_file = work["run"] / LEDGER_FILE
     ledger_file.write_text(ledger_file.read_text(encoding="utf-8").replace("waiting-approval", "approved", 1), encoding="utf-8")
@@ -150,7 +98,7 @@ def test_tampered_ledger_is_refused_naming_the_signature(work):
     assert main(["status", str(work["run"])]) == EXIT_USAGE
 
 
-def test_missing_signature_is_refused(work, capsys):
+def test_missing_signature_is_refused(work, capsys, go):
     go(work)
     (work["run"] / SIGNATURE_FILE).unlink()
     result = go(work)
@@ -159,7 +107,7 @@ def test_missing_signature_is_refused(work, capsys):
     assert "signature" in capsys.readouterr().err
 
 
-def test_ledger_signed_with_another_key_is_refused(work, tmp_path):
+def test_ledger_signed_with_another_key_is_refused(work, tmp_path, go):
     go(work)
     other, _ = keygen(tmp_path / "other")
     result = run(work["pipeline"], work["run"], other)
@@ -183,7 +131,7 @@ def test_missing_key_and_invalid_pipeline_are_usage_errors(work, tmp_path):
     assert run(bad, work["run"], work["key"]).code == EXIT_USAGE
 
 
-def test_status_prints_table_and_json(work, capsys):
+def test_status_prints_table_and_json(work, capsys, go):
     go(work)
     assert main(["status", str(work["run"]), "--public-key", str(work["pub"])]) == 0
     out = capsys.readouterr().out

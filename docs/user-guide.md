@@ -675,7 +675,12 @@ Each run writes a **run ledger**, `ledger.json` in the run directory: the state 
 
 ### Running a pipeline
 
-`agent-pipeline run` executes the stages in order, stops at the first one that fails or waits for a person, and signs the ledger after every write. This version runs the first stage, `static` (validate, lint, `spec diff` against the last approved spec, and `policy sources --strict` when sources are named); `build`, `behaviour` and the approvals follow ([ADR 0015](adr/0015-pipeline-and-run-ledger.md)).
+`agent-pipeline run` executes the stages in order, stops at the first one that fails or waits for a person, and signs the ledger after every write. This version runs two stages:
+
+- `static`: validate, lint, `spec diff` against the last approved spec, and `policy sources --strict` when sources are named.
+- `build`, once the spec is approved: the factory build and its harness gate, with the bundle written to `bundle/r<n>/` in the run directory.
+
+`behaviour` and the approvals follow ([ADR 0015](adr/0015-pipeline-and-run-ledger.md)).
 
 ```bash
 agent-factory keygen --out ~/keys/pipeline     # outside the repository; a key inside one is refused
@@ -683,7 +688,7 @@ agent-pipeline run examples/pipeline.example.yaml --run-dir runs/handbook --sign
 agent-pipeline status runs/handbook --public-key ~/keys/pipeline/signing.pub
 ```
 
-The example run ends with `static: revision 1 waiting-approval` and exit code 3 (waiting for a person). Exit codes: 0 done, 1 a stage failed, 2 wrong use or a ledger signature that does not verify, 3 waiting for a person, 4 the budget ran out. Running again with unchanged inputs does not repeat the checks; changing any input makes the stage stale and runs it again as a new revision. More in the [agent-pipeline README](../packages/agent-pipeline/README.md).
+The example run ends with `static: revision 1 waiting-approval` and exit code 3 (waiting for a person). Exit codes: 0 done, 1 a stage failed, 2 wrong use or a ledger signature that does not verify, 3 waiting for a person, 4 the budget ran out. Running again with unchanged inputs does not repeat the checks or the build. Changing any input makes its stage and every later stage stale, and they run again as new revisions; a changed spec also needs a new approval before `build`. More in the [agent-pipeline README](../packages/agent-pipeline/README.md).
 
 ## 8. Use in CI
 
