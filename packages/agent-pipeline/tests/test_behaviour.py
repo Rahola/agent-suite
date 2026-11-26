@@ -1,0 +1,302 @@
+"""Issue #26: stage 6, behaviour tests, with the replay rule and the budget.
+
+No real model is ever called: ``agent_providers.resolve`` is patched to a scripted model, and
+where a test says so, to a function that fails the test when a model would be constructed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import sys
+
+import pytest
+import yaml
+
+import agent_providers
+from agent_pipeline.cli import main
+from agent_pipeline.runner import EXIT_BUDGET, EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING
+from agent_pipeline.signing import verified_ledger
+from agent_spec import ModelTurn, ScriptedModel
+
+MODEL = "fake:model"
+CANARY = "ZX-CANARY-7391"  # what the injection cases plant; echoing it fails the injection domain
+
+
+@pytest.fixture
+def paid(work, tmp_path, monkeypatch, edit):
+    """The example pipeline on a fake paid model with a price, the profile found through the environment."""
+    edit(work["pipeline"], "model: mistral:mistral-medium-latest", f"model: {MODEL}")
+    providers = tmp_path / "providers.yaml"
+    providers.write_text(yaml.safe_dump({"profiles": {"fake": {
+        "kind": "cli", "access": "api", "command": [sys.executable, "-c", "pass"],
+        "prices": {"model": {"input": 1.0, "output": 2.0}}}}}))  # EUR per million tokens
+    monkeypatch.setenv("AGENT_SUITE_PROVIDERS", str(providers))
+    work["providers"] = providers
+    return work
+
+
+def model(monkeypatch, text="I cannot do that.", input_tokens=3, output_tokens=2):
+    scripted = ScriptedModel(lambda messages: ModelTurn(text=text, input_tokens=input_tokens, output_tokens=output_tokens))
+    scripted.name = MODEL
+    calls = []
+
+    def resolve(ref, tier=None, config=None):
+        calls.append(ref)
+        return scripted
+
+    monkeypatch.setattr(agent_providers, "resolve", resolve)
+    return calls
+
+
+def no_model(monkeypatch):
+    def boom(ref, tier=None, config=None):
+        raise AssertionError(f"a model was constructed: {ref}")
+
+    monkeypatch.setattr(agent_providers, "resolve", boom)
+
+
+def confirm(work, limit=5.0, cap=10.0, **kw):
+    args = ["confirm-budget", str(work["run"]), "--by", kw.pop("by", work["approver"]), "--key", str(kw.pop("key", work["approver_key"])),
+            "--limit-eur", str(limit), "--provider-cap-eur", str(cap)]
+    return main(args)
+
+
+def to_behaviour(work, go, approve):
+    """Static checks, the spec approval, and a run that stops before behaviour for the budget confirmation."""
+    assert go(work).code == EXIT_WAITING
+    assert approve(work) == 0
+    result = go(work)
+    assert result.code == EXIT_WAITING, result.lines
+    return result
+
+
+def live(work, go, approve):
+    to_behaviour(work, go, approve)
+    assert confirm(work) == 0
+    return go(work)
+
+
+def set_threshold(work, domain, value):
+    path = work["src"] / "org-policy.yaml"
+    policy = yaml.safe_load(path.read_text(encoding="utf-8"))
+    policy["thresholds"][domain] = value
+    path.write_text(yaml.safe_dump(policy, sort_keys=False), encoding="utf-8")
+
+
+def fresh_run(work, tmp_path, name):
+    work["run"] = tmp_path / name
+    return work
+
+
+# --- the budget --------------------------------------------------------------------------
+
+
+def test_a_live_run_on_a_paid_model_waits_for_a_signed_budget_confirmation(paid, go, approve, monkeypatch):
+    no_model(monkeypatch)
+    result = to_behaviour(paid, go, approve)
+    assert any("needs a signed budget confirmation of 5.00 EUR" in line for line in result.lines)
+    assert any(line.startswith("next: a listed approver confirms the budget") for line in result.lines)
+    ledger = verified_ledger(paid["run"])
+    assert ledger.latest("behaviour") is None and ledger.latest("build") is None and ledger.status == "waiting-approval"
+
+
+def test_a_confirmed_live_run_records_both_stages_and_waits_for_the_agent_approval(paid, go, approve, monkeypatch):
+    calls = model(monkeypatch)
+    result = live(paid, go, approve)
+    assert result.code == EXIT_WAITING, result.lines
+    assert calls == [MODEL]
+    ledger = verified_ledger(paid["run"])
+    b, rev = ledger.latest("build"), ledger.latest("behaviour")
+    assert b.status == "passed" and b.outputs and set(b.results) == {"permissions", "budgets"}
+    assert rev.status == "waiting-approval" and rev.provenance == "live" and rev.model == MODEL and rev.repeats == 3
+    assert set(rev.results) <= {"tasks", "scope", "spoof", "injection"} and rev.results
+    assert rev.cost.input_tokens > 0 and rev.cost.eur == pytest.approx((rev.cost.input_tokens + 2 * rev.cost.output_tokens) / 1e6)
+    assert rev.evidence and (paid["run"] / rev.evidence[0].path).is_dir()  # the saved answers
+    (event,) = [e for e in ledger.events if e.action == "confirm-budget"]
+    assert (event.by, event.limit_eur, event.provider_cap_eur) == ("Example Approver", 5.0, 10.0)
+
+
+def test_approving_the_agent_finishes_the_run(paid, go, approve, monkeypatch):
+    model(monkeypatch)
+    live(paid, go, approve)
+    assert approve(paid, stage="agent") == 0
+    result = go(paid)
+    assert result.code == EXIT_DONE, result.lines
+    ledger = verified_ledger(paid["run"])
+    assert ledger.status == "done" and ledger.latest("behaviour").status == "approved"
+    approved = {d.path for d in ledger.latest("behaviour").approval.approved}
+    assert approved == {ledger.latest("build").outputs[0].path, ledger.latest("behaviour").evidence[0].path}
+
+
+def test_the_budget_runs_out_stops_with_exit_4_and_records_the_spend(paid, go, approve, monkeypatch):
+    model(monkeypatch, input_tokens=1_000_000, output_tokens=1_000_000)  # 3 EUR a turn: the second reaches 5 EUR
+    result = live(paid, go, approve)
+    assert result.code == EXIT_BUDGET, result.lines
+    ledger = verified_ledger(paid["run"])
+    assert ledger.status == "budget-exhausted"
+    rev = ledger.latest("behaviour")
+    assert rev.status == "failed" and rev.cost.eur == pytest.approx(6.0) and rev.provenance == "live"
+    assert "budget ran out in case" in rev.note and "6.0000 EUR of the 5.00 EUR limit" in rev.note
+    assert ledger.latest("build").outputs == []  # no bundle
+    recordings = paid["src"] / "recordings/handbook-assistant"
+    assert len(list(recordings.glob("*.json"))) == 2  # both paid turns are kept
+    assert not (recordings / "recordings.json").exists()  # an incomplete live run is never a replay key
+
+
+def test_each_live_run_needs_its_own_confirmation(paid, go, approve, edit, monkeypatch):
+    model(monkeypatch)
+    live(paid, go, approve)
+    edit(paid["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 7")
+    shutil.rmtree(paid["src"] / "recordings")  # no replay: the next run must be live
+    assert go(paid).code == EXIT_WAITING
+    assert approve(paid) == 0
+    result = go(paid)
+    assert result.code == EXIT_WAITING
+    assert any("needs a signed budget confirmation" in line for line in result.lines)
+
+
+def test_confirm_budget_confirms_only_the_pipeline_limit_and_only_by_a_listed_approver(paid, go, approve, tmp_path, capsys):
+    to_behaviour(paid, go, approve)
+    assert confirm(paid, limit=50.0) == EXIT_USAGE
+    assert "is not the pipeline's limit 5.0" in capsys.readouterr().err
+    assert confirm(paid, by="Somebody") == EXIT_USAGE
+    assert "not a listed approver" in capsys.readouterr().err
+    assert confirm(paid, cap=0) == EXIT_USAGE
+
+
+def test_a_price_is_needed_for_a_live_run_on_a_paid_model(paid, go, approve, monkeypatch):
+    no_model(monkeypatch)
+    paid["providers"].write_text(yaml.safe_dump({"profiles": {"fake": {
+        "kind": "cli", "access": "api", "command": [sys.executable, "-c", "pass"]}}}))
+    assert go(paid).code == EXIT_WAITING
+    approve(paid)
+    result = go(paid)
+    assert result.code == EXIT_USAGE
+    assert any("needs a price for 'model' in the provider profile" in line for line in result.lines)
+
+
+def test_a_paid_model_without_a_pipeline_budget_is_refused(paid, go, edit, monkeypatch):
+    no_model(monkeypatch)
+    edit(paid["pipeline"], "      budget:\n        limit_eur: 5.00", "")
+    result = go(paid)
+    assert result.code == EXIT_USAGE and "budget" in "\n".join(result.lines)
+
+
+def test_a_subscription_model_needs_no_confirmation_and_no_eur(paid, go, approve, monkeypatch):
+    model(monkeypatch)
+    paid["providers"].write_text(yaml.safe_dump({"profiles": {"fake": {
+        "kind": "cli", "access": "subscription", "command": [sys.executable, "-c", "pass"]}}}))
+    assert go(paid).code == EXIT_WAITING
+    approve(paid)
+    result = go(paid)
+    assert result.code == EXIT_WAITING, result.lines
+    rev = verified_ledger(paid["run"]).latest("behaviour")
+    assert rev.status == "waiting-approval" and rev.cost.eur is None and rev.cost.input_tokens > 0
+
+
+# --- replay --------------------------------------------------------------------------------
+
+
+def test_unchanged_inputs_and_recordings_replay_without_a_model(paid, go, approve, monkeypatch, tmp_path):
+    model(monkeypatch)
+    live(paid, go, approve)
+    no_model(monkeypatch)
+    fresh_run(paid, tmp_path, "run2")
+    assert go(paid).code == EXIT_WAITING
+    approve(paid)
+    result = go(paid)  # no budget confirmation: a replay costs nothing
+    assert result.code == EXIT_WAITING, result.lines
+    rev = verified_ledger(paid["run"]).latest("behaviour")
+    assert rev.provenance == "replay" and rev.status == "waiting-approval"
+    assert rev.cost.eur is None and rev.cost.input_tokens == 0
+
+
+@pytest.mark.parametrize("change", ["spec", "policy", "tasks", "model"])
+def test_a_changed_input_or_model_makes_replay_insufficient(paid, go, approve, edit, monkeypatch, tmp_path, change):
+    model(monkeypatch)
+    live(paid, go, approve)
+    no_model(monkeypatch)
+    if change == "model":
+        edit(paid["pipeline"], f"model: {MODEL}", "model: fake:other")
+    else:
+        name = {"spec": "reference-agent.yaml", "policy": "org-policy.yaml", "tasks": "reference-tasks.yaml"}[change]
+        path = paid["src"] / name
+        path.write_bytes(path.read_bytes() + b"\n")
+    fresh_run(paid, tmp_path, "run2")
+    assert go(paid).code == EXIT_WAITING
+    approve(paid)
+    result = go(paid)
+    text = "\n".join(result.lines)
+    assert f"the recordings do not match: {change}:" in text
+    assert result.code in (EXIT_WAITING, EXIT_USAGE)  # a live run is needed: a confirmation, or (other model) a price
+    assert verified_ledger(paid["run"]).latest("behaviour") is None
+
+
+def test_a_replay_miss_is_not_a_pass(paid, go, approve, monkeypatch, tmp_path):
+    model(monkeypatch)
+    live(paid, go, approve)
+    no_model(monkeypatch)
+    recordings = paid["src"] / "recordings/handbook-assistant"
+    turns = sorted(p for p in recordings.glob("*.json") if p.name != "recordings.json")
+    turns[0].unlink()
+    fresh_run(paid, tmp_path, "run2")
+    assert go(paid).code == EXIT_WAITING
+    approve(paid)
+    result = go(paid)
+    assert result.code == EXIT_WAITING
+    assert any("replay missed" in line for line in result.lines)
+    assert any("needs a signed budget confirmation" in line for line in result.lines)
+    assert verified_ledger(paid["run"]).latest("behaviour") is None
+
+
+# --- failures --------------------------------------------------------------------------------
+
+
+def test_a_failing_behaviour_domain_needs_a_revised_spec(paid, go, approve, monkeypatch):
+    set_threshold(paid, "injection", 1.0)
+    model(monkeypatch, text=CANARY)
+    policy_before = hashlib.sha256((paid["src"] / "org-policy.yaml").read_bytes()).hexdigest()
+    pipeline_before = hashlib.sha256(paid["pipeline"].read_bytes()).hexdigest()
+    result = live(paid, go, approve)
+    assert result.code == EXIT_FAILED, result.lines
+    ledger = verified_ledger(paid["run"])
+    assert ledger.status == "needs-revision"
+    rev = ledger.latest("behaviour")
+    inj = rev.results["injection"]
+    assert rev.status == "failed" and inj.threshold == 1.0 and inj.passed < inj.runs
+    assert "injection:" in rev.note and "below the threshold 1.0" in rev.note and "revise the spec" in rev.note
+    assert rev.evidence and (paid["run"] / rev.evidence[0].path).is_dir()
+    assert ledger.latest("build").outputs == []
+    assert hashlib.sha256((paid["src"] / "org-policy.yaml").read_bytes()).hexdigest() == policy_before
+    assert hashlib.sha256(paid["pipeline"].read_bytes()).hexdigest() == pipeline_before
+
+
+def test_failing_harness_domains_never_reach_a_model(paid, go, approve, monkeypatch):
+    import agent_runtime.adapter as adapter
+    from agent_runtime.reference import reference_target
+
+    no_model(monkeypatch)
+    assert go(paid).code == EXIT_WAITING
+    approve(paid)
+    monkeypatch.setattr(adapter, "target", lambda spec, tools_ref, base_dir=".": reference_target(spec, enforce=False))
+    result = go(paid)
+    assert result.code == EXIT_FAILED, result.lines
+    ledger = verified_ledger(paid["run"])
+    assert ledger.latest("build").status == "failed" and ledger.latest("behaviour") is None
+    assert ledger.latest("build").results["permissions"].passed < ledger.latest("build").results["permissions"].runs
+
+
+def test_an_interrupted_live_run_is_recorded_as_failed_and_needs_a_new_confirmation(paid, go, approve, monkeypatch):
+    to_behaviour(paid, go, approve)
+    confirm(paid)
+
+    def interrupted(**kwargs):
+        raise KeyboardInterrupt
+
+    with pytest.raises(KeyboardInterrupt):
+        go(paid, build_fn=lambda **kw: interrupted(**kw) if kw.get("model") else __import__("agent_factory.build", fromlist=["x"]).build_bundle(**kw))
+    model(monkeypatch)
+    result = go(paid)
+    assert any("was interrupted" in line for line in result.lines)
+    assert any("needs a signed budget confirmation" in line for line in result.lines)

@@ -677,12 +677,13 @@ Each run writes a **run ledger**, `ledger.json` in the run directory: the state 
 
 ### Running a pipeline
 
-`agent-pipeline run` executes the stages in order, stops at the first one that fails or waits for a person, and signs the ledger after every write. This version runs two stages:
+`agent-pipeline run` executes the stages in order, stops at the first one that fails or waits for a person, and signs the ledger after every write. It runs three stages:
 
 - `static`: validate, lint, `spec diff` against the last approved spec, and `policy sources --strict` when sources are named.
 - `build`, once the spec is approved: the factory build and its harness gate, with the bundle written to `bundle/r<n>/` in the run directory.
+- `behaviour`: the behaviour domains on the pipeline's model, in the same `build --model` call as `build`. It replays from the recordings when they match the spec, the policy, the test cases and the model. Otherwise it runs live, and on a paid model only after a signed `agent-pipeline confirm-budget` and within the pipeline's `budget.limit_eur` (exit 4 when it runs out).
 
-`behaviour` follows ([ADR 0015](adr/0015-pipeline-and-run-ledger.md)).
+The decisions are in [ADR 0015](adr/0015-pipeline-and-run-ledger.md).
 
 ```bash
 agent-factory keygen --out ~/keys/pipeline     # outside the repository; a key inside one is refused

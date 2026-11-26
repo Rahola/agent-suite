@@ -59,13 +59,27 @@ def test_approved_reference_agent_builds_and_the_digest_matches_verify(work, go,
                                             "tool-catalog.yaml", "reference-tasks.yaml"}
 
 
-def test_build_passes_then_behaviour_is_left_for_issue_26(work, go, approve):
+def test_with_a_behaviour_stage_build_waits_for_what_the_model_run_needs(work, go, approve, monkeypatch, tmp_path):
+    """The example's model is a paid API model with no price set here: the harness check passes without a
+    model, then the combined build --model call does not start, and nothing is recorded for either stage."""
+    import agent_providers
+
+    monkeypatch.setattr(agent_providers, "resolve", lambda *a, **k: pytest.fail("a model was constructed"))
+    monkeypatch.setenv("AGENT_SUITE_PROVIDERS", str(_empty_providers(tmp_path)))
     approved(work, go, approve)
-    result = go(work)
+    calls, build_fn = spy()
+    result = go(work, build_fn=build_fn)
     assert result.code == EXIT_USAGE
-    assert "behaviour: this version of the runner cannot run it yet (#26)" in result.lines
+    assert any("needs a price for 'mistral-medium-latest'" in line for line in result.lines)
+    assert [c.get("model") for c in calls] == [None]  # only the harness check, without a model
     ledger = verified_ledger(work["run"])
-    assert ledger.latest("build").status == "passed" and ledger.status == "running"
+    assert ledger.latest("build") is None and ledger.latest("behaviour") is None and ledger.status == "running"
+
+
+def _empty_providers(tmp_path):
+    path = tmp_path / "providers.yaml"
+    path.write_text("profiles: {}\n", encoding="utf-8")
+    return path
 
 
 def test_without_spec_approval_build_does_not_start(work, go):
@@ -76,6 +90,7 @@ def test_without_spec_approval_build_does_not_start(work, go):
 
 
 def test_spec_change_after_approval_makes_it_stale_and_build_refuses(work, go, edit, approve):
+    without_behaviour(work)
     approved(work, go, approve)
     go(work)  # records the approval and builds revision 1
     edit(work["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 7")
@@ -143,7 +158,9 @@ def test_behaviour_threshold_without_behaviour_stage_fails_as_not_run(work, go, 
     assert "injection: not run" in rev.note
 
 
-def test_behaviour_threshold_with_behaviour_stage_waits_for_issue_26(work, go, approve):
+def test_behaviour_threshold_with_behaviour_stage_passes_the_harness_check_without_a_model(work, go, approve, monkeypatch, tmp_path):
+    """The harness check tolerates behaviour domains that are not run yet: they are what the model run is for."""
+    monkeypatch.setenv("AGENT_SUITE_PROVIDERS", str(_empty_providers(tmp_path)))
     policy_file = work["src"] / "org-policy.yaml"
     policy = yaml.safe_load(policy_file.read_text(encoding="utf-8"))
     policy["thresholds"]["injection"] = 0.9
@@ -151,8 +168,8 @@ def test_behaviour_threshold_with_behaviour_stage_waits_for_issue_26(work, go, a
     approved(work, go, approve)
     calls, build_fn = spy()
     result = go(work, build_fn=build_fn)
-    assert result.code == EXIT_USAGE and "#26" in "\n".join(result.lines)
-    assert calls == [] and verified_ledger(work["run"]).latest("build") is None
+    assert result.code == EXIT_USAGE and any("behaviour: not started" in line for line in result.lines)
+    assert [c.get("model") for c in calls] == [None] and verified_ledger(work["run"]).latest("build") is None
 
 
 def test_unchanged_inputs_do_not_rebuild(work, go, approve):

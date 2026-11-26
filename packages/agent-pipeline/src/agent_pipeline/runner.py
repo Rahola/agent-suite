@@ -5,9 +5,9 @@ unchanged since its last revision is not run again; changed inputs make it stale
 runs again as a new revision. Every ledger write goes through ``agent_spec.ledger`` and is
 signed with the pipeline's key.
 
-This version runs stage 4, ``static``, and stage 5, ``build``, on the path without a model,
-and records the approvals that ``agent-pipeline approve`` signed (see ``approvals``).
-``behaviour`` comes with #26.
+It runs stage 4, ``static``; stage 5, ``build``; and stage 6, ``behaviour``, which with
+``build`` is one ``build --model`` call recorded as two stages (see ``behaviour``). It
+records the approvals and budget confirmations that people signed (see ``approvals``).
 """
 
 from __future__ import annotations
@@ -35,15 +35,15 @@ from agent_spec.ledger import (
 )
 from agent_spec.pipeline import Pipeline, PipelineError, check_pipeline, parse_pipeline
 
-from . import approvals, build, static
+from . import approvals, behaviour, build, static
 from .approvals import ApprovalError
 from .signing import LedgerSigner, SignatureError, check_key_location
 
 EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING, EXIT_BUDGET = 0, 1, 2, 3, 4
 
 # Stages this version can run; the issue that adds each of the others.
-IMPLEMENTED = {"static", "build"}
-COMING = {"behaviour": "#26"}
+IMPLEMENTED = {"static", "build", "behaviour"}
+COMING: dict[str, str] = {}
 EVIDENCE_DIR = "evidence"
 
 ChecksFn = Callable[[Pipeline, Path, "Path | None"], list[Check]]
@@ -150,6 +150,83 @@ def _run_build(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledge
     return status, lines
 
 
+def _domain_lines(results) -> list[str]:
+    return [f"  {name} {r.passed}/{r.runs}" + (f" (threshold {r.threshold})" if r.threshold is not None else " (no threshold)")
+            for name, r in results.items()]
+
+
+def _check_lines(checks) -> list[str]:
+    return [f"  {'ok  ' if c.exit == 0 else 'FAIL'} {c.command}" + "".join(f"\n         {f}" for f in c.findings) for c in checks]
+
+
+def _run_unit(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledger, run_dir: Path, signer: LedgerSigner,
+              build_fn: build.BuildFn) -> tuple[int, str | None, list[str]]:
+    """Stages 5 and 6 as one ``build --model`` call (ADR 0015 decision 12). Returns (exit code, run status, lines)."""
+    thresholds = build.thresholds(pipeline, base)
+    inputs = [digest(rel, base) for rel in (pipeline_file, *build.inputs(pipeline))]
+    number = (ledger.latest("build").revision + 1) if ledger.latest("build") else 1
+    lines: list[str] = []
+
+    harness = behaviour.harness_check(pipeline, base, run_dir, number, thresholds, build_fn)
+    if not harness.harness_ok:
+        start_revision(ledger, "build", inputs)
+        finish_revision(ledger, "build", "failed", checks=harness.checks, results=harness.results, note=harness.note)
+        lines += [f"build: revision {number} failed (checked without a model; no model was used)",
+                  *_domain_lines(harness.results), *_check_lines(harness.checks)]
+        return EXIT_FAILED, "failed", lines
+
+    ok, why = behaviour.replay_check(pipeline, base)
+    plan = behaviour.Plan("replay", why) if ok else behaviour.live_plan(pipeline, ledger, f"live: {why}")
+    for attempt in range(2):
+        if plan.blocked:
+            lines.append(f"behaviour: not started ({plan.why}): {plan.blocked}")
+            if plan.waiting:
+                lines.append(f"next: a listed approver confirms the budget: agent-pipeline confirm-budget {run_dir} --by NAME "
+                             f"--key KEY --limit-eur {plan.budget_eur} --provider-cap-eur CAP")
+                return EXIT_WAITING, "waiting-approval", lines
+            return EXIT_USAGE, None, lines
+        lines.append(f"behaviour: {plan.mode} ({plan.why})")
+        started = datetime.now(timezone.utc)
+        if plan.mode == "live":  # costs money: the running revisions are on record before the first model call
+            start_revision(ledger, "build", inputs, now=started)
+            start_revision(ledger, "behaviour", inputs, now=started)
+            signer.save(ledger, run_dir)
+        unit = behaviour.combined(pipeline, base, run_dir, number, thresholds, plan, build_fn, harness)
+        if unit.replay_missed:  # never a pass, and nothing is recorded for it: a live run is needed
+            lines.append(f"behaviour: replay missed ({unit.replay_missed}); a live run is needed")
+            plan = behaviour.live_plan(pipeline, ledger, "live: the replay missed a turn")
+            continue
+        break
+    if plan.mode == "replay":
+        start_revision(ledger, "build", inputs, now=started)
+        start_revision(ledger, "behaviour", inputs, now=started)
+
+    b = unit.build
+    outputs = [digest(o, run_dir, base="run") for o in unit.build_outputs]
+    finish_revision(ledger, "build", "passed" if b.passed else "failed", checks=b.checks, results=b.results,
+                    outputs=outputs, note=b.note)
+    spec_behaviour = pipeline.behaviour()
+    evidence = [digest(e, run_dir, base="run") for e in unit.evidence]
+    finish_revision(ledger, "behaviour", unit.status, model=spec_behaviour.model, provenance=unit.provenance,
+                    repeats=spec_behaviour.repeats, results=unit.results, cost=unit.cost, evidence=evidence, note=unit.note)
+    lines += [f"build: revision {number} {'passed' if b.passed else 'failed'}", *_domain_lines(b.results), *_check_lines(b.checks)]
+    lines += [f"behaviour: revision {ledger.latest('behaviour').revision} {unit.status}", *_domain_lines(unit.results)]
+    if unit.cost:
+        eur = f", {unit.cost.eur:.4f} EUR" if unit.cost.eur is not None else " (not counted in EUR)"
+        lines.append(f"  cost: {unit.cost.input_tokens} input + {unit.cost.output_tokens} output tokens{eur}")
+    lines.append(f"  {unit.note}")
+    if unit.evidence:
+        lines.append(f"  saved answers: {run_dir / unit.evidence[0]}")
+    if unit.budget_ran_out:
+        return EXIT_BUDGET, "budget-exhausted", lines
+    if unit.status == "waiting-approval":
+        lines.append(f"next: a listed approver approves the agent: agent-pipeline approve {run_dir} --stage agent --by NAME --key KEY")
+        return EXIT_WAITING, "waiting-approval", lines
+    if not b.passed:
+        return EXIT_FAILED, "failed", lines
+    return EXIT_FAILED, "needs-revision", lines  # ADR 0015 decision 5: the spec is revised and approved again
+
+
 def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
         checks_fn: ChecksFn = static.run_checks, build_fn: build.BuildFn | None = None) -> Result:
     pipeline_path, run_dir, key = Path(pipeline_path), Path(run_dir), Path(signing_key)
@@ -186,13 +263,19 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
         return Result(EXIT_USAGE, lines + [f"error: {exc}",
                                            f"the ledger is unchanged; remove or replace the file under {run_dir / approvals.APPROVALS_DIR} to go on"])
 
-    code = EXIT_DONE
+    # Revisions an earlier run left running (it was interrupted) are recorded as failed, all stages at once:
+    # build and behaviour are started together by one call.
+    interrupted = set()
     for stage in pipeline.stage_names():
         latest = ledger.latest(stage)
         if latest is not None and latest.status == "running":
             finish_revision(ledger, stage, "failed", note="the run was interrupted before this revision finished")
             lines.append(f"{stage}: revision {latest.revision} was interrupted; it is recorded as failed and run again")
-            latest = None
+            interrupted.add(stage)
+
+    code, run_status = EXIT_DONE, None
+    for stage in pipeline.stage_names():
+        latest = None if stage in interrupted else ledger.latest(stage)
         if latest is not None and latest.status != "stale":
             if latest.status == "approved":
                 lines.append(f"{stage}: revision {latest.revision} approved by {latest.approval.by}")
@@ -211,17 +294,17 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
             lines.append(f"{stage}: this version of the runner cannot run it yet ({COMING.get(stage, 'a later issue')})")
             code = EXIT_USAGE
             break
-        if stage == "build":
+        if stage in ("build", "behaviour") and pipeline.behaviour() is not None:
             # The format puts static before build, and the loop stops at static unless it is approved.
             assert build.precondition(ledger) is None, build.precondition(ledger)
-            thresholds = build.thresholds(pipeline, base)
-            missing = build.not_yet(pipeline, thresholds)
-            if missing:
-                lines.append(f"build: this version of the runner cannot run it yet: {missing}")
-                code = EXIT_USAGE
-                break
+            code, run_status, unit_lines = _run_unit(pipeline, base, pipeline_path.name, ledger, run_dir, signer,
+                                                     build_fn or build.build_bundle)
+            lines += unit_lines
+            break
+        if stage == "build":
+            assert build.precondition(ledger) is None, build.precondition(ledger)
             status, stage_lines = _run_build(pipeline, base, pipeline_path.name, ledger, run_dir, signer,
-                                             thresholds, build_fn or build.build_bundle)
+                                             build.thresholds(pipeline, base), build_fn or build.build_bundle)
         else:
             status, stage_lines = _run_static(pipeline, base, pipeline_path.name, ledger, run_dir, signer, checks_fn)
         lines.append(f"{stage}: revision {ledger.latest(stage).revision} {status}")
@@ -231,8 +314,9 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
         code = EXIT_WAITING if status == "waiting-approval" else EXIT_FAILED
         break
 
-    # Stopped at a stage this version cannot run yet: the run is neither done nor waiting for anyone.
-    ledger.status = {EXIT_DONE: "done", EXIT_WAITING: "waiting-approval", EXIT_FAILED: "failed", EXIT_USAGE: "running"}[code]
+    statuses = {EXIT_DONE: "done", EXIT_WAITING: "waiting-approval", EXIT_FAILED: "failed", EXIT_BUDGET: "budget-exhausted"}
+    # A run stopped by an input error is neither done nor waiting for anyone: it stays "running".
+    ledger.status = run_status or statuses.get(code, "running")
     if code == EXIT_WAITING and ledger.latest("static") and ledger.latest("static").status == "waiting-approval":
         if "build" in pipeline.stage_names():
             lines.append(f"build: not started: {build.precondition(ledger)}")

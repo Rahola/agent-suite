@@ -219,3 +219,18 @@ def test_status_shows_pending_approval_actions_minutes_and_the_identity_caveat(w
     assert "hands-on minutes reported: 20 of the 30-minute target (within" in out
     assert "not who held the key" in out
     assert "pending approvals:" not in out
+
+
+def test_a_validly_signed_but_malformed_record_stops_the_run_with_exit_2(work, go, approve):
+    from agent_factory.attest import load_private_key
+
+    go(work)
+    assert approve(work) == 0
+    path = work["run"] / "approvals" / "static-r1.json"
+    record = json.loads(base64.b64decode(json.loads(path.read_text(encoding="utf-8"))["payload"]))
+    record["minutes"] = -5  # invalid, but signed with the listed key
+    signed = sign_envelope(json.dumps(record).encode(), approvals.PAYLOAD_TYPE, load_private_key(work["approver_key"]))
+    path.write_text(json.dumps(signed), encoding="utf-8")
+    result = go(work)
+    assert result.code == EXIT_USAGE
+    assert "is signed but is not a valid approval record" in "\n".join(result.lines)
