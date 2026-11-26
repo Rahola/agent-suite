@@ -23,8 +23,9 @@ def without_behaviour(work) -> None:
 
 
 def approved(work, go, approve) -> None:
+    """The static checks pass and the spec approval is signed; the next run records it and goes on to build."""
     assert go(work).code == EXIT_WAITING
-    approve(work)
+    assert approve(work) == 0
 
 
 def spy():
@@ -63,7 +64,8 @@ def test_build_passes_then_behaviour_is_left_for_issue_26(work, go, approve):
     result = go(work)
     assert result.code == EXIT_USAGE
     assert "behaviour: this version of the runner cannot run it yet (#26)" in result.lines
-    assert verified_ledger(work["run"]).latest("build").status == "passed"
+    ledger = verified_ledger(work["run"])
+    assert ledger.latest("build").status == "passed" and ledger.status == "running"
 
 
 def test_without_spec_approval_build_does_not_start(work, go):
@@ -75,6 +77,7 @@ def test_without_spec_approval_build_does_not_start(work, go):
 
 def test_spec_change_after_approval_makes_it_stale_and_build_refuses(work, go, edit, approve):
     approved(work, go, approve)
+    go(work)  # records the approval and builds revision 1
     edit(work["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 7")
     calls, build_fn = spy()
     result = go(work, build_fn=build_fn)
@@ -83,11 +86,12 @@ def test_spec_change_after_approval_makes_it_stale_and_build_refuses(work, go, e
     first, second = ledger.stages["static"]
     assert first.status == "stale" and first.approval is not None  # the approval lapsed with the spec it approved
     assert second.status == "waiting-approval"
-    assert ledger.latest("build") is None and calls == []
+    assert [r.status for r in ledger.stages["build"]] == ["stale"] and calls == []
 
 
 def test_precondition_names_a_stale_approval(work, go, edit, approve):
     approved(work, go, approve)
+    go(work)
     ledger = verified_ledger(work["run"])
     assert build.precondition(ledger) is None
     ledger.stages["static"][-1] = ledger.stages["static"][-1].model_copy(update={"status": "stale"})

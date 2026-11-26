@@ -5,8 +5,9 @@ unchanged since its last revision is not run again; changed inputs make it stale
 runs again as a new revision. Every ledger write goes through ``agent_spec.ledger`` and is
 signed with the pipeline's key.
 
-This version runs stage 4, ``static``, and stage 5, ``build``, on the path without a model.
-``behaviour`` comes with #26 and the approvals with #27.
+This version runs stage 4, ``static``, and stage 5, ``build``, on the path without a model,
+and records the approvals that ``agent-pipeline approve`` signed (see ``approvals``).
+``behaviour`` comes with #26.
 """
 
 from __future__ import annotations
@@ -34,7 +35,8 @@ from agent_spec.ledger import (
 )
 from agent_spec.pipeline import Pipeline, PipelineError, check_pipeline, parse_pipeline
 
-from . import build, static
+from . import approvals, build, static
+from .approvals import ApprovalError
 from .signing import LedgerSigner, SignatureError, check_key_location
 
 EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING, EXIT_BUDGET = 0, 1, 2, 3, 4
@@ -100,7 +102,8 @@ def _approved_spec_copy(ledger: Ledger, run_dir: Path) -> tuple[Path | None, str
 
 def _run_static(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledger, run_dir: Path,
                 signer: LedgerSigner, checks_fn: ChecksFn) -> tuple[str, list[str]]:
-    inputs = [digest(rel, base) for rel in (pipeline_file, *static.inputs(pipeline))]
+    keys = [a.public_key for a in pipeline.approvers]  # a replaced approver key lapses the approvals too
+    inputs = [digest(rel, base) for rel in dict.fromkeys((pipeline_file, *static.inputs(pipeline), *keys))]
     revision = start_revision(ledger, "static", inputs)
     signer.save(ledger, run_dir)  # the running revision is recorded before the checks run
 
@@ -176,6 +179,12 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
     lines = [f"run {ledger.run}: {pipeline.metadata.name}, stages {' → '.join(pipeline.stage_names())}"]
     for stage in refresh_staleness(ledger, {"pipeline": base, "run": run_dir}, order=pipeline.stage_names()):
         lines.append(f"{stage}: stale (an input changed since its last revision)")
+    try:
+        lines += approvals.apply_pending(ledger, pipeline, base, run_dir)
+        approvals.write_pointer(run_dir, pipeline_path)
+    except (ApprovalError, OSError) as exc:
+        return Result(EXIT_USAGE, lines + [f"error: {exc}",
+                                           f"the ledger is unchanged; remove or replace the file under {run_dir / approvals.APPROVALS_DIR} to go on"])
 
     code = EXIT_DONE
     for stage in pipeline.stage_names():
@@ -222,11 +231,12 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
         code = EXIT_WAITING if status == "waiting-approval" else EXIT_FAILED
         break
 
-    ledger.status = {EXIT_DONE: "done", EXIT_WAITING: "waiting-approval", EXIT_FAILED: "failed"}.get(code, ledger.status)
+    # Stopped at a stage this version cannot run yet: the run is neither done nor waiting for anyone.
+    ledger.status = {EXIT_DONE: "done", EXIT_WAITING: "waiting-approval", EXIT_FAILED: "failed", EXIT_USAGE: "running"}[code]
     if code == EXIT_WAITING and ledger.latest("static") and ledger.latest("static").status == "waiting-approval":
         if "build" in pipeline.stage_names():
             lines.append(f"build: not started: {build.precondition(ledger)}")
-        lines.append("next: a listed approver approves the spec (agent-pipeline approve, coming with #27)")
+        lines.append(f"next: a listed approver approves the spec: agent-pipeline approve {run_dir} --stage spec --by NAME --key KEY")
     try:
         signer.save(ledger, run_dir)
     except LedgerError as exc:

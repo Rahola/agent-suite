@@ -42,7 +42,8 @@ def test_lint_failure_fails_the_stage_and_nothing_runs_after_it(work, go, edit):
 
 def test_widening_change_against_the_approved_revision_fails(work, go, edit, approve):
     assert go(work).code == EXIT_WAITING
-    approve(work)
+    assert approve(work) == 0
+    go(work)  # records the approval
     edit(work["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 9")
     result = go(work)
     assert result.code == EXIT_FAILED, result.lines
@@ -54,7 +55,8 @@ def test_widening_change_against_the_approved_revision_fails(work, go, edit, app
 
 def test_narrowing_change_against_the_approved_revision_passes(work, go, edit, approve):
     assert go(work).code == EXIT_WAITING
-    approve(work)
+    assert approve(work) == 0
+    go(work)  # records the approval
     edit(work["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 7")
     assert go(work).code == EXIT_WAITING
     assert verified_ledger(work["run"]).latest("static").revision == 2
