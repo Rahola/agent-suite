@@ -85,6 +85,11 @@ The steps:
    - Behaviour domains the policy sets no threshold for are reported, but not gated.
    - When behaviour stops (a failing domain or the budget), no bundle is written, so `build` is `failed` too. Its note says the harness domains passed, and the `behaviour` revision says why it stopped.
 
+**What it can cost (#39).** When the run stops to wait for a budget confirmation, and again when `confirm-budget` signs one, the runner prints two figures. Neither calls a model, and neither changes the limit.
+
+- **An upper bound:** behaviour cases × repeats × the spec's `max_tokens`, at the higher of the input and output price. An agent run stops after the turn that passes `max_tokens`, so the real figure can be over by one turn per run.
+- **An estimate, when there is history:** the tokens per agent run of this run's last live revision, else the tokens of an earlier complete recording (even a stale one), at today's price.
+
 **Budget confirmation.** `confirm-budget` confirms exactly the pipeline's `budget.limit_eur`: it cannot raise or lower it, because that changes only with the pipeline file. It also records the hard cap the person says they have set at the provider, which is the outer limit. Like an approval, it is signed with a listed approver's key, written to `approvals/budget-<time>.json`, and verified and recorded as an event by the next `run`. Each live run needs its own confirmation, an interrupted one included.
 
 The runner finds the provider profiles the same way the other commands do: `AGENT_SUITE_PROVIDERS`, or `providers.yaml` in the current directory. Since two people can run the same pipeline with different profiles or prices, a live revision's `cost` records what its EUR figure was counted with:

@@ -106,7 +106,7 @@ Found while building the slice (#24-#27) and this check. Each one is either fixe
 | # | Gap | Status |
 |---|---|---|
 | 1 | For a replay, the ledger did not say which recordings were replayed | Fixed here: the recordings directory's digest is behaviour evidence, so it is also covered by the agent approval, and a later change makes the stage stale |
-| 2 | The ledger does not record which provider profile and prices a live run's EUR cost was computed with | Issue #38 |
-| 3 | `confirm-budget` asks for the limit without an estimate of what the run will cost | Issue #39 |
+| 2 | The ledger does not record which provider profile and prices a live run's EUR cost was computed with | Fixed in #38: a live revision's cost records the profile, access, price and provider config digest |
+| 3 | `confirm-budget` asks for the limit without an estimate of what the run will cost | Fixed in #39: an upper bound and, with history, an estimate, both shown before and when the budget is confirmed |
 | 4 | Committed recordings go out of date with every change to the spec, policy or tasks, and the CI job then fails | Documented above; by design, since an old recording is not evidence for a new spec |
 | 5 | An approval takes effect only on the next `run`, which is one more command per approval (it keeps the approver's key and the pipeline key apart, ADR 0015 decision 10) | By design; counts towards G2 |
