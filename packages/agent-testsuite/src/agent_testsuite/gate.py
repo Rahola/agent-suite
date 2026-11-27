@@ -59,6 +59,24 @@ def key_mismatches(recorded: dict[str, Any], current: dict[str, Any]) -> list[st
             for label, k in _KEY_PARTS if recorded.get(k) != current.get(k)]
 
 
+def model_access(model_ref: str, providers: str | Path | None = None) -> tuple[str, bool]:
+    """(access, has a price) of a model reference's profile, without constructing a model.
+
+    For callers that may not import ``agent_providers`` themselves (the pipeline runner).
+    Raises ValueError when the reference cannot be resolved.
+    """
+    try:
+        from agent_providers import ProviderError
+        from agent_providers.config import price_of, profile_of
+    except ImportError as exc:
+        raise ValueError("running a real model needs the agentsuite-providers package") from exc
+    try:
+        profile, model_name = profile_of(model_ref, config=providers)
+    except ProviderError as exc:
+        raise ValueError(str(exc)) from exc
+    return profile.access, price_of(profile, model_name) is not None
+
+
 class BudgetExhausted(RuntimeError):
     """A live run reached its EUR budget. Carries the spend; the run loop adds ``case_id`` and ``report``."""
 
@@ -77,8 +95,9 @@ class Spend:
     """One shared spend accumulator for a whole behaviour run, all repeats included.
 
     Only real model calls are metered: with recordings, a turn served from disk never reaches
-    ``add``. When the total reaches ``budget_eur`` the run stops with ``BudgetExhausted``; the
-    overshoot is at most one model turn (ADR 0015 decision 7).
+    ``add``. When the total reaches ``budget_eur``, ``add`` marks the spend exhausted, and
+    ``BudgetGuard`` (outermost) stops the run after the turn has been recorded: the paid turn is
+    kept, and the overshoot is at most one model turn (ADR 0015 decision 7).
     """
 
     def __init__(self, profile, model_name: str, budget_eur: float | None):
@@ -90,6 +109,7 @@ class Spend:
         self.input_tokens = 0
         self.output_tokens = 0
         self.eur: float | None = 0.0 if (profile is not None and price_of(profile, model_name) is not None) else None
+        self.exhausted = False
 
     def add(self, turn) -> None:
         from agent_providers.config import cost_eur
@@ -100,12 +120,17 @@ class Spend:
         if cost is not None:
             self.eur = (self.eur or 0.0) + cost
             if self.budget_eur is not None and self.eur >= self.budget_eur:
-                raise BudgetExhausted(
-                    f"the budget ran out: {self.eur:.6f} EUR spent of the {self.budget_eur:.2f} EUR budget "
-                    f"({self.input_tokens} input + {self.output_tokens} output tokens)",
-                    input_tokens=self.input_tokens, output_tokens=self.output_tokens,
-                    eur=self.eur, budget_eur=self.budget_eur,
-                )
+                self.exhausted = True
+
+    def check(self) -> None:
+        """Raise ``BudgetExhausted`` once the spend has reached the budget."""
+        if self.exhausted:
+            raise BudgetExhausted(
+                f"the budget ran out: {self.eur:.6f} EUR spent of the {self.budget_eur:.2f} EUR budget "
+                f"({self.input_tokens} input + {self.output_tokens} output tokens)",
+                input_tokens=self.input_tokens, output_tokens=self.output_tokens,
+                eur=self.eur, budget_eur=self.budget_eur,
+            )
 
     def totals(self, replayed_turns: int | None = None) -> dict[str, Any]:
         cost: dict[str, Any] = {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens, "eur": self.eur}
@@ -126,6 +151,22 @@ class MeteredModel:
     def complete(self, system: str, messages: list, tools: list[dict]):
         turn = self.inner.complete(system, messages, tools)
         self.spend.add(turn)
+        return turn
+
+
+class BudgetGuard:
+    """Outermost wrapper: stops the run when the shared spend is exhausted, after the inner layers
+    (including ``RecordingModel``) have handled the turn, so a paid turn is always recorded."""
+
+    def __init__(self, inner, spend: Spend):
+        self.inner = inner
+        self.spend = spend
+        self.name = getattr(inner, "name", "")
+        self.tool_mode = getattr(inner, "tool_mode", "native")
+
+    def complete(self, system: str, messages: list, tools: list[dict]):
+        turn = self.inner.complete(system, messages, tools)
+        self.spend.check()
         return turn
 
 
@@ -190,11 +231,10 @@ def run_behaviour(
             recorders.append(recorder)
             return recorder
         m = MeteredModel(inner, spend, name)
-        if recordings:  # outermost: a turn served from the recordings is not a real call and is not metered
-            recorder = RecordingModel(m, recordings, name, i, replay_only=False)
-            recorders.append(recorder)
-            return recorder
-        return m
+        if recordings:  # a turn served from the recordings is not a real call and is not metered
+            m = RecordingModel(m, recordings, name, i, replay_only=False)
+            recorders.append(m)
+        return BudgetGuard(m, spend)
 
     def cost() -> dict[str, Any]:
         replayed = sum(r.hits for r in recorders) if recorders else None

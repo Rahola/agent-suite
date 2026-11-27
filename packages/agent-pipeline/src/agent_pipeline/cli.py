@@ -1,4 +1,4 @@
-"""Command line: ``agent-pipeline run | status | approve`` (ADR 0015 decision 9).
+"""Command line: ``agent-pipeline run | status | approve | confirm-budget`` (ADR 0015 decision 9).
 
 Exit codes: 0 done, 1 a stage failed, 2 wrong use or an input error (including a ledger
 signature that does not verify), 3 waiting for a person, 4 the budget ran out.
@@ -44,8 +44,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--minutes", type=int, help="hands-on minutes you spent since the previous human action (G2)")
     p.add_argument("--pipeline", help="the pipeline file (default: the one the last run used)")
 
+    p = sub.add_parser("confirm-budget", help="sign a confirmation of the pipeline's budget for the next live behaviour run")
+    p.add_argument("run_dir", help="the run's directory")
+    p.add_argument("--by", required=True, help="your name exactly as listed under approvers in the pipeline file")
+    p.add_argument("--key", required=True, help="your Ed25519 private key; must be outside any repository")
+    p.add_argument("--limit-eur", required=True, type=float, help="the pipeline's budget.limit_eur, which you confirm")
+    p.add_argument("--provider-cap-eur", required=True, type=float, help="the hard spending cap you have set at the provider")
+    p.add_argument("--note", help="anything the record should say")
+    p.add_argument("--minutes", type=int, help="hands-on minutes you spent since the previous human action (G2)")
+    p.add_argument("--pipeline", help="the pipeline file (default: the one the last run used)")
+
     args = parser.parse_args(argv)
-    if args.command == "approve":
+    if args.command in ("approve", "confirm-budget"):
         return _approve(args)
     if args.command == "run":
         result = run(args.pipeline, args.run_dir, args.signing_key)
@@ -75,11 +85,19 @@ def _approve(args) -> int:
         if not key.is_file():
             raise ApprovalError(f"the key {key} does not exist")
         check_key_location(key, pipeline_path.parent, Path.cwd())
-        written = approvals.create(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), args.stage,
-                                   args.by, key, note=args.note, minutes=args.minutes)
+        if args.command == "confirm-budget":
+            written = approvals.confirm_budget(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), args.by, key,
+                                               args.limit_eur, args.provider_cap_eur, note=args.note, minutes=args.minutes)
+        else:
+            written = approvals.create(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), args.stage,
+                                       args.by, key, note=args.note, minutes=args.minutes)
     except (ApprovalError, SignatureError, LedgerError, UsageError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
+    if args.command == "confirm-budget":
+        print(f"budget confirmation of {args.limit_eur:.2f} EUR (provider cap {args.provider_cap_eur:.2f} EUR) signed by {args.by}: {written}")
+        print("it is verified and recorded on the next `agent-pipeline run`, and allows one live behaviour run")
+        return 0
     stage = approvals.APPROVAL_STAGES[args.stage]
     print(f"approval of the {args.stage} ({stage} revision {ledger.latest(stage).revision}) signed by {args.by}: {written}")
     print("it is verified and recorded in the ledger on the next `agent-pipeline run`")

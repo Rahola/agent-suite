@@ -4,12 +4,10 @@ No model is called here. The build runs the harness domains against the agent as
 runtime will serve it, with the policy the pipeline names. The thresholds are the policy's
 (the spec may only raise them); the runner passes nothing that could change them.
 
-When the policy sets a threshold for a behaviour domain:
-
-- without a ``behaviour`` stage, the build runs alone and its gate fails, because those
-  domains were not run (ADR 0015 decision 12);
-- with a ``behaviour`` stage, stages 5 and 6 are one ``build --model`` call, which #26 adds.
-  This version refuses that case instead of running half of it.
+When the pipeline has no ``behaviour`` stage, ``build`` runs alone, and a policy threshold
+for a behaviour domain fails its gate because that domain was not run (ADR 0015 decision 12).
+With a ``behaviour`` stage, stages 5 and 6 are one ``build --model`` call (``behaviour``);
+``run_build`` is then the harness check before any model is used.
 """
 
 from __future__ import annotations
@@ -30,23 +28,14 @@ BUNDLE_DIR = "bundle"
 BuildFn = Callable[..., dict[str, Any]]
 
 
-def not_yet(pipeline: Pipeline, thresholds: dict[str, float]) -> str | None:
-    """Why this version cannot run the stage at all (exit 2, nothing recorded), or None.
-
-    ``thresholds`` are the effective thresholds (see ``thresholds``).
-    """
-    if "behaviour" in pipeline.stage_names() and any(d in BEHAVIOR_DOMAINS for d in thresholds):
-        return ("the policy sets a behaviour threshold, so build and behaviour run as one `build --model` call "
-                "(ADR 0015 decision 12); the runner adds that with #26")
-    return None
-
-
 @dataclass
 class Outcome:
     passed: bool
     checks: list[Check] = field(default_factory=list)
     results: dict[str, DomainResult] = field(default_factory=dict)
     note: str = ""
+    # The harness domains passed and the policy holds: only behaviour domains are missing, if anything.
+    harness_ok: bool = False
 
 
 def precondition(ledger: Ledger) -> str | None:
@@ -72,7 +61,7 @@ def thresholds(pipeline: Pipeline, base: Path) -> dict[str, float]:
     return effective_thresholds(load_spec(base / pipeline.subject.spec), load_policy(base / pipeline.subject.policy))
 
 
-def _command(pipeline: Pipeline, out: str) -> str:
+def command(pipeline: Pipeline, out: str) -> str:
     s = pipeline.subject
     parts = ["agent-factory build", s.spec, "--out", out, "--policy", s.policy]
     for flag, value in (("--catalog", s.catalog), ("--tasks", s.tasks), ("--tools", s.tools), ("--mcp", s.mcp)):
@@ -109,7 +98,7 @@ def run_build(pipeline: Pipeline, base: Path, run_dir: Path, out: Path, threshol
     """
     s = pipeline.subject
     rel_out = out.relative_to(run_dir).as_posix()
-    command = _command(pipeline, rel_out)
+    command_line = command(pipeline, rel_out)
     kwargs: dict[str, Any] = {
         "spec_path": base / s.spec,
         "out": out,
@@ -124,24 +113,28 @@ def run_build(pipeline: Pipeline, base: Path, run_dir: Path, out: Path, threshol
         manifest = build_fn(**kwargs)
     except FactoryError as exc:
         if exc.report is None:
-            return Outcome(False, [Check(command=command, exit=1, findings=[str(exc), *exc.details])], note=f"build refused: {exc}")
+            return Outcome(False, [Check(command=command_line, exit=1, findings=[str(exc), *exc.details])], note=f"build refused: {exc}")
         results = _results(exc.report)
         below = _below(exc.report, results)
+        report = exc.report
+        harness_ok = (not (report.policy and report.policy.violations)
+                      and all(d in BEHAVIOR_DOMAINS for d in report.domains_not_run)
+                      and all(report.domain_passed(d) for d in report.harness_domains))
         findings = [str(exc), *below, *(d for d in exc.details if not d.startswith("not run: "))]
-        return Outcome(False, [Check(command=command, exit=1, findings=findings)], results,
-                       note="the gate failed: " + "; ".join(below or exc.details or [str(exc)]))
+        return Outcome(False, [Check(command=command_line, exit=1, findings=findings)], results,
+                       note="the gate failed: " + "; ".join(below or exc.details or [str(exc)]), harness_ok=harness_ok)
     except Exception as exc:  # an unexpected error in the build is a failed stage on the record, not a lost one
         error = f"{type(exc).__name__}: {exc}"
-        return Outcome(False, [Check(command=command, exit=1, findings=[f"the build stopped with an unexpected error: {error}"])],
+        return Outcome(False, [Check(command=command_line, exit=1, findings=[f"the build stopped with an unexpected error: {error}"])],
                        note=f"the build stopped with an unexpected error: {error}")
 
     gate = manifest["gate"]
     results = {d: DomainResult(passed=v["passed"], runs=v["runs"], threshold=thresholds.get(d, DEFAULT_THRESHOLD))
                for d, v in gate["domains"].items()}
     manual = gate.get("manual_controls") or []
-    build_check = Check(command=command, exit=0, findings=[f"bundle digest {manifest['digest']}",
+    build_check = Check(command=command_line, exit=0, findings=[f"bundle digest {manifest['digest']}",
                                                             *(f"manual control still open: {m}" for m in manual)])
     problems = verify_bundle(out)
     verify_check = Check(command=f"agent-factory verify {rel_out}", exit=1 if problems else 0, findings=problems)
     note = f"bundle {manifest['digest']}" + (f"; open manual controls: {', '.join(manual)}" if manual else "")
-    return Outcome(not problems, [build_check, verify_check], results, note)
+    return Outcome(not problems, [build_check, verify_check], results, note, harness_ok=not problems)

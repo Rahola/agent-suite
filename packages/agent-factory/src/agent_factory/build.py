@@ -145,8 +145,6 @@ def build_bundle(
             mismatches = key_mismatches(recorded, current)
             if mismatches:
                 raise FactoryError("replay refused, " + "; ".join(mismatches) + "; a live run is needed", report=report)
-        elif recordings:
-            save_replay_key(recordings, replay_key(spec_path, policy_path, tasks_path, model))
         try:
             run_behaviour(report, spec, target, model, str(tasks_path) if tasks_path else None, repeats, providers,
                           lambda done, total, run: print(f"[{done}/{total}] {run.case_id} #{run.repeat + 1}: "
@@ -166,6 +164,9 @@ def build_bundle(
             ) from exc
         except Exception as exc:  # provider or case errors must refuse the build, not crash it
             raise FactoryError(f"the behaviour run failed: {exc}", report=report) from exc
+        if recordings and not replay_only:
+            # Written only after a completed live run, so a matching key always means complete recordings.
+            save_replay_key(recordings, replay_key(spec_path, policy_path, tasks_path, model))
     if not report.passed:
         details = [f"{v.rule_id} {v.spec_path}: {v.message}" for v in (report.policy.violations if report.policy else [])]
         details += [f"not run: {d}" for d in report.domains_not_run]

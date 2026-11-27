@@ -120,6 +120,10 @@ The run is marked `needs-revision` when a behaviour stage fails (decision 5).
 - **A live run on an `access: api` profile needs three things:** a price for the model, a budget in the pipeline, and a recorded, signed confirmation (`confirm-budget`). The confirmation records who and when, the limit, and the provider cap the person states they have set. If any of the three is missing, the stage does not start and says which one.
 - **Enforcement.** After each model turn, the cost is added up. When the total passes the limit, the stage stops with an error that names what ran out, the amount spent and the case. The ledger records the spend. The overshoot is at most one model turn.
 - **Subscriptions and local models** (`access: subscription` or `local`) record tokens only. Their own quotas are their limit.
+- **Decided with #26:**
+  - A confirmation confirms exactly the pipeline's `budget.limit_eur`, and it allows one live run. A later live run needs a newer confirmation, and so does a run after an interrupted one, which may already have spent money.
+  - The paid turn that reaches the limit is recorded before the run stops, so it is not paid for again.
+  - `recordings.json` is written only after a completed live run.
 
 ### 8. Where the code lives
 
@@ -172,6 +176,8 @@ Today `agent-factory build` fails its gate when the policy sets a threshold for 
 - When the pipeline has a `behaviour` stage, stages 5 and 6 are one factory call: `build --model`, with recording and replay added to it (reusing `RecordingModel`). The runner records two ledger stages from the call: `build` (the harness domains and the bundle) and `behaviour` (the behaviour domains, provenance and cost).
 - If the behaviour domains fail, no bundle is written, as today, and the saved answers are kept.
 - When the pipeline has no `behaviour` stage, `build` runs alone, and it passes only if the policy sets no behaviour threshold.
+
+- **Decided with #26:** before the combined call, the runner checks the build and its harness domains without a model (in a scratch directory), so an agent that fails them never reaches a paid model. A replay miss records nothing and the run continues as a live run.
 
 How the issues split: #25 does the `build` stage and the harness path for policies without a behaviour threshold. #26 adds recording to `build --model`, the replay rule, the budget and the `behaviour` stage.
 
