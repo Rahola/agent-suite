@@ -100,10 +100,13 @@ class Spend:
     kept, and the overshoot is at most one model turn (ADR 0015 decision 7).
     """
 
-    def __init__(self, profile, model_name: str, budget_eur: float | None):
+    def __init__(self, profile, model_name: str, budget_eur: float | None, profile_name: str | None = None,
+                 providers_sha256: str | None = None):
         from agent_providers.config import price_of
 
         self.profile = profile
+        self.profile_name = profile_name
+        self.providers_sha256 = providers_sha256
         self.model_name = model_name
         self.budget_eur = budget_eur
         self.input_tokens = 0
@@ -133,9 +136,18 @@ class Spend:
             )
 
     def totals(self, replayed_turns: int | None = None) -> dict[str, Any]:
+        """The spend, and what it was counted with (#38): the profile, its access and the price. No credential."""
+        from agent_providers.config import price_of
+
         cost: dict[str, Any] = {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens, "eur": self.eur}
         if replayed_turns is not None:
             cost["replayed_turns"] = replayed_turns
+        if self.profile is not None:
+            price = price_of(self.profile, self.model_name)
+            cost.update(profile=self.profile_name, access=self.profile.access,
+                        price={"input": price.input, "output": price.output} if price else None)
+        if self.providers_sha256:
+            cost["providers_sha256"] = self.providers_sha256
         return cost
 
 
@@ -152,6 +164,18 @@ class MeteredModel:
         turn = self.inner.complete(system, messages, tools)
         self.spend.add(turn)
         return turn
+
+
+def _providers_sha256(providers: str | Path | None) -> str | None:
+    """sha256 of the provider config file a live run uses, if there is one (the built-in profiles have none)."""
+    from agent_providers import ProviderError
+    from agent_providers.config import find_config
+
+    try:
+        config = find_config(providers)
+    except ProviderError:
+        return None
+    return file_sha256(config) if config else None
 
 
 class BudgetGuard:
@@ -222,7 +246,8 @@ def run_behaviour(
         name = getattr(inner, "name", model_ref)
     print(f"behaviour: {len(cases)} case(s) x {repeats} repeat(s) = {len(cases) * repeats} agent runs on {name}"
           + (" (replay, no model called)" if replay_only else ""), file=sys.stderr)
-    spend = Spend(None if replay_only else profile, model_name, None if replay_only else budget_eur)
+    spend = Spend(None if replay_only else profile, model_name, None if replay_only else budget_eur,
+                  profile_name=profile_name, providers_sha256=None if replay_only else _providers_sha256(providers))
     recorders: list[RecordingModel] = []
 
     def factory(i: int):

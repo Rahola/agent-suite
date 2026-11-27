@@ -121,6 +121,7 @@
     },
     "Cost": {
       "additionalProperties": false,
+      "description": "What a behaviour revision used, and what its EUR figure was computed from (#38).\n\n``profile``, ``access``, ``price`` and ``providers_sha256`` say which provider profile the run\nused and at which price it was counted, so two runs with different profiles or prices can be\ntold apart. No credential is recorded: profiles refer to them by environment variable name only.",
       "properties": {
         "input_tokens": {
           "default": 0,
@@ -146,6 +147,62 @@
           ],
           "default": null,
           "title": "Eur"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The provider profile the model reference resolved to",
+          "title": "Profile"
+        },
+        "access": {
+          "anyOf": [
+            {
+              "enum": [
+                "api",
+                "local",
+                "subscription"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Access"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Price"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The price the EUR figure was computed with; None when not counted in EUR"
+        },
+        "providers_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "sha256 of the provider config file the run used, when there was one",
+          "title": "Providers Sha256"
         }
       },
       "title": "Cost",
@@ -346,6 +403,28 @@
         "sha256"
       ],
       "title": "FileDigest",
+      "type": "object"
+    },
+    "Price": {
+      "additionalProperties": false,
+      "description": "EUR per million tokens, as the provider profile set it when the run was counted.",
+      "properties": {
+        "input": {
+          "minimum": 0.0,
+          "title": "Input",
+          "type": "number"
+        },
+        "output": {
+          "minimum": 0.0,
+          "title": "Output",
+          "type": "number"
+        }
+      },
+      "required": [
+        "input",
+        "output"
+      ],
+      "title": "Price",
       "type": "object"
     },
     "Revision": {

@@ -124,6 +124,7 @@ The run is marked `needs-revision` when a behaviour stage fails (decision 5).
   - A confirmation confirms exactly the pipeline's `budget.limit_eur`, and it allows one live run. A later live run needs a newer confirmation, and so does a run after an interrupted one, which may already have spent money.
   - The paid turn that reaches the limit is recorded before the run stops, so it is not paid for again.
   - `recordings.json` is written only after a completed live run.
+- **Decided with #38:** a live revision's `cost` also records the profile, its access, the price it was counted with and the sha256 of the provider config file. It never records credentials.
 
 ### 8. Where the code lives
 

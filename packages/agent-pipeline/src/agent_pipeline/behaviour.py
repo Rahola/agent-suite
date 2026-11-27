@@ -142,7 +142,9 @@ def _report_results(report: Any, thresholds: dict[str, float]) -> dict[str, Doma
 def _cost(data: dict | None) -> Cost | None:
     if not data:
         return None
-    return Cost(input_tokens=data.get("input_tokens", 0), output_tokens=data.get("output_tokens", 0), eur=data.get("eur"))
+    return Cost(input_tokens=data.get("input_tokens", 0), output_tokens=data.get("output_tokens", 0), eur=data.get("eur"),
+                profile=data.get("profile"), access=data.get("access"), price=data.get("price"),
+                providers_sha256=data.get("providers_sha256"))
 
 
 def _below(results: dict[str, DomainResult]) -> list[str]:
@@ -201,7 +203,8 @@ def combined(pipeline: Pipeline, base: Path, run_dir: Path, revision: int, thres
         b = build.Outcome(False, [build.Check(command=command, exit=1, findings=[str(exc)])], harness_results or harness.results,
                           note=f"{NO_BUNDLE_NOTE}, because the behaviour run stopped: " + note, harness_ok=True)
         return Unit(build=b, results=behaviour_results, provenance="live", note=note, budget_ran_out=True,
-                    cost=Cost(input_tokens=exc.input_tokens, output_tokens=exc.output_tokens, eur=exc.eur),
+                    cost=_cost(exc.report.behavior_cost if exc.report and exc.report.behavior_cost else None)
+                    or Cost(input_tokens=exc.input_tokens, output_tokens=exc.output_tokens, eur=exc.eur),
                     evidence=[answers.as_posix()] if (run_dir / answers).is_dir() else [])
     except FactoryError as exc:
         if isinstance(exc.__cause__, ReplayMiss):

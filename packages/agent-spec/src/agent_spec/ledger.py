@@ -98,10 +98,29 @@ class DomainResult(_Strict):
     threshold: float | None = Field(default=None, ge=0.0, le=1.0)
 
 
+class Price(_Strict):
+    """EUR per million tokens, as the provider profile set it when the run was counted."""
+
+    input: float = Field(ge=0.0)
+    output: float = Field(ge=0.0)
+
+
 class Cost(_Strict):
+    """What a behaviour revision used, and what its EUR figure was computed from (#38).
+
+    ``profile``, ``access``, ``price`` and ``providers_sha256`` say which provider profile the run
+    used and at which price it was counted, so two runs with different profiles or prices can be
+    told apart. No credential is recorded: profiles refer to them by environment variable name only.
+    """
+
     input_tokens: int = Field(default=0, ge=0)
     output_tokens: int = Field(default=0, ge=0)
-    eur: float | None = Field(default=None, ge=0.0)  # None for subscriptions and local models
+    eur: float | None = Field(default=None, ge=0.0)  # None for subscriptions and local models, and for replays
+    profile: str | None = Field(default=None, description="The provider profile the model reference resolved to")
+    access: Literal["api", "local", "subscription"] | None = None
+    price: Price | None = Field(default=None, description="The price the EUR figure was computed with; None when not counted in EUR")
+    providers_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$",
+                                         description="sha256 of the provider config file the run used, when there was one")
 
 
 class Approval(_Strict):

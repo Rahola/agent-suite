@@ -84,6 +84,7 @@ def test_record_then_replay_without_a_model(tmp_path, paths, policy_file, monkey
     assert live_gate["provenance"] == "live" and live_gate["behaviour_model"] == MODEL_REF
     assert live_gate["cost"]["eur"] is not None and live_gate["cost"]["input_tokens"] > 0
     assert live_gate["cost"]["replayed_turns"] == 0
+    assert live_gate["cost"]["price"] == {"input": 1.0, "output": 2.0} and live_gate["cost"]["profile"] == "fake"
 
     no_model(monkeypatch)  # replay must not construct or call a model
     replayed = tmp_path / "replayed"
@@ -108,7 +109,12 @@ def test_a_second_live_run_meters_only_new_calls(tmp_path, paths, policy_file, m
     capsys.readouterr()
     gate = load_manifest(tmp_path / "b2")["gate"]
     assert gate["provenance"] == "live"
-    assert gate["cost"] == {"input_tokens": 0, "output_tokens": 0, "eur": 0.0, "replayed_turns": 8}
+    cost = gate["cost"]
+    assert {k: cost[k] for k in ("input_tokens", "output_tokens", "eur", "replayed_turns")} == \
+        {"input_tokens": 0, "output_tokens": 0, "eur": 0.0, "replayed_turns": 8}
+    # what the EUR figure was counted with (#38): the profile, its access, the price and the config file
+    assert (cost["profile"], cost["access"], cost["price"]) == ("fake", "api", {"input": 1.0, "output": 2.0})
+    assert len(cost["providers_sha256"]) == 64
 
 
 @pytest.mark.parametrize("part", ["spec", "policy", "tasks", "model"])
