@@ -95,6 +95,11 @@ def _approve(args) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_USAGE
     if args.command == "confirm-budget":
+        from .behaviour import estimate
+
+        est = estimate(pipeline, pipeline_path.parent.resolve(), ledger)
+        for line in est.lines() if est else []:
+            print(line)
         print(f"budget confirmation of {args.limit_eur:.2f} EUR (provider cap {args.provider_cap_eur:.2f} EUR) signed by {args.by}: {written}")
         print("it is verified and recorded on the next `agent-pipeline run`, and allows one live behaviour run")
         return 0

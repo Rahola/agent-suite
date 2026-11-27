@@ -64,6 +64,41 @@ def load_adapter(name: str = DEFAULT_ADAPTER):
         raise FactoryError(f"runtime adapter {name!r} cannot be loaded: {exc}") from exc
 
 
+def _target(spec, tools_ref: str | None, mcp_config: str | Path | None, adapter_name: str):
+    """The agent as the runtime will serve it, with its tools: (adapter, target, build_ref, bundle_ref, base_dir)."""
+    adapter = load_adapter(adapter_name)
+    if mcp_config and tools_ref:
+        raise FactoryError("give either --tools or --mcp, not both")
+    # Two references to the same tools: `build_ref` is where they are now, for this build's checks;
+    # `bundle_ref` is what the manifest records, valid inside the bundle the runtime will serve.
+    if mcp_config:
+        if not Path(mcp_config).is_file():
+            raise FactoryError(f"MCP tools config not found: {mcp_config}")
+        build_ref, base_dir = f"mcp:{Path(mcp_config).name}", Path(mcp_config).parent
+        bundle_ref = "mcp:tools.yaml"  # the config is copied into the bundle under this fixed name
+    else:
+        build_ref = bundle_ref = tools_ref or adapter.DEFAULT_TOOLS
+        base_dir = Path(".")
+    try:
+        target = adapter.target(spec, build_ref, base_dir)
+    except Exception as exc:
+        raise FactoryError(f"the runtime cannot load the tools {build_ref!r}: {exc}") from exc
+    return adapter, target, build_ref, bundle_ref, base_dir
+
+
+def behaviour_case_count(spec_path: str | Path, tasks_path: str | Path | None = None, tools_ref: str | None = None,
+                         mcp_config: str | Path | None = None, adapter_name: str = DEFAULT_ADAPTER) -> int:
+    """How many behaviour cases ``build --model`` would run per repeat, for a cost estimate. Calls no model."""
+    from agent_testsuite.behavior import BEHAVIOR_DOMAINS, build_cases
+
+    try:
+        spec = load_spec(spec_path)
+    except (ValidationError, ValueError, OSError) as exc:
+        raise FactoryError(f"input is not valid: {exc}") from exc
+    _, target, *_ = _target(spec, tools_ref, mcp_config, adapter_name)
+    return len(build_cases(spec, target, list(BEHAVIOR_DOMAINS), str(tasks_path) if tasks_path else None))
+
+
 def build_bundle(
     spec_path: str | Path,
     out: str | Path,
@@ -100,23 +135,7 @@ def build_bundle(
         raise FactoryError("the spec breaks the policy or the catalog",
                            [f"{v.rule_id} {v.spec_path}: {v.message}" for v in violations])
 
-    adapter = load_adapter(adapter_name)
-    if mcp_config and tools_ref:
-        raise FactoryError("give either --tools or --mcp, not both")
-    # Two references to the same tools: `build_ref` is where they are now, for this build's checks;
-    # `bundle_ref` is what the manifest records, valid inside the bundle the runtime will serve.
-    if mcp_config:
-        if not Path(mcp_config).is_file():
-            raise FactoryError(f"MCP tools config not found: {mcp_config}")
-        build_ref, base_dir = f"mcp:{Path(mcp_config).name}", Path(mcp_config).parent
-        bundle_ref = "mcp:tools.yaml"  # the config is copied into the bundle under this fixed name
-    else:
-        build_ref = bundle_ref = tools_ref or adapter.DEFAULT_TOOLS
-        base_dir = Path(".")
-    try:
-        target = adapter.target(spec, build_ref, base_dir)
-    except Exception as exc:
-        raise FactoryError(f"the runtime cannot load the tools {build_ref!r}: {exc}") from exc
+    adapter, target, build_ref, bundle_ref, base_dir = _target(spec, tools_ref, mcp_config, adapter_name)
     if catalog:
         changed = adapter.pin_problems(spec, catalog, adapter.load_registry(build_ref, base_dir))
         if changed:

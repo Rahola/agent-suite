@@ -22,6 +22,7 @@ and local models record tokens only.
 
 from __future__ import annotations
 
+import json
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -32,7 +33,7 @@ from agent_spec.ledger import Cost, DomainResult, Ledger
 from agent_spec.pipeline import Pipeline
 from agent_testsuite.behavior import BEHAVIOR_DOMAINS
 from agent_testsuite.core import DEFAULT_THRESHOLD
-from agent_testsuite.gate import key_mismatches, load_replay_key, model_access, replay_key
+from agent_testsuite.gate import RECORDINGS_FILE, key_mismatches, load_replay_key, model_access, model_price, replay_key
 from agent_testsuite.recording import ReplayMiss
 
 from . import approvals, build
@@ -96,6 +97,87 @@ def replay_check(pipeline: Pipeline, base: Path) -> tuple[bool, str]:
     if mismatches:
         return False, "the recordings do not match: " + "; ".join(mismatches)
     return True, "the recordings match the spec, the policy, the test cases and the model"
+
+
+@dataclass
+class Estimate:
+    """What a live behaviour run can cost (#39). Nothing here changes the limit, which comes only from the pipeline."""
+
+    runs: int  # agent runs: behaviour cases × repeats
+    max_tokens: int  # the spec's budgets.max_tokens, per agent run
+    price: tuple[float, float]  # EUR per million input and output tokens
+    upper_eur: float
+    estimate_eur: float | None = None
+    basis: str | None = None
+
+    def lines(self) -> list[str]:
+        pin, pout = self.price
+        out = [f"cost: at most about {self.upper_eur:.2f} EUR: {self.runs} agent runs × {self.max_tokens} tokens (the spec's "
+               f"max_tokens) at {max(pin, pout)} EUR per million tokens, the higher of the input and output price; "
+               "an agent run stops after the turn that passes max_tokens, so it can go over by one turn"]
+        if self.estimate_eur is not None:
+            out.append(f"cost: estimated {self.estimate_eur:.2f} EUR, from {self.basis}")
+        return out
+
+
+def _recorded_tokens(folder: Path) -> tuple[int, int, int] | None:
+    """(turns, input tokens, output tokens) in a complete recording, or None."""
+    if not (folder / RECORDINGS_FILE).is_file():
+        return None
+    turns = tin = tout = 0
+    for path in folder.glob("*.json"):
+        if path.name == RECORDINGS_FILE:
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            tin, tout, turns = tin + int(data.get("input_tokens") or 0), tout + int(data.get("output_tokens") or 0), turns + 1
+        except (OSError, ValueError, TypeError):
+            continue
+    return (turns, tin, tout) if turns else None
+
+
+def estimate(pipeline: Pipeline, base: Path, ledger: Ledger, providers: str | None = None) -> Estimate | None:
+    """An upper bound and, when there is history, an estimate of a live run's cost. None without a price.
+
+    The upper bound: behaviour cases × repeats × the spec's max_tokens, priced at the higher of the
+    input and output price. The estimate: the tokens per agent run of this run's last live revision,
+    else the tokens of an earlier complete recording (even a stale one), at today's price.
+    """
+    from agent_factory.build import FactoryError as _FactoryError, behaviour_case_count
+    from agent_spec import load_spec
+
+    behaviour = pipeline.behaviour()
+    s = pipeline.subject
+    try:
+        price = model_price(behaviour.model, providers)
+        if price is None:
+            return None
+        cases = behaviour_case_count(base / s.spec, base / s.tasks if s.tasks else None, s.tools,
+                                     base / s.mcp if s.mcp else None)
+        max_tokens = load_spec(base / s.spec).budgets.max_tokens
+    except (ValueError, OSError, _FactoryError):
+        return None
+    pin, pout = price
+    runs = cases * behaviour.repeats
+    est = Estimate(runs=runs, max_tokens=max_tokens, price=price, upper_eur=runs * max_tokens * max(pin, pout) / 1e6)
+
+    paid = [r for r in ledger.stages.get("behaviour", []) if r.provenance == "live" and r.cost and r.repeats]
+    if paid and cases:
+        last = paid[-1]
+        done = cases * last.repeats
+        per_in, per_out = last.cost.input_tokens / done, last.cost.output_tokens / done
+        est.estimate_eur = runs * (per_in * pin + per_out * pout) / 1e6
+        est.basis = (f"behaviour revision {last.revision} of this run ({last.cost.input_tokens} input + "
+                     f"{last.cost.output_tokens} output tokens over {done} agent runs), at today's price")
+        return est
+    folder = recordings_dir(pipeline, base)
+    recorded = _recorded_tokens(folder) if folder else None
+    if recorded:
+        turns, tin, tout = recorded
+        est.estimate_eur = (tin * pin + tout * pout) / 1e6
+        est.basis = (f"an earlier complete recording in {behaviour.recordings} ({turns} turns, {tin} input + {tout} output "
+                     "tokens), at today's price; turns already recorded are replayed and cost nothing")
+    return est
 
 
 def live_plan(pipeline: Pipeline, ledger: Ledger, why: str, providers: str | None = None) -> Plan:

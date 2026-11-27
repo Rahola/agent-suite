@@ -77,6 +77,25 @@ def model_access(model_ref: str, providers: str | Path | None = None) -> tuple[s
     return profile.access, price_of(profile, model_name) is not None
 
 
+def model_price(model_ref: str, providers: str | Path | None = None) -> tuple[float, float] | None:
+    """(EUR per million input tokens, EUR per million output tokens) of a model reference, or None.
+
+    None when the profile has no price for the model, or is a subscription or local profile.
+    Raises ValueError when the reference cannot be resolved.
+    """
+    try:
+        from agent_providers import ProviderError
+        from agent_providers.config import price_of, profile_of
+    except ImportError as exc:
+        raise ValueError("running a real model needs the agentsuite-providers package") from exc
+    try:
+        profile, model_name = profile_of(model_ref, config=providers)
+    except ProviderError as exc:
+        raise ValueError(str(exc)) from exc
+    price = price_of(profile, model_name)
+    return (price.input, price.output) if price else None
+
+
 class BudgetExhausted(RuntimeError):
     """A live run reached its EUR budget. Carries the spend; the run loop adds ``case_id`` and ``report``."""
 

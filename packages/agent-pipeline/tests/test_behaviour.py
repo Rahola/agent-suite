@@ -383,3 +383,65 @@ def test_a_budget_stop_records_the_price_too(paid, go, approve, monkeypatch):
     assert live(paid, go, approve).code == EXIT_BUDGET
     cost = verified_ledger(paid["run"]).latest("behaviour").cost
     assert cost.eur == pytest.approx(6.0) and cost.price.input == 1.0 and cost.profile == "fake"
+
+
+# --- the cost estimate before the budget confirmation (#39) -------------------------------------
+
+
+def test_the_waiting_message_shows_an_upper_bound_without_calling_a_model(paid, go, approve, monkeypatch):
+    no_model(monkeypatch)
+    result = to_behaviour(paid, go, approve)
+    # 8 cases x 3 repeats x 40000 max_tokens at 2.0 EUR per million (the higher of 1.0 and 2.0) = 1.92 EUR
+    assert any("cost: at most about 1.92 EUR: 24 agent runs × 40000 tokens" in line for line in result.lines), result.lines
+    assert not any("cost: estimated" in line for line in result.lines)  # no history yet
+
+
+def test_confirm_budget_repeats_the_numbers_it_is_signed_against(paid, go, approve, monkeypatch, capsys):
+    no_model(monkeypatch)
+    to_behaviour(paid, go, approve)
+    capsys.readouterr()
+    assert confirm(paid) == 0
+    out = capsys.readouterr().out
+    assert "cost: at most about 1.92 EUR" in out and "budget confirmation of 5.00 EUR" in out
+
+
+def test_the_estimate_uses_this_runs_last_live_revision(paid, go, approve, edit, monkeypatch):
+    model(monkeypatch, input_tokens=1000, output_tokens=100)
+    live(paid, go, approve)
+    shutil.rmtree(paid["src"] / "recordings")  # so the estimate can only come from the ledger
+    edit(paid["src"] / "reference-agent.yaml", "max_steps: 8", "max_steps: 7")
+    no_model(monkeypatch)
+    go(paid)
+    approve(paid)
+    result = go(paid)
+    rev = verified_ledger(paid["run"]).stages["behaviour"][0]
+    expected = (rev.cost.input_tokens * 1.0 + rev.cost.output_tokens * 2.0) / 1e6  # same cases and repeats
+    line = next(line for line in result.lines if "cost: estimated" in line)
+    assert f"estimated {expected:.2f} EUR, from behaviour revision 1 of this run" in line
+
+
+def test_the_estimate_uses_an_earlier_complete_recording_even_a_stale_one(paid, go, approve, monkeypatch, tmp_path):
+    model(monkeypatch, input_tokens=1000, output_tokens=100)
+    live(paid, go, approve)
+    spec = paid["src"] / "reference-agent.yaml"
+    spec.write_bytes(spec.read_bytes() + b"\n")  # the recordings no longer match: a live run is needed
+    no_model(monkeypatch)
+    fresh_run(paid, tmp_path, "run2")
+    go(paid)
+    approve(paid)
+    result = go(paid)
+    assert any("cost: estimated" in line and "from an earlier complete recording in recordings/handbook-assistant/" in line
+               for line in result.lines), result.lines
+
+
+def test_no_estimate_without_a_price(paid, go, approve, monkeypatch):
+    from agent_pipeline import behaviour
+
+    model(monkeypatch)
+    paid["providers"].write_text(yaml.safe_dump({"profiles": {"fake": {
+        "kind": "cli", "access": "subscription", "command": [sys.executable, "-c", "pass"]}}}))
+    from agent_pipeline.runner import load
+    from agent_spec.ledger import FileDigest, new_ledger
+
+    ledger = new_ledger("r", FileDigest(path="p", sha256="0" * 64), "s")
+    assert behaviour.estimate(load(paid["pipeline"]), paid["src"], ledger) is None

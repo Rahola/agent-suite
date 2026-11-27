@@ -181,6 +181,8 @@ def _run_unit(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledger
         if plan.blocked:
             lines.append(f"behaviour: not started ({plan.why}): {plan.blocked}")
             if plan.waiting:
+                est = behaviour.estimate(pipeline, base, ledger)
+                lines += [f"  {line}" for line in (est.lines() if est else [])]
                 lines.append(f"next: a listed approver confirms the budget: agent-pipeline confirm-budget {run_dir} --by NAME "
                              f"--key KEY --limit-eur {plan.budget_eur} --provider-cap-eur CAP")
                 return EXIT_WAITING, "waiting-approval", lines
