@@ -140,3 +140,11 @@ def test_invalid_prices(tmp_path, body, message):
     (tmp_path / "providers.yaml").write_text(body)
     with pytest.raises(ProviderError, match=message):
         load_profiles()
+
+
+def test_split_ref_is_the_one_place_a_reference_is_taken_apart():
+    from agent_providers.config import split_ref
+
+    assert split_ref("mistral:mistral-medium-latest") == ("mistral", "mistral-medium-latest")
+    assert split_ref("ollama") == ("ollama", "")
+    assert split_ref("gw:org/model:v2") == ("gw", "org/model:v2")  # only the first colon separates

@@ -91,7 +91,7 @@ The runner finds the provider profiles the same way the other commands do: `AGEN
 
 - the profile and its `access`;
 - the price per million input and output tokens;
-- the sha256 of the provider config file.
+- the sha256 of the provider config file. It identifies the whole file that was used, so a change to any profile in it gives a new digest; the profile the run used is in `profile`.
 
 `status` shows these next to the cost. The ledger never holds a credential or an environment variable's value.
 

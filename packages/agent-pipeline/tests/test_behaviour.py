@@ -195,6 +195,10 @@ def test_a_subscription_model_needs_no_confirmation_and_no_eur(paid, go, approve
     assert result.code == EXIT_WAITING, result.lines
     rev = verified_ledger(paid["run"]).latest("behaviour")
     assert rev.status == "waiting-approval" and rev.cost.eur is None and rev.cost.input_tokens > 0
+    assert (rev.cost.profile, rev.cost.access, rev.cost.price) == ("fake", "subscription", None)
+    from agent_pipeline.status import describe_cost
+
+    assert "not counted in EUR (access subscription)" in describe_cost(rev.cost)
 
 
 # --- replay --------------------------------------------------------------------------------

@@ -67,7 +67,7 @@ def describe_cost(cost) -> str:
         if cost.price:
             text += f" at {cost.price.input}/{cost.price.output} EUR per million input/output tokens"
     else:
-        text += ", not counted in EUR"
+        text += ", not counted in EUR" + (f" (access {cost.access})" if cost.access and cost.access != "api" else "")
     if cost.profile:
         text += f" (profile {cost.profile}, access {cost.access}" + \
             (f", provider config sha256 {cost.providers_sha256[:12]}…" if cost.providers_sha256 else ", built-in profile") + ")"

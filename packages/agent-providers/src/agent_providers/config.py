@@ -154,9 +154,18 @@ def load_profiles(path: str | Path | None = None) -> dict[str, Profile]:
         raise ProviderError(f"invalid provider profile: {exc}") from exc
 
 
+def split_ref(ref: str) -> tuple[str, str]:
+    """``profile:model`` → (profile name, model); the model is empty for a bare ``profile``.
+
+    The one place a model reference is taken apart, so every caller agrees on the profile name.
+    """
+    profile_name, _, model = ref.partition(":")
+    return profile_name, model
+
+
 def profile_of(ref: str, *, tier: str | None = None, config: str | Path | None = None) -> tuple[Profile, str]:
     """The profile and the model behind a ``profile:model`` reference, without constructing a model."""
-    profile_name, _, model = ref.partition(":")
+    profile_name, model = split_ref(ref)
     profiles = load_profiles(config)
     profile = profiles.get(profile_name)
     if profile is None:
@@ -172,7 +181,7 @@ def profile_of(ref: str, *, tier: str | None = None, config: str | Path | None =
 def resolve(ref: str, *, tier: str | None = None, config: str | Path | None = None) -> ModelProvider:
     """Build a model from ``profile:model``, or from ``profile`` alone using the tier or default model."""
     profile, model = profile_of(ref, tier=tier, config=config)
-    return build(profile, model, name=f"{ref.partition(':')[0]}:{model}")
+    return build(profile, model, name=f"{split_ref(ref)[0]}:{model}")
 
 
 def price_of(profile: Profile, model: str) -> Price | None:

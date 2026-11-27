@@ -111,16 +111,16 @@ class Spend:
         self.budget_eur = budget_eur
         self.input_tokens = 0
         self.output_tokens = 0
-        self.eur: float | None = 0.0 if (profile is not None and price_of(profile, model_name) is not None) else None
+        # Resolved once: every turn is counted with this price, and totals() records this same price.
+        self.price = price_of(profile, model_name) if profile is not None else None
+        self.eur: float | None = 0.0 if self.price is not None else None
         self.exhausted = False
 
     def add(self, turn) -> None:
-        from agent_providers.config import cost_eur
-
         self.input_tokens += turn.input_tokens
         self.output_tokens += turn.output_tokens
-        cost = cost_eur(self.profile, self.model_name, turn.input_tokens, turn.output_tokens) if self.profile else None
-        if cost is not None:
+        if self.price is not None:
+            cost = (turn.input_tokens * self.price.input + turn.output_tokens * self.price.output) / 1_000_000
             self.eur = (self.eur or 0.0) + cost
             if self.budget_eur is not None and self.eur >= self.budget_eur:
                 self.exhausted = True
@@ -137,15 +137,12 @@ class Spend:
 
     def totals(self, replayed_turns: int | None = None) -> dict[str, Any]:
         """The spend, and what it was counted with (#38): the profile, its access and the price. No credential."""
-        from agent_providers.config import price_of
-
         cost: dict[str, Any] = {"input_tokens": self.input_tokens, "output_tokens": self.output_tokens, "eur": self.eur}
         if replayed_turns is not None:
             cost["replayed_turns"] = replayed_turns
         if self.profile is not None:
-            price = price_of(self.profile, self.model_name)
             cost.update(profile=self.profile_name, access=self.profile.access,
-                        price={"input": price.input, "output": price.output} if price else None)
+                        price={"input": self.price.input, "output": self.price.output} if self.price else None)
         if self.providers_sha256:
             cost["providers_sha256"] = self.providers_sha256
         return cost
@@ -219,17 +216,17 @@ def run_behaviour(
         raise ValueError("replay_only needs a recordings directory")
     try:
         from agent_providers import ProviderError, resolve
-        from agent_providers.config import price_of, profile_of
+        from agent_providers.config import price_of, profile_of, split_ref
     except ImportError as exc:
         raise ValueError("running a real model needs the agentsuite-providers package") from exc
     cases = build_cases(spec, target, list(BEHAVIOR_DOMAINS), tasks)
     if not cases:
         return 0
-    profile_name = model_ref.partition(":")[0]
+    profile_name = split_ref(model_ref)[0]
     try:
         profile, model_name = profile_of(model_ref, tier=spec.model.tier, config=providers)
     except ProviderError:
-        profile, model_name = None, model_ref.partition(":")[2]
+        profile, model_name = None, split_ref(model_ref)[1]
     if replay_only:
         inner = None  # a replay never constructs or calls a model
         name = f"{profile_name}:{model_name}" if profile else model_ref
