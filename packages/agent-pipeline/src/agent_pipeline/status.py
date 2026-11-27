@@ -59,6 +59,33 @@ def _times(ledger: Ledger) -> list[str]:
     return lines
 
 
+def describe_cost(cost) -> str:
+    """One line: the tokens, the EUR figure, and what it was counted with (#38)."""
+    text = f"{cost.input_tokens} input + {cost.output_tokens} output tokens"
+    if cost.eur is not None:
+        text += f", {cost.eur:.4f} EUR"
+        if cost.price:
+            text += f" at {cost.price.input}/{cost.price.output} EUR per million input/output tokens"
+    else:
+        text += ", not counted in EUR" + (f" (access {cost.access})" if cost.access and cost.access != "api" else "")
+    if cost.profile:
+        text += f" (profile {cost.profile}, access {cost.access}" + \
+            (f", provider config sha256 {cost.providers_sha256[:12]}…" if cost.providers_sha256 else ", built-in profile") + ")"
+    return text
+
+
+def _costs(ledger: Ledger) -> list[str]:
+    revisions = [r for r in ledger.stages.get("behaviour", []) if r.cost]
+    if not revisions:
+        return []
+    out = ["behaviour cost:"]
+    out += [f"  revision {r.revision} ({r.provenance or 'interrupted'}): {describe_cost(r.cost)}" for r in revisions]
+    paid = [r.cost.eur for r in revisions if r.cost.eur is not None]
+    if len(revisions) > 1 and paid:
+        out.append(f"  all revisions: {sum(paid):.4f} EUR")
+    return out
+
+
 def _events(ledger: Ledger) -> list[str]:
     out = []
     for e in ledger.events:
@@ -80,6 +107,9 @@ def render(ledger: Ledger, keyid: str, key_source: str) -> str:
     for stage in names:
         rev = ledger.latest(stage)
         out.append(f"{stage:<10} {rev.revision if rev else '-':>3}  {rev.status if rev else 'not-run':<17} {_why(stage, rev)}".rstrip())
+    costs = _costs(ledger)
+    if costs:
+        out += ["", *costs]
     if ledger.events:
         out += ["", "human actions:", *_events(ledger)]
     out += ["", *_times(ledger)]

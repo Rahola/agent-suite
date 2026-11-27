@@ -304,6 +304,7 @@ Only the runner (`agent-pipeline`) writes a ledger, and only through this module
 | `stages` | Stage name → list of revisions, numbered 1, 2, … |
 | A revision | `status` (`not-run`, `running`, `passed`, `failed`, `waiting-approval`, `approved`, `stale`), times, `inputs`, `outputs`, `checks`, `model`, `provenance` (`live` or `replay`), `repeats`, `results` per domain against the threshold, `cost`, `evidence`, `approval` |
 | A file entry | `path`, `sha256` and `base`: `pipeline` (relative to the pipeline file's directory) or `run` (relative to the run directory) |
+| `cost` | `input_tokens`, `output_tokens`, `eur` (null when not counted in EUR), and what the EUR figure was counted with: `profile`, `access`, `price` (EUR per million input and output tokens) and `providers_sha256`, the digest of the provider config file. Credentials are never recorded, because profiles refer to them by environment variable name |
 | `approval` | `by`, `keyid`, `signature`, `at`, `user`, `host`, `note`, `minutes`, and `approved`: the files approved, with their digests |
 | `events` | Human actions with their times: `approve`, `confirm-budget` (both signed) and `decision` |
 

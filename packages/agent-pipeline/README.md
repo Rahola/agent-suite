@@ -87,7 +87,13 @@ The steps:
 
 **Budget confirmation.** `confirm-budget` confirms exactly the pipeline's `budget.limit_eur`: it cannot raise or lower it, because that changes only with the pipeline file. It also records the hard cap the person says they have set at the provider, which is the outer limit. Like an approval, it is signed with a listed approver's key, written to `approvals/budget-<time>.json`, and verified and recorded as an event by the next `run`. Each live run needs its own confirmation, an interrupted one included.
 
-The runner finds the provider profiles the same way the other commands do: `AGENT_SUITE_PROVIDERS`, or `providers.yaml` in the current directory.
+The runner finds the provider profiles the same way the other commands do: `AGENT_SUITE_PROVIDERS`, or `providers.yaml` in the current directory. Since two people can run the same pipeline with different profiles or prices, a live revision's `cost` records what its EUR figure was counted with:
+
+- the profile and its `access`;
+- the price per million input and output tokens;
+- the sha256 of the provider config file. It identifies the whole file that was used, so a change to any profile in it gives a new digest; the profile the run used is in `profile`.
+
+`status` shows these next to the cost. The ledger never holds a credential or an environment variable's value.
 
 ## Approving
 

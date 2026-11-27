@@ -195,6 +195,10 @@ def test_a_subscription_model_needs_no_confirmation_and_no_eur(paid, go, approve
     assert result.code == EXIT_WAITING, result.lines
     rev = verified_ledger(paid["run"]).latest("behaviour")
     assert rev.status == "waiting-approval" and rev.cost.eur is None and rev.cost.input_tokens > 0
+    assert (rev.cost.profile, rev.cost.access, rev.cost.price) == ("fake", "subscription", None)
+    from agent_pipeline.status import describe_cost
+
+    assert "not counted in EUR (access subscription)" in describe_cost(rev.cost)
 
 
 # --- replay --------------------------------------------------------------------------------
@@ -331,3 +335,51 @@ def test_a_failed_behaviour_stage_rerun_unchanged_stays_needs_revision(paid, go,
     result = go(paid)
     assert result.code == EXIT_FAILED
     assert verified_ledger(paid["run"]).status == "needs-revision"
+
+
+# --- what the cost was counted with (#38) --------------------------------------------------------
+
+
+def test_a_live_revision_records_the_profile_access_and_price_it_was_counted_with(paid, go, approve, monkeypatch, capsys):
+    model(monkeypatch)
+    live(paid, go, approve)
+    cost = verified_ledger(paid["run"]).latest("behaviour").cost
+    assert (cost.profile, cost.access) == ("fake", "api")
+    assert (cost.price.input, cost.price.output) == (1.0, 2.0)
+    assert cost.providers_sha256 == hashlib.sha256(paid["providers"].read_bytes()).hexdigest()
+    capsys.readouterr()
+    assert main(["status", str(paid["run"])]) == 0
+    out = capsys.readouterr().out
+    assert "at 1.0/2.0 EUR per million input/output tokens (profile fake, access api, provider config sha256" in out
+
+
+def test_the_ledger_holds_no_credential(paid, go, approve, monkeypatch):
+    secret = "sk-test-0123456789abcdef0123456789abcdef"
+    monkeypatch.setenv("FAKE_PROVIDER_KEY", secret)
+    paid["providers"].write_text(yaml.safe_dump({"profiles": {"fake": {
+        "kind": "openai-compatible", "access": "api", "base_url": "https://llm.example.invalid/v1",
+        "api_key_env": "FAKE_PROVIDER_KEY", "prices": {"model": {"input": 1.0, "output": 2.0}}}}}))
+    model(monkeypatch)  # resolve is patched: nothing is sent anywhere
+    live(paid, go, approve)
+    text = (paid["run"] / "ledger.json").read_text(encoding="utf-8")
+    assert secret not in text and "FAKE_PROVIDER_KEY" not in text
+    assert verified_ledger(paid["run"]).latest("behaviour").cost.price is not None
+
+
+def test_a_replay_records_no_price(paid, go, approve, monkeypatch, tmp_path):
+    model(monkeypatch)
+    live(paid, go, approve)
+    no_model(monkeypatch)
+    fresh_run(paid, tmp_path, "run2")
+    go(paid)
+    approve(paid)
+    go(paid)
+    cost = verified_ledger(paid["run"]).latest("behaviour").cost
+    assert cost.eur is None and cost.price is None and cost.profile is None
+
+
+def test_a_budget_stop_records_the_price_too(paid, go, approve, monkeypatch):
+    model(monkeypatch, input_tokens=1_000_000, output_tokens=1_000_000)
+    assert live(paid, go, approve).code == EXIT_BUDGET
+    cost = verified_ledger(paid["run"]).latest("behaviour").cost
+    assert cost.eur == pytest.approx(6.0) and cost.price.input == 1.0 and cost.profile == "fake"
