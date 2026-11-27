@@ -23,6 +23,9 @@ scripted model answers one live run, and the slice then replays that. Synthetic 
 prove the machinery, not the agent's behaviour on a real model.
 
 Exit code 0 when every check holds, 1 otherwise.
+
+It patches ``agent_providers.resolve`` and ``AGENT_SUITE_PROVIDERS`` for the process and restores
+them at the end, so run it as one process, one run at a time.
 """
 
 from __future__ import annotations
@@ -34,6 +37,8 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+
+import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 EXAMPLES = REPO / "examples"
@@ -88,22 +93,22 @@ def workspace(root: Path, synthetic: bool) -> dict:
     shutil.copyfile(approver_pub, src / "keys" / "ci-test-approver.pub")
 
     pipeline = src / "pipeline.example.yaml"
-    text = pipeline.read_text(encoding="utf-8")
-    start = text.index("approvers:")
-    end = text.index("stages:")
-    text = text[:start] + f"approvers:\n  # Throwaway key made by tools/pipeline_e2e.py; never a real person.\n  - name: {TEST_APPROVER}\n" \
-        "    public_key: keys/ci-test-approver.pub\n" + text[end:]
+    data = yaml.safe_load(pipeline.read_text(encoding="utf-8"))
+    behaviour = next((s["behaviour"] for s in data.get("stages", []) if isinstance(s, dict) and "behaviour" in s), None)
+    if not isinstance(data.get("approvers"), list) or not isinstance(behaviour, dict) or "model" not in behaviour:
+        raise SystemExit("error: examples/pipeline.example.yaml no longer has approvers and a behaviour stage with a model; "
+                         "update tools/pipeline_e2e.py to match it")
+    data["approvers"] = [{"name": TEST_APPROVER, "public_key": "keys/ci-test-approver.pub"}]  # throwaway key, never a real person
     providers = root / "providers.yaml"
     if synthetic:
-        model_line = next(line for line in text.splitlines() if line.strip().startswith("model:"))
-        text = text.replace(model_line, model_line.split("model:")[0] + f"model: {SYNTHETIC_MODEL}")
+        behaviour["model"] = SYNTHETIC_MODEL
         providers.write_text(json.dumps({"profiles": {"scripted": {
             "kind": "cli", "access": "local", "command": [sys.executable, "-c", "pass"]}}}), encoding="utf-8")
     else:
         recordings = src / "recordings" / "handbook-assistant"
         shutil.copytree(REAL_RECORDINGS, recordings)
         providers.write_text(json.dumps({"profiles": {}}), encoding="utf-8")
-    pipeline.write_text(text, encoding="utf-8")
+    pipeline.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     os.environ["AGENT_SUITE_PROVIDERS"] = str(providers)
     return {"root": root, "src": src, "pipeline": pipeline, "key": pipeline_key, "pub": pipeline_pub,
             "approver_key": approver_key}
@@ -187,8 +192,11 @@ def negative_cases(ws: dict, run_dir: Path, check: Check) -> None:
 
     print("negative: a hand-edited ledger fails verification")
     ledger_file = run_dir / "ledger.json"
-    text = ledger_file.read_text(encoding="utf-8")
-    ledger_file.write_text(text.replace('"waiting-approval"', '"approved"', 1), encoding="utf-8")
+    before = ledger_file.read_bytes()
+    data = json.loads(before)
+    data["stages"]["static"][-1]["status"] = "approved"  # what a forger wants: the spec approved without a signature
+    ledger_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    check(ledger_file.read_bytes() != before, "the ledger was edited")
     check(main(["status", str(run_dir)]) == EXIT_USAGE, "status refuses the edited ledger (exit 2)")
     check(run(ws, run_dir).code == EXIT_USAGE, "run refuses the edited ledger (exit 2)")
 
