@@ -445,3 +445,17 @@ def test_no_estimate_without_a_price(paid, go, approve, monkeypatch):
 
     ledger = new_ledger("r", FileDigest(path="p", sha256="0" * 64), "s")
     assert behaviour.estimate(load(paid["pipeline"]), paid["src"], ledger) is None
+
+
+def test_an_estimate_that_cannot_be_made_says_why(paid, go, approve, monkeypatch):
+    from agent_pipeline import behaviour
+
+    no_model(monkeypatch)
+    to_behaviour(paid, go, approve)
+    import agent_factory.build as factory
+
+    monkeypatch.setattr(factory, "behaviour_case_count", lambda *a, **k: (_ for _ in ()).throw(factory.FactoryError("no tools")))
+    from agent_pipeline.runner import load
+
+    est = behaviour.estimate(load(paid["pipeline"]), paid["src"], verified_ledger(paid["run"]))
+    assert est.lines() == ["cost: no estimate: the behaviour cases cannot be counted: no tools"]

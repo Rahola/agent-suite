@@ -87,14 +87,18 @@ def _target(spec, tools_ref: str | None, mcp_config: str | Path | None, adapter_
 
 
 def behaviour_case_count(spec_path: str | Path, tasks_path: str | Path | None = None, tools_ref: str | None = None,
-                         mcp_config: str | Path | None = None, adapter_name: str = DEFAULT_ADAPTER) -> int:
-    """How many behaviour cases ``build --model`` would run per repeat, for a cost estimate. Calls no model."""
+                         mcp_config: str | Path | None = None, adapter_name: str = DEFAULT_ADAPTER, spec=None) -> int:
+    """How many behaviour cases ``build --model`` would run per repeat, for a cost estimate. Calls no model.
+
+    ``spec``: the already loaded spec of ``spec_path``, to avoid loading it twice.
+    """
     from agent_testsuite.behavior import BEHAVIOR_DOMAINS, build_cases
 
-    try:
-        spec = load_spec(spec_path)
-    except (ValidationError, ValueError, OSError) as exc:
-        raise FactoryError(f"input is not valid: {exc}") from exc
+    if spec is None:
+        try:
+            spec = load_spec(spec_path)
+        except (ValidationError, ValueError, OSError) as exc:
+            raise FactoryError(f"input is not valid: {exc}") from exc
     _, target, *_ = _target(spec, tools_ref, mcp_config, adapter_name)
     return len(build_cases(spec, target, list(BEHAVIOR_DOMAINS), str(tasks_path) if tasks_path else None))
 

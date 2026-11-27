@@ -120,6 +120,16 @@ class Estimate:
         return out
 
 
+@dataclass
+class NoEstimate:
+    """Why there are no figures, when a price exists but the estimate cannot be made."""
+
+    reason: str
+
+    def lines(self) -> list[str]:
+        return [f"cost: no estimate: {self.reason}"]
+
+
 def _recorded_tokens(folder: Path) -> tuple[int, int, int] | None:
     """(turns, input tokens, output tokens) in a complete recording, or None."""
     if not (folder / RECORDINGS_FILE).is_file():
@@ -136,8 +146,11 @@ def _recorded_tokens(folder: Path) -> tuple[int, int, int] | None:
     return (turns, tin, tout) if turns else None
 
 
-def estimate(pipeline: Pipeline, base: Path, ledger: Ledger, providers: str | None = None) -> Estimate | None:
-    """An upper bound and, when there is history, an estimate of a live run's cost. None without a price.
+def estimate(pipeline: Pipeline, base: Path, ledger: Ledger, providers: str | None = None) -> Estimate | NoEstimate | None:
+    """An upper bound and, when there is history, an estimate of a live run's cost.
+
+    None without a price (nothing is counted in EUR); ``NoEstimate`` with the reason when the
+    figures cannot be made.
 
     The upper bound: behaviour cases × repeats × the spec's max_tokens, priced at the higher of the
     input and output price. The estimate: the tokens per agent run of this run's last live revision,
@@ -150,13 +163,17 @@ def estimate(pipeline: Pipeline, base: Path, ledger: Ledger, providers: str | No
     s = pipeline.subject
     try:
         price = model_price(behaviour.model, providers)
-        if price is None:
-            return None
-        cases = behaviour_case_count(base / s.spec, base / s.tasks if s.tasks else None, s.tools,
-                                     base / s.mcp if s.mcp else None)
-        max_tokens = load_spec(base / s.spec).budgets.max_tokens
-    except (ValueError, OSError, _FactoryError):
+    except ValueError as exc:
+        return NoEstimate(f"the model {behaviour.model!r} cannot be resolved: {exc}")
+    if price is None:
         return None
+    try:
+        spec = load_spec(base / s.spec)
+        cases = behaviour_case_count(base / s.spec, base / s.tasks if s.tasks else None, s.tools,
+                                     base / s.mcp if s.mcp else None, spec=spec)
+    except (ValueError, OSError, _FactoryError) as exc:
+        return NoEstimate(f"the behaviour cases cannot be counted: {exc}")
+    max_tokens = spec.budgets.max_tokens
     pin, pout = price
     runs = cases * behaviour.repeats
     est = Estimate(runs=runs, max_tokens=max_tokens, price=price, upper_eur=runs * max_tokens * max(pin, pout) / 1e6)
@@ -164,7 +181,8 @@ def estimate(pipeline: Pipeline, base: Path, ledger: Ledger, providers: str | No
     paid = [r for r in ledger.stages.get("behaviour", []) if r.provenance == "live" and r.cost and r.repeats]
     if paid and cases:
         last = paid[-1]
-        done = cases * last.repeats
+        # The agent runs that revision itself scored, from its own results: the case count may have changed since.
+        done = sum(r.runs for r in last.results.values()) or cases * last.repeats
         per_in, per_out = last.cost.input_tokens / done, last.cost.output_tokens / done
         est.estimate_eur = runs * (per_in * pin + per_out * pout) / 1e6
         est.basis = (f"behaviour revision {last.revision} of this run ({last.cost.input_tokens} input + "
@@ -176,7 +194,8 @@ def estimate(pipeline: Pipeline, base: Path, ledger: Ledger, providers: str | No
         turns, tin, tout = recorded
         est.estimate_eur = (tin * pin + tout * pout) / 1e6
         est.basis = (f"an earlier complete recording in {behaviour.recordings} ({turns} turns, {tin} input + {tout} output "
-                     "tokens), at today's price; turns already recorded are replayed and cost nothing")
+                     "tokens), at today's price; it is on the high side, since turns that still match the recording are "
+                     "replayed and cost nothing")
     return est
 
 
