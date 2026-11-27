@@ -207,6 +207,9 @@ def _run_unit(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledger
                     outputs=outputs, note=b.note)
     spec_behaviour = pipeline.behaviour()
     evidence = [digest(e, run_dir, base="run") for e in unit.evidence]
+    if spec_behaviour.recordings and (base / spec_behaviour.recordings).is_dir() and unit.provenance:
+        # Which recordings were replayed, or what the live run recorded: a later change to them makes the stage stale.
+        evidence.append(digest(spec_behaviour.recordings, base))
     finish_revision(ledger, "behaviour", unit.status, model=spec_behaviour.model, provenance=unit.provenance,
                     repeats=spec_behaviour.repeats, results=unit.results, cost=unit.cost, evidence=evidence, note=unit.note)
     lines += [f"build: revision {number} {'passed' if b.passed else 'failed'}", *_domain_lines(b.results), *_check_lines(b.checks)]

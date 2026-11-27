@@ -115,7 +115,7 @@ flowchart BT
 
 ## Life cycle: from a need to a running agent
 
-The whole chain in one picture. Human approval comes at two points: the policy and the spec. Everything else is mechanical, and every gate can stop the chain.
+The whole chain in one picture. People approve the policy, the spec and, after the behaviour tests, the agent. Everything else is mechanical, and every gate can stop the chain. Stages 4-6 (static checks, build and gate, behaviour tests) run in `agent-pipeline`, which keeps their state, evidence and approvals in a signed run ledger ([ADR 0015](adr/0015-pipeline-and-run-ledger.md)).
 
 ```mermaid
 flowchart TB
@@ -125,17 +125,23 @@ flowchart TB
         need[Need] --> sskill[skill:<br/>agent-spec-from-need] --> spec[agent.yaml +<br/>tasks] --> h2{{Person<br/>approves}}
         h1 --> sskill
     end
-    subgraph build[Stage 2 – build: mechanical gates]
+    subgraph pipe[agent-pipeline run: stages 4-6, every step in the signed run ledger]
         direction LR
-        lint[lint +<br/>spec diff] --> bundle[factory build<br/>harness tests] --> image[factory image] --> gate2[test suite<br/>against the container] --> sign[sbom +<br/>attest]
+        lint[4 static<br/>validate, lint, spec diff] --> h3{{approve spec<br/>approver key}} --> bundle[5 build<br/>harness tests, bundle] --> behave[6 behaviour<br/>replay or live, budget] --> h4{{approve agent<br/>approver key}}
+        ledger[(ledger.json +<br/>pipeline signature)]
+    end
+    subgraph build[Stage 2 – release evidence: mechanical gates]
+        direction LR
+        image[factory image] --> gate2[test suite<br/>against the container] --> sign[sbom +<br/>attest]
     end
     subgraph run[Stage 3 – release and run]
         direction LR
         deploy[deploy /<br/>farm render] --> smoke[smoke /<br/>farm check] --> registry[registry +<br/>portal]
     end
     h2 --> lint
+    h4 --> image
     sign --> deploy
-    build -. violations and findings .-> sskill
+    pipe -. violations, findings, needs revision .-> sskill
     smoke -. deviation .-> deploy
 ```
 
@@ -144,6 +150,7 @@ flowchart TB
 | Policy | skill `policy-from-governance`, `agent-suite policy sources` | A rule's quote is not found in the source document |
 | Spec | skill `agent-spec-from-need`, `agent-suite validate` | The spec does not follow the schema |
 | Lint | `agent-suite lint --policy --catalog` | The spec breaks the policy or refers to a tool not in the catalog |
+| Pipeline stages 4-6 | `agent-pipeline run`, `approve`, `confirm-budget`, `status` | A check, the gate or a behaviour domain fails; an approval or a budget confirmation is missing or stale; the budget runs out; the ledger's signature does not verify |
 | Change guard | `agent-suite spec diff` | A change widens permissions without human approval |
 | Bundle | `agent-factory build` | The harness tests (`permissions`, `budgets`) fall below the threshold |
 | Image | `agent-factory image`, `agent-suite test --target http` | The agent running in the container does not pass the same gate |

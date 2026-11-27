@@ -125,8 +125,9 @@ def test_approving_the_agent_finishes_the_run(paid, go, approve, monkeypatch):
     assert result.code == EXIT_DONE, result.lines
     ledger = verified_ledger(paid["run"])
     assert ledger.status == "done" and ledger.latest("behaviour").status == "approved"
-    approved = {d.path for d in ledger.latest("behaviour").approval.approved}
-    assert approved == {ledger.latest("build").outputs[0].path, ledger.latest("behaviour").evidence[0].path}
+    approved = {(d.base, d.path) for d in ledger.latest("behaviour").approval.approved}
+    assert approved == {("run", ledger.latest("build").outputs[0].path), ("run", ledger.latest("behaviour").evidence[0].path),
+                        ("pipeline", "recordings/handbook-assistant")}  # the bundle, the saved answers and the recordings
 
 
 def test_the_budget_runs_out_stops_with_exit_4_and_records_the_spend(paid, go, approve, monkeypatch):
@@ -210,6 +211,7 @@ def test_unchanged_inputs_and_recordings_replay_without_a_model(paid, go, approv
     assert result.code == EXIT_WAITING, result.lines
     rev = verified_ledger(paid["run"]).latest("behaviour")
     assert rev.provenance == "replay" and rev.status == "waiting-approval"
+    assert [(e.base, e.path) for e in rev.evidence][-1] == ("pipeline", "recordings/handbook-assistant")  # what was replayed
     assert rev.cost.eur is None and rev.cost.input_tokens == 0
 
 

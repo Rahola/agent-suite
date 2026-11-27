@@ -700,6 +700,10 @@ agent-pipeline run examples/pipeline.example.yaml --run-dir runs/handbook --sign
 
 `--by` must be your name as listed under `approvers`, and the key must be the one listed for it. The example pipeline's approver key has no private half, so make your own pipeline file with your own public key to try it. An approval lapses when what it approved changes. In v0.1 it proves which listed key signed, not who held the key. Exit codes: 0 done, 1 a stage failed, 2 wrong use or a ledger signature that does not verify, 3 waiting for a person, 4 the budget ran out. Running again with unchanged inputs does not repeat the checks or the build. Changing any input makes its stage and every later stage stale, and they run again as new revisions; a changed spec also needs a new approval before `build`. More in the [agent-pipeline README](../packages/agent-pipeline/README.md).
 
+### The whole slice end to end
+
+`python tools/pipeline_e2e.py` runs the slice on the reference agent in a throwaway directory, without any model call: `static`, the spec approval, `build` and `behaviour` in replay, the agent approval, and the negative cases (a spec changed after approval, a hand-edited ledger). CI runs it on every change. How the recordings it replays are made, and how to run the slice on a real agent with a live model and measure the hands-on time, is in [the pipeline slice report](demo/pipeline-slice-1.md).
+
 ## 8. Use in CI
 
 `agent-suite test` needs no model and no credentials, so it can run on every change:
