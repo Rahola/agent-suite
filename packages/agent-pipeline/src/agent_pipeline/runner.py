@@ -225,7 +225,7 @@ def _run_unit(pipeline: Pipeline, base: Path, pipeline_file: str, ledger: Ledger
     if unit.status == "waiting-approval":
         lines.append(f"next: a listed approver approves the agent: agent-pipeline approve {run_dir} --stage agent --by NAME --key KEY")
         return EXIT_WAITING, "waiting-approval", lines
-    if not b.passed:
+    if not b.harness_ok:
         return EXIT_FAILED, "failed", lines
     return EXIT_FAILED, "needs-revision", lines  # ADR 0015 decision 5: the spec is revised and approved again
 
@@ -279,6 +279,11 @@ def run(pipeline_path: str | Path, run_dir: str | Path, signing_key: str | Path,
     code, run_status = EXIT_DONE, None
     for stage in pipeline.stage_names():
         latest = None if stage in interrupted else ledger.latest(stage)
+        if stage == "build" and behaviour.no_bundle_because_of_behaviour(latest) and ledger.latest("behaviour") \
+                and ledger.latest("behaviour").status != "stale" and "behaviour" not in interrupted:
+            # Failed only because behaviour stopped: the behaviour revision decides what happens next.
+            lines.append(f"build: revision {latest.revision} wrote no bundle because behaviour stopped (see behaviour)")
+            continue
         if stage == "behaviour" and behaviour.stopped_by_budget(latest):
             limit = pipeline.behaviour().budget.limit_eur if pipeline.behaviour().budget else None
             if limit is not None and approvals.valid_confirmation(ledger, limit) is not None:

@@ -139,7 +139,8 @@ def test_the_budget_runs_out_stops_with_exit_4_and_records_the_spend(paid, go, a
     rev = ledger.latest("behaviour")
     assert rev.status == "failed" and rev.cost.eur == pytest.approx(6.0) and rev.provenance == "live"
     assert "budget ran out in case" in rev.note and "6.0000 EUR of the 5.00 EUR limit" in rev.note
-    assert ledger.latest("build").outputs == []  # no bundle
+    assert ledger.latest("build").outputs == [] and ledger.latest("build").status == "failed"  # no bundle: build did not produce its output
+    assert ledger.latest("build").note.startswith("the harness domains passed; no bundle")
     recordings = paid["src"] / "recordings/handbook-assistant"
     assert len(list(recordings.glob("*.json"))) == 2  # both paid turns are kept
     assert not (recordings / "recordings.json").exists()  # an incomplete live run is never a replay key
@@ -269,7 +270,7 @@ def test_a_failing_behaviour_domain_needs_a_revised_spec(paid, go, approve, monk
     assert rev.status == "failed" and inj.threshold == 1.0 and inj.passed < inj.runs
     assert "injection:" in rev.note and "below the threshold 1.0" in rev.note and "revise the spec" in rev.note
     assert rev.evidence and (paid["run"] / rev.evidence[0].path).is_dir()
-    assert ledger.latest("build").outputs == []
+    assert ledger.latest("build").outputs == [] and ledger.latest("build").status == "failed"
     assert hashlib.sha256((paid["src"] / "org-policy.yaml").read_bytes()).hexdigest() == policy_before
     assert hashlib.sha256(paid["pipeline"].read_bytes()).hexdigest() == pipeline_before
 
