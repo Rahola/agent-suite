@@ -66,7 +66,7 @@ When the pipeline has a `behaviour` stage, stages 5 and 6 are **one** `agent-fac
 
 The steps:
 
-1. **The harness check comes first, without a model.** The build and its harness domains run into a scratch directory. If they fail, `build` is `failed` and no model is used.
+1. **The harness check comes first, without a model.** The build and its harness domains run into a scratch directory. If they fail, `build` is `failed` and no model is used. The build therefore runs twice per behaviour run, once without the model and once with it: a few seconds for the reference agent, and the price of never paying for a model on an agent that fails without one.
 2. **Replay or live (decision 6).** The recordings directory the pipeline names is enough when its `recordings.json` holds the sha256 of the spec, the policy and the test cases, and the same model reference.
    - A replay calls no model, costs nothing and needs no confirmation.
    - Any difference means a live run is needed, and the run says which part differs.
@@ -83,6 +83,7 @@ The steps:
    - Passing behaviour domains: `behaviour` is `waiting-approval` for the agent approval, and the bundle is in `bundle/r<n>/`.
    - A failing behaviour domain: `behaviour` is `failed`, the ledger names the domain, its pass rate and its threshold, the saved answers are kept, and the run is `needs-revision` (also on a later run with unchanged inputs). The spec is revised outside the runner and approved again (decision 5). Nothing loosens a threshold or a budget.
    - Behaviour domains the policy sets no threshold for are reported, but not gated.
+   - When behaviour stops (a failing domain or the budget), no bundle is written, so `build` is `failed` too. Its note says the harness domains passed, and the `behaviour` revision says why it stopped.
 
 **Budget confirmation.** `confirm-budget` confirms exactly the pipeline's `budget.limit_eur`: it cannot raise or lower it, because that changes only with the pipeline file. It also records the hard cap the person says they have set at the provider, which is the outer limit. Like an approval, it is signed with a listed approver's key, written to `approvals/budget-<time>.json`, and verified and recorded as an event by the next `run`. Each live run needs its own confirmation, an interrupted one included.
 
@@ -103,6 +104,8 @@ The record holds the run, the stage, the revision, `by`, `at`, your user and hos
 - the stage is not `waiting-approval` (it is `failed`, `stale`, `running` or already `approved`), or it already has an approval waiting to be recorded;
 - a file the revision checked has changed since (run the pipeline again first);
 - the pipeline file changed since the last run. `approve` finds the pipeline through `pipeline.path` in the run directory and trusts it only if its digest matches the ledger; give `--pipeline` to name it yourself.
+
+The `approvals/` directory is for the records `approve` and `confirm-budget` write, and nothing else. `run` reads every `*.json` file in it, so any other file there stops the run with exit 2 until it is removed.
 
 `run` stops with exit 2 when an approval record does not verify with the listed key of the approver it names, for example because it was edited or forged. It does not record an approval whose revision is no longer the one waiting, or whose approved files have changed since. Those no longer approve what is there.
 

@@ -39,6 +39,13 @@ from . import approvals, build
 
 ANSWERS_DIR = "answers"
 BUDGET_NOTE = "the budget ran out"  # how a behaviour revision stopped by the budget begins its note
+# How a build revision begins its note when its harness domains passed but no bundle was written because
+# behaviour stopped: the stage is "failed" (its output, the bundle, does not exist), and behaviour says why.
+NO_BUNDLE_NOTE = "the harness domains passed; no bundle"
+
+
+def no_bundle_because_of_behaviour(revision) -> bool:
+    return revision is not None and revision.status == "failed" and (revision.note or "").startswith(NO_BUNDLE_NOTE)
 
 
 def stopped_by_budget(revision) -> bool:
@@ -191,8 +198,8 @@ def combined(pipeline: Pipeline, base: Path, run_dir: Path, revision: int, thres
         harness_results, behaviour_results = _split(results)
         spent = f"{exc.eur:.4f} EUR" if exc.eur is not None else "an uncounted amount"
         note = f"{BUDGET_NOTE} in case {exc.case_id or '?'}: {spent} of the {plan.budget_eur:.2f} EUR limit spent; no bundle was written"
-        b = build.Outcome(True, [build.Check(command=command, exit=1, findings=[str(exc)])], harness_results or harness.results,
-                          note="the harness domains passed; no bundle, because the behaviour run stopped: " + note, harness_ok=True)
+        b = build.Outcome(False, [build.Check(command=command, exit=1, findings=[str(exc)])], harness_results or harness.results,
+                          note=f"{NO_BUNDLE_NOTE}, because the behaviour run stopped: " + note, harness_ok=True)
         return Unit(build=b, results=behaviour_results, provenance="live", note=note, budget_ran_out=True,
                     cost=Cost(input_tokens=exc.input_tokens, output_tokens=exc.output_tokens, eur=exc.eur),
                     evidence=[answers.as_posix()] if (run_dir / answers).is_dir() else [])
@@ -206,8 +213,8 @@ def combined(pipeline: Pipeline, base: Path, run_dir: Path, revision: int, thres
         results = _report_results(exc.report, thresholds)
         harness_results, behaviour_results = _split(results)
         below = _below(behaviour_results)
-        b = build.Outcome(True, [build.Check(command=command, exit=1, findings=[str(exc), *exc.details])], harness_results,
-                          note="the harness domains passed; no bundle, because the behaviour domains failed", harness_ok=True)
+        b = build.Outcome(False, [build.Check(command=command, exit=1, findings=[str(exc), *exc.details])], harness_results,
+                          note=f"{NO_BUNDLE_NOTE}, because the behaviour domains failed", harness_ok=True)
         return Unit(build=b, results=behaviour_results, cost=_cost(exc.report.behavior_cost),
                     provenance=exc.report.provenance.get("behaviour"),
                     evidence=[answers.as_posix()] if (run_dir / answers).is_dir() else [],

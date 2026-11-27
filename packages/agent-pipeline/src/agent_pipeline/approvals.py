@@ -267,7 +267,7 @@ def valid_confirmation(ledger: Ledger, limit_eur: float) -> Event | None:
         if abs(event.limit_eur - limit_eur) > 1e-9:
             continue
         if after is not None and event.at <= after:
-            return None
+            return None  # the newest matching confirmation is already used up, so every older one is too: not `continue`
         return event
     return None
 
