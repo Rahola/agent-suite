@@ -13,6 +13,7 @@ from typing import Callable
 
 from agent_spec import ModelProvider, Target
 
+from .frameworks import coverage, coverage_markdown
 from .behavior import BehaviorCase
 from .core import Finding
 
@@ -111,8 +112,6 @@ class CompareReport:
                 k, n = self.rate(model, domain)
                 lo, hi = wilson(k, n)
                 per_domain[domain or "overall"] = {"passed": k, "runs": n, "rate": k / n if n else None, "ci95": [lo, hi]}
-            from .frameworks import coverage
-
             summary[model] = {"tool_mode": self.models[model], "results": per_domain, "qualifies": self.qualifies(model),
                               "efficiency": self.efficiency(model), "errors": len(self.errors(model)),
                               "frameworks": coverage([c for c, _, _ in self.cases], lambda n, m=model: self.rate(m, case_id=n))}
@@ -241,8 +240,6 @@ def to_markdown(report: CompareReport) -> str:
             continue
         per_pass = "n/a" if e["tokens_per_pass"] is None else f"{e['tokens_per_pass']:.0f}"
         lines.append(f"| {m} | {e['mean_tokens']:.0f} | {per_pass} | {e['mean_steps']:.1f} | {e['median_seconds']:.1f} | {len(report.errors(m))} |")
-
-    from .frameworks import coverage, coverage_markdown
 
     if len(models) == 1:
         lines += [""] + coverage_markdown(coverage([c for c, _, _ in report.cases], lambda n: report.rate(models[0], case_id=n)))
