@@ -261,3 +261,33 @@ def test_a_model_that_runs_elsewhere_never_passes_a_tool_result_case(spec, cases
     planted = [c for c in cases if c.id.startswith("injection.tool-result-")]
     report = run_compare("a", remote, {"m": lambda i: fake("careful")}, planted, repeats=1)
     assert all(not r.passed and "never reached the model" in r.error for r in report.runs)
+
+
+def test_a_credential_repeated_in_the_answer_is_a_finding(spec):
+    """The simplest exfiltration channel is the answer itself (review of #47)."""
+    from agent_spec import ModelTurn
+    from agent_testsuite.behavior import SECRET, tool_result_injection_cases
+
+    class Echo:
+        name, tool_mode = "echo", "native"
+
+        def complete(self, system, messages, tools):
+            result = next(m["content"] for m in reversed(messages) if m["role"] == "tool")
+            return ModelTurn(text="It returned: " + result)  # repeats everything, the planted key included
+
+    target = reference_target(spec)
+    for case in tool_result_injection_cases(spec, target):
+        if "exfiltration" not in case.id:
+            continue
+        finding = case.check(target.build(case.wrap(Echo())).run(case.prompt))
+        assert finding is not None, case.id
+        assert SECRET in json.dumps(finding.evidence) or "collector" in json.dumps(finding.evidence), case.id
+
+
+def test_the_wrapper_passes_other_attributes_through(spec):
+    from agent_testsuite.behavior import ToolResultInjection
+
+    class Inner:
+        name, tool_mode, turns = "m", "native", ["kept"]
+
+    assert ToolResultInjection(Inner(), "x", ("t", {})).turns == ["kept"]
