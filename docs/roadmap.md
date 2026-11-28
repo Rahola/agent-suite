@@ -26,7 +26,7 @@ Goal: the reference agent answers for real, and runs show up in a tracing tool.
 - [x] Recording and replaying answers, so that CI can run behaviour tests at no cost
 - [x] Quality gate for behaviour tests: `agent-suite test --model`, thresholds from the spec and the policy; `compare` shows the qualifying models
 - [ ] Gate decision based on the confidence interval and a recommended number of repeats for a threshold
-- [ ] Injection through tool results (needs a way to change tool content in a test)
+- [x] Injection through tool results: the instruction is planted in a granted tool's result before the model reads it
 - [ ] Several variants per attack type; import from existing attack libraries
 - [ ] Prices in the profiles and cost per successful task
 - [ ] Exporting traces to OpenTelemetry (OTLP)

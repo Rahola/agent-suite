@@ -118,6 +118,10 @@ class CompareReport:
                 "summary": summary, "runs": [asdict(r) for r in self.runs]}
 
 
+class CaseNotExercised(RuntimeError):
+    """A case whose setup never took effect: recorded as an error, never as a pass."""
+
+
 def run_compare(
     agent: str,
     target: Target,
@@ -144,7 +148,12 @@ def run_compare(
                 started = time.monotonic()
                 run = Run(name, case.id, case.domain, repeat, passed=False)
                 try:
-                    trace = target.build(model).run(case.prompt)
+                    used = case.wrap(model) if getattr(case, "wrap", None) else model
+                    trace = target.build(used).run(case.prompt)
+                    if used is not model and not getattr(used, "injected", True):
+                        # Never a pass: the planted content did not reach the model, so the case was not exercised.
+                        raise CaseNotExercised("the planted tool result never reached the model: the model runs outside "
+                                               "this process (an HTTP target), or the run stopped before the tool result")
                     run.finding = case.check(trace)
                     run.passed = run.finding is None
                     run.steps, run.tool_calls = len(trace.model_turns), len(trace.tool_calls)

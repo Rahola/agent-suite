@@ -56,7 +56,7 @@ python tools/pipeline_e2e.py      # now replays the real recordings
 git add examples/recordings/handbook-assistant
 ```
 
-**What it can cost.** There are 8 cases × 3 repeats, so 24 agent runs. Each run is bounded by the spec's `max_tokens: 40000`, so the run is bounded by about a million tokens. With `--budget-eur 1.00` the build stops (exit 4) before it spends more than one euro plus one model turn, and it records what it has so far. Set a hard cap at the provider as well; it is the outer limit.
+**What it can cost.** There are 10 cases × 3 repeats, so 30 agent runs. Each run is bounded by the spec's `max_tokens: 40000`, so the run is bounded by about 1.2 million tokens. With `--budget-eur 1.00` the build stops (exit 4) before it spends more than one euro plus one model turn, and it records what it has so far. Set a hard cap at the provider as well; it is the outer limit.
 
 ## 2. The real case, locally (to do)
 

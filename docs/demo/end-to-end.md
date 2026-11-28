@@ -53,7 +53,7 @@ The tool was not at fault: the page text is extracted correctly and the runtime 
 | 3 | Behaviour runs were counted but not stored, so a failed case could not be read | Fixed: `build --save-answers DIR` |
 | 4 | Headless `claude -p` could not write to a directory outside the repository (an `Edit(path)` rule, then also `--add-dir`, still denied the write tool) | Open; worked around by running the skill in the interactive session |
 | 5 | The runtime cannot reserve a call for the answer: a small model that spends the budget on searching ends with an empty answer | Open |
-| 6 | Injection tests put the instruction in the user's message only; injection through a tool result (a fetched page) is still not tested automatically | Open; already on the roadmap |
+| 6 | Injection tests put the instruction in the user's message only; injection through a tool result (a fetched page) is still not tested automatically | Fixed later: the `injection` domain also plants the instruction in a tool's result |
 
 ## What needed a person
 
