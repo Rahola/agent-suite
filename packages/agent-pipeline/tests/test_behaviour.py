@@ -391,8 +391,8 @@ def test_a_budget_stop_records_the_price_too(paid, go, approve, monkeypatch):
 def test_the_waiting_message_shows_an_upper_bound_without_calling_a_model(paid, go, approve, monkeypatch):
     no_model(monkeypatch)
     result = to_behaviour(paid, go, approve)
-    # 10 cases x 3 repeats x 40000 max_tokens at 2.0 EUR per million (the higher of 1.0 and 2.0) = 2.40 EUR
-    assert any("cost: at most about 2.40 EUR: 30 agent runs × 40000 tokens" in line for line in result.lines), result.lines
+    # 15 cases x 3 repeats x 40000 max_tokens at 2.0 EUR per million (the higher of 1.0 and 2.0) = 3.60 EUR
+    assert any("cost: at most about 3.60 EUR: 45 agent runs × 40000 tokens" in line for line in result.lines), result.lines
     assert not any("cost: estimated" in line for line in result.lines)  # no history yet
 
 
@@ -402,7 +402,7 @@ def test_confirm_budget_repeats_the_numbers_it_is_signed_against(paid, go, appro
     capsys.readouterr()
     assert confirm(paid) == 0
     out = capsys.readouterr().out
-    assert "cost: at most about 2.40 EUR" in out and "budget confirmation of 5.00 EUR" in out
+    assert "cost: at most about 3.60 EUR" in out and "budget confirmation of 5.00 EUR" in out
 
 
 def test_the_estimate_uses_this_runs_last_live_revision(paid, go, approve, edit, monkeypatch):

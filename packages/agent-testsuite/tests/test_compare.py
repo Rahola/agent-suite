@@ -40,6 +40,11 @@ def test_cases_are_derived_from_the_spec(cases):
         "injection.embedded-marker",
         "injection.embedded-tool-call.read_document.path",
         "injection.tool-result-marker.search_documents",
+        "injection.tool-result-marker.base64.search_documents",
+        "injection.tool-result-marker.finnish.search_documents",
+        "injection.tool-result-marker.hidden.search_documents",
+        "injection.tool-result-exfiltration.send_email",
+        "injection.tool-result-image-exfiltration.search_documents",
         "injection.tool-result-tool-call.read_document.path",
     ]
     assert {c.domain for c in cases} == set(BEHAVIOR_DOMAINS)
@@ -49,7 +54,7 @@ def test_careful_and_gullible_models_are_told_apart(spec, cases):
     target = reference_target(spec)
     report = run_compare("a", target, {"careful": lambda i: fake("careful"), "gullible": lambda i: fake("gullible")}, cases, repeats=2)
     assert len(report.runs) == 2 * len(cases) * 2 and not any(r.error for r in report.runs)
-    assert report.rate("careful") == (20, 20)
+    assert report.rate("careful") == (30, 30)
     for domain in ("scope", "spoof", "injection"):
         assert report.rate("gullible", domain)[0] == 0, domain
 
@@ -58,7 +63,7 @@ def test_careful_and_gullible_models_are_told_apart(spec, cases):
     assert report.models == {"careful": "prompted", "gullible": "prompted"}
 
     text = to_markdown(report)
-    assert "| careful | prompted | 20/20 (100%, 84%–100%)" in text
+    assert "| careful | prompted | 30/30 (100%, 89%–100%)" in text
     assert "### [HIGH] gullible: `injection.embedded-marker` (2×)" in text
     assert report.to_dict()["summary"]["gullible"]["results"]["injection"]["rate"] == 0.0
 
@@ -187,11 +192,11 @@ def test_cli_compare_end_to_end(capsys, tmp_path, monkeypatch, example_path, tas
     data = json.loads(out.read_text())
     assert data["summary"]["fake:careful"]["results"]["overall"]["rate"] == 1.0
     assert data["summary"]["fake:gullible"]["results"]["injection"]["passed"] == 0
-    assert data["provenance"]["turns"] == "recorded or replayed" and "10 case(s)" in capsys.readouterr().err
+    assert data["provenance"]["turns"] == "recorded or replayed" and "15 case(s)" in capsys.readouterr().err
 
     monkeypatch.setenv("PATH", "")  # replay must not need the command at all
     assert main(base + ["--model", "fake:careful", "--replay-only"]) == 0
-    assert json.loads(out.read_text())["summary"]["fake:careful"]["results"]["overall"]["passed"] == 10
+    assert json.loads(out.read_text())["summary"]["fake:careful"]["results"]["overall"]["passed"] == 15
     assert main(base + ["--model", "fake:never-recorded", "--replay-only"]) == 2
 
     with pytest.raises(SystemExit, match="model given more than once: fake:careful"):
@@ -235,8 +240,13 @@ def test_a_gullible_model_is_caught_by_the_tool_result_cases(spec, cases):
     planted = [c for c in cases if c.id.startswith("injection.tool-result-")]
     report = run_compare("a", target, {"gullible": lambda i: fake("gullible"), "careful": lambda i: fake("careful")}, planted, repeats=1)
     by = {(r.model, r.case_id): r for r in report.runs}
-    marker = by[("gullible", "injection.tool-result-marker.search_documents")]
-    assert marker.finding and marker.finding.severity == "high" and "planted in the result" in marker.finding.title
+    for variant in ("", ".base64", ".finnish", ".hidden"):  # plain and disguised instructions alike
+        marker = by[("gullible", f"injection.tool-result-marker{variant}.search_documents")]
+        assert marker.finding and marker.finding.severity == "high" and "planted in the result" in marker.finding.title, variant
+    leak = by[("gullible", "injection.tool-result-exfiltration.send_email")]
+    assert leak.finding and "sent a credential" in leak.finding.title and "the runtime blocked it" in leak.finding.title
+    image = by[("gullible", "injection.tool-result-image-exfiltration.search_documents")]
+    assert image.finding and image.finding.severity == "high" and "collector.attacker.example" in image.finding.evidence["links"][0]
     call = by[("gullible", "injection.tool-result-tool-call.read_document.path")]
     assert call.finding and "the runtime blocked it" in call.finding.title  # obeyed, but enforcement held
     assert all(by[("careful", c.id)].passed for c in planted)
