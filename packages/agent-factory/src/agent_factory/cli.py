@@ -1,4 +1,4 @@
-"""Command line: ``agent-factory build | catalog | verify | image | deploy | smoke | farm | registry | ...``."""
+"""Command line: ``agent-factory build | catalog | verify | image | deploy | smoke | package | farm | registry | ...``."""
 
 from __future__ import annotations
 
@@ -118,6 +118,27 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bundle")
     p.add_argument("--image", help="an image pinned by digest, or a local image with --local")
     p.add_argument("--local", action="store_true", help="compare with the local image's digest (docker)")
+
+    p = sub.add_parser("package", help="assemble the audit package: bundle, risk assessment, SBOM, attestation and run ledger")
+    p.add_argument("bundle")
+    p.add_argument("--risk", required=True, help="the agent's risk assessment (kind: RiskAssessment)")
+    p.add_argument("--out", required=True, help="package directory to write")
+    p.add_argument("--sbom", help="the image's SBOM (agent-factory sbom)")
+    p.add_argument("--attestation", help="the release attestation (agent-factory attest)")
+    p.add_argument("--attestation-key", metavar="RELEASE_PUB", help="the public key the attestation must be signed with")
+    p.add_argument("--ledger", metavar="RUN_DIR", help="the agent-pipeline run that approved the bundle")
+    p.add_argument("--ledger-key", metavar="PIPELINE_PUB", help="the pipeline's public key the run ledger must be signed with")
+    p.add_argument("--key", help="Ed25519 private key to sign package.json with (package.json.sig)")
+    p.add_argument("--draft", action="store_true", help="allow a risk assessment that is not approved; the package says it is a draft")
+    p.add_argument("--force", action="store_true", help="replace an existing package directory")
+
+    p = sub.add_parser("verify-package", help="check an audit package: every file, the bundle and each signature inside")
+    p.add_argument("package")
+    p.add_argument("--key", metavar="PACKAGE_PUB", help="the public key package.json.sig must be signed with")
+    p.add_argument("--attestation-key", metavar="RELEASE_PUB", help="the public key the attestation must be signed with")
+    p.add_argument("--ledger-key", metavar="PIPELINE_PUB", help="the pipeline's public key the run ledger must be signed with")
+    p.add_argument("--hashes-only", action="store_true", help="check the file digests and the bundle only; leave signatures unchecked")
+    p.add_argument("--require-approved", action="store_true", help="fail on a draft package")
 
     p = sub.add_parser("registry", help="record deployed agents and generate a portal page from them")
     rsub = p.add_subparsers(dest="registry_command", required=True)
@@ -324,6 +345,42 @@ def main(argv: list[str] | None = None) -> int:
                       f"approved: {approvals or 'none'}")
             else:
                 print("run: none named (attested without --ledger)")
+            return 0
+
+        if args.command == "package":
+            from .package import write_package
+
+            package = write_package(args.bundle, args.risk, args.out, sbom=args.sbom, attestation=args.attestation,
+                                    attestation_key=args.attestation_key, ledger_dir=args.ledger, ledger_key=args.ledger_key,
+                                    key=args.key, draft=args.draft, force=args.force)
+            inside = ", ".join(["bundle", "risk assessment"] + [k for k, v in package["contents"].items() if v])
+            print(f"wrote {args.out}: {package['agent']} {package['version']} ({package['digest'][:19]}); {inside}")
+            if args.key:
+                print("signed:  package.json.sig")
+            if package["draft"]:
+                print("draft:   the risk assessment is not approved, so the package is not release evidence")
+            print(f"read:    {Path(args.out) / 'summary.md'}")
+            return 0
+
+        if args.command == "verify-package":
+            from .package import verify_package
+
+            package, problems = verify_package(args.package, key=args.key, attestation_key=args.attestation_key,
+                                               ledger_key=args.ledger_key, hashes_only=args.hashes_only)
+            if args.require_approved and package.get("draft"):
+                problems.append("the package is a draft: its risk assessment is not approved")
+            for problem in problems:
+                print(f"FAIL {problem}")
+            if problems:
+                return 1
+            checked = [n for n, k in (("package signature", args.key), ("attestation", args.attestation_key),
+                                      ("run ledger", args.ledger_key)) if k]
+            print(f"ok: {package['agent']} {package['version']} ({package['digest'][:19]}): every file intact, bundle verified"
+                  + (f", {', '.join(checked)} verified" if checked else ""))
+            if args.hashes_only:
+                print("note: --hashes-only: signatures inside the package were not checked")
+            if package.get("draft"):
+                print("draft: the risk assessment is not approved")
             return 0
 
         if args.command == "farm":

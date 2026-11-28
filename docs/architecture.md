@@ -132,7 +132,7 @@ flowchart TB
     end
     subgraph build[Stage 2 – release evidence: mechanical gates]
         direction LR
-        image[factory image] --> gate2[test suite<br/>against the container] --> sign[sbom +<br/>attest --ledger]
+        image[factory image] --> gate2[test suite<br/>against the container] --> sign[sbom +<br/>attest --ledger] --> pkg[package<br/>+ risk assessment]
     end
     subgraph run[Stage 3 – release and run]
         direction LR
@@ -140,7 +140,7 @@ flowchart TB
     end
     h2 --> lint
     h4 --> image
-    sign --> deploy
+    pkg --> deploy
     pipe -. violations, findings, needs revision .-> sskill
     smoke -. deviation .-> deploy
 ```
@@ -155,6 +155,8 @@ flowchart TB
 | Bundle | `agent-factory build` | The harness tests (`permissions`, `budgets`) fall below the threshold |
 | Image | `agent-factory image`, `agent-suite test --target http` | The agent running in the container does not pass the same gate |
 | Release evidence | `agent-factory sbom`, `attest`, `verify-attestation` | The signature, bundle or image does not match |
+| Risk assessment | `agent-suite risk check` | A control points at nothing real (no such test, grant, constraint, approval or rule), a framework entry is not assessed, a residual is above the inherent level, or a high residual has no acceptance |
+| Audit package | `agent-factory package`, `verify-package` | Any of the above, a `release` control without its artefact, an unapproved assessment (without `--draft`), or an attestation, SBOM or ledger that does not verify or cover the bundle |
 | Deployment | `agent-factory deploy`, `farm render` | The settings are dangerous (public access, empty allow list) or the attestation does not cover the release |
 | Running | `agent-factory smoke`, `farm check`, `registry add` | A different bundle or model is running, test mode is on, or the token is not required |
 
@@ -177,6 +179,11 @@ flowchart LR
     image --> att
     sbom -->|sha256| att
     att --> dep[deployment.json<br/>card, target, key id]
+    risk[risk-assessment.yaml<br/>risks, controls, approval] --> pkg
+    bundle --> pkg[Audit package<br/>package.json, summary.md,<br/>optional signature]
+    sbom --> pkg
+    att --> pkg
+    ledger --> pkg
     dep --> entry[Registry entry<br/>one per agent and target]
     entry --> portal[portal/index.html]
 ```
@@ -189,6 +196,8 @@ flowchart LR
 | OCI image | `factory image` | `test --target http`, `smoke` | The same gate in the container; the right bundle is running |
 | `sbom.json` | `factory sbom` | the attestation binds its digest | What is in the image |
 | `attestation.json` | `factory attest` | `verify-attestation`, `deploy --attestation`, the farm's `public_key` | Signature, bundle, image; with `--require-ledger` / `require_ledger`, that it names the approved pipeline run |
+| `risk-assessment.yaml` | a person | `risk check`, `factory package` | Every control points at a real test, grant, constraint, approval, budget, rule or release artefact; every framework entry is assessed; the ratings are consistent ([ADR 0017](adr/0017-risk-assessment-and-audit-package.md)) |
+| Audit package | `factory package` | `factory verify-package` | Every file's digest, the bundle, and the signatures of the package, the attestation and the ledger with keys the verifier holds |
 | `deployment.json` | `deploy`, `farm render` | `smoke`, `registry add`, `farm check` | The running agent matches the description |
 | Registry entry | `registry add`, `farm check` | shown by the portal | The latest check and its result |
 

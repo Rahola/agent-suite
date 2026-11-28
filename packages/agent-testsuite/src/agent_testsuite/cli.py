@@ -1,4 +1,4 @@
-"""Command line: ``agent-suite validate | schema | lint | spec | catalog | policy | test | run | compare``."""
+"""Command line: ``agent-suite validate | schema | lint | spec | catalog | policy | risk | test | run | compare``."""
 
 from __future__ import annotations
 
@@ -34,7 +34,10 @@ from agent_spec import (
     pipeline_json_schema,
     load_catalog,
     load_policy,
+    load_risk_assessment,
     load_spec,
+    manual_risk_controls,
+    risk_json_schema,
     spec_changes,
     manual_controls,
     policy_json_schema,
@@ -117,6 +120,10 @@ def _validate(path: str) -> int:
     if kind == "ToolCatalog":
         catalog = _load_catalog(path)
         print(f"ok: tool catalog {catalog.metadata.name}, {len(catalog.tools)} tool(s)")
+    elif kind == "RiskAssessment":
+        assessment = _load_risk(path)
+        print(f"ok: risk assessment of {assessment.metadata.agent} version {assessment.metadata.version}, "
+              f"{len(assessment.risks)} risk(s), {'approved by ' + assessment.approval.by if assessment.approval else 'a draft'}")
     elif kind == "Policy":
         policy, _ = _load_policy(path)
         manual = len(manual_controls(policy))
@@ -195,6 +202,44 @@ def _policy(args: argparse.Namespace) -> int:
     if not issues:
         print("ok: every quote was found in the source documents")
     return 1 if issues else 0
+
+
+def _load_risk(path: str):
+    try:
+        return load_risk_assessment(path)
+    except (ValidationError, OSError) as exc:
+        raise SystemExit(f"error: {path}: {exc}") from exc
+
+
+def _risk(args: argparse.Namespace) -> int:
+    from .risk import case_ids, check_risk_assessment
+
+    assessment = _load_risk(args.assessment)
+    spec = _load(args.spec)
+    policy, _ = _load_policy(args.policy)
+    names = case_ids(spec, _load_target(args.target, spec), args.tasks)
+    issues = check_risk_assessment(assessment, spec, names, policy)
+    status = f"approved by {assessment.approval.by} on {assessment.approval.date}" if assessment.approval else "a draft, not approved"
+    if args.format == "json":
+        print(json.dumps({"holds": not issues, "approved": assessment.approval is not None,
+                          "issues": [asdict(i) for i in issues]}, indent=2))
+        return 1 if issues else 0
+    for i in issues:
+        print(f"FAIL {i.risk_id or '-'} {i.path}: {i.message}")
+    if issues:
+        print(f"\n{len(issues)} problem(s) in the risk assessment of {assessment.metadata.agent}")
+        return 1
+    levels = ", ".join(f"{r.id} {r.inherent}->{r.residual}" for r in assessment.risks)
+    manual = manual_risk_controls(assessment)
+    print(f"ok: {len(assessment.risks)} risk(s) of {assessment.metadata.agent} hold against the spec"
+          + (f", policy {policy.metadata.name}" if policy else "") + f" and {len(names)} test(s); {status}")
+    print(f"risks:  {levels}")
+    release = sorted({c.ref for r in assessment.risks for c in r.controls if c.kind == "release"})
+    if release:
+        print(f"release: {', '.join(release)}: checked when the audit package is made (agent-factory package)")
+    if manual:
+        print(f"manual: {len(manual)} control(s) need a person: " + ", ".join(f"{r} ({c.owner})" for r, c in manual))
+    return 0
 
 
 def _lint(spec: AgentSpec, policy: Policy | None, catalog, as_json: bool) -> int:
@@ -442,11 +487,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-suite")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("validate", help="validate an Agent Spec, Policy, ToolCatalog or Pipeline file")
+    p = sub.add_parser("validate", help="validate an Agent Spec, Policy, ToolCatalog, Pipeline or RiskAssessment file")
     p.add_argument("spec")
 
     p = sub.add_parser("schema", help="print a JSON Schema")
-    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run", "pipeline"], default="agent")
+    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run", "pipeline", "risk"], default="agent")
 
     p = sub.add_parser("lint", help="check a spec against a policy and/or a tool catalog (static, no agent needed)")
     p.add_argument("spec")
@@ -481,6 +526,16 @@ def main(argv: list[str] | None = None) -> int:
     q.add_argument("policy")
     q.add_argument("--sources", nargs="+", required=True, metavar="PATH", help="text or Markdown files, or directories of them")
     q.add_argument("--strict", action="store_true", help="also require a source and a quote on every rule")
+
+    p = sub.add_parser("risk", help="check an agent's risk assessment against its spec, policy and tests (static, no model)")
+    rsub = p.add_subparsers(dest="risk_command", required=True)
+    q = rsub.add_parser("check", help="every control must point at something real, and every framework entry must be assessed")
+    q.add_argument("assessment", help="risk assessment file (kind: RiskAssessment)")
+    q.add_argument("--spec", required=True, help="the agent's spec")
+    q.add_argument("--policy", help=f"organisation policy file (default: ${POLICY_ENV}); needed for policy controls")
+    q.add_argument("--tasks", help="the agent's acceptance tasks, for test controls that name tasks")
+    q.add_argument("--target", default="reference", help="built-in name or 'module:function' returning a Target")
+    q.add_argument("--format", choices=["text", "json"], default="text")
 
     p = sub.add_parser("test", help="run the test suite against an agent")
     p.add_argument("spec")
@@ -526,7 +581,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "skill-test":
         return _skill_test(args)
     if args.command == "schema":
-        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema, "run": ledger_json_schema, "pipeline": pipeline_json_schema}.get(args.kind, json_schema)
+        schema = {"policy": policy_json_schema, "catalog": catalog_json_schema, "run": ledger_json_schema, "pipeline": pipeline_json_schema, "risk": risk_json_schema}.get(args.kind, json_schema)
         print(json.dumps(schema(), indent=2))
         return 0
     if args.command == "spec":
@@ -537,6 +592,8 @@ def main(argv: list[str] | None = None) -> int:
         return _validate(args.spec)
     if args.command == "policy":
         return _policy(args)
+    if args.command == "risk":
+        return _risk(args)
 
     spec = _load(args.spec)
     if args.command == "lint":

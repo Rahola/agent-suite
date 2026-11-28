@@ -81,6 +81,9 @@ Plan: [factory/README.md](../factory/README.md).
 - [x] Scripted test runs with stub tools
 - [x] The image's bill of materials (CycloneDX) and a signed attestation (in-toto, DSSE, Ed25519); a deployment can require it
 - [ ] Signatures to the registry with Sigstore/cosign
+- [x] A risk assessment per agent (`kind: RiskAssessment`, `agent-suite risk check`) and an audit package (`agent-factory package`, `verify-package`), ADR 0017
+- [ ] A risk assessment draft from the design skill (`agent-spec-from-need`), run and checked with each listed agent
+- [ ] The audit package as an OCI artifact next to the image
 - [x] Stage 3, deployment: local Docker Compose (`agent-factory deploy`) and smoke test (`agent-factory smoke`)
 - [ ] MCP services and the network between them in the Compose target as well
 - [x] Terraform module: Google Cloud Run (validated; not run against a real project)
