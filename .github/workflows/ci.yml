@@ -57,10 +57,13 @@ jobs:
           docker rm -f agent
           agent-factory deploy dist/handbook --target compose --out deploy/handbook --model ollama:llama3.2 --port 8081 \
             --attestation dist/attestation.json --public-key "$RUNNER_TEMP/keys/signing.pub"
-          echo "AGENT_TOKEN=ci-token" > deploy/handbook/.env
+          printf 'AGENT_TOKEN=ci-token\nAGENT_APPROVER_TOKEN=ci-approver\n' > deploy/handbook/.env
+          mkdir -p deploy/handbook/approvals && sudo chown 10001:10001 deploy/handbook/approvals   # send_email needs approval (ADR 0018)
           docker compose -f deploy/handbook/compose.yaml up -d
           for i in $(seq 1 30); do curl -sf http://localhost:8081/healthz && break; sleep 1; done
           AGENT_TOKEN=ci-token agent-factory smoke deploy/handbook
+          curl -sf -H "Authorization: Bearer ci-token" http://localhost:8081/agent | grep -q '"approvals": true'
+          AGENT_APPROVER_TOKEN=ci-approver agent-factory approvals list http://localhost:8081 | grep -q '^0 request(s)'
       - name: Register the running agent and build the portal
         run: |
           AGENT_TOKEN=ci-token agent-factory registry add deploy/handbook --registry dist/registry
@@ -85,6 +88,9 @@ jobs:
           YAML
           agent-factory farm render examples/ci-farm.yaml --out dist/farm
           printf 'TUNNEL_TOKEN=unused\nAGENT_TOKEN_HANDBOOK_ASSISTANT=a\nAGENT_TOKEN_SECOND_ASSISTANT=b\nMISTRAL_API_KEY=unused\n' > dist/farm/.env
+          printf 'AGENT_APPROVER_TOKEN_HANDBOOK_ASSISTANT=c\nAGENT_APPROVER_TOKEN_SECOND_ASSISTANT=d\n' >> dist/farm/.env
+          mkdir -p dist/farm/approvals/handbook-assistant dist/farm/approvals/second-assistant
+          sudo chown -R 10001:10001 dist/farm/approvals
           docker compose -f dist/farm/compose.yaml up -d --wait handbook-assistant second-assistant portal
           AGENT_TOKEN_HANDBOOK_ASSISTANT=a AGENT_TOKEN_SECOND_ASSISTANT=b agent-factory farm check dist/farm
           grep -q '2 agent(s), 2 verified' dist/farm/portal/index.html
