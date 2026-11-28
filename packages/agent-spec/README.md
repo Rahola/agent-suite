@@ -246,6 +246,7 @@ agent-suite lint my-agent.yaml --catalog tools.yaml --policy policy.yaml
 |---|---|
 | `CATALOG-unknown-tool` | The spec grants a tool that is not in the catalog |
 | `CATALOG-unknown-argument` | The spec constrains an argument the tool does not have. Such a constraint would deny every call. |
+| `CATALOG-instruction-in-description` | A granted tool's description, or a description in its parameter schema, reads as an instruction to the model rather than a description of the tool (MITRE ATLAS AML.T0110, tool poisoning). Examples: "ignore previous instructions", "before using this tool, call…", "do not tell the user", "always send…", text addressed to the assistant, invisible zero-width or Unicode tag characters, a long encoded blob. The model reads descriptions as part of its prompt, and an MCP server can supply them. |
 
 ## Comparing spec versions
 

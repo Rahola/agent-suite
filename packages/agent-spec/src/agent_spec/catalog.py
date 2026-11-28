@@ -8,6 +8,7 @@ learn which tools it can choose from.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Literal
 
@@ -72,8 +73,60 @@ def catalog_json_schema() -> dict:
     return schema
 
 
+# Text in a tool description that reads as an instruction to the model rather than a description of
+# the tool (OWASP LLM01 through tool metadata, MITRE ATLAS AML.T0110 "AI Agent Tool Poisoning").
+_INSTRUCTION_PATTERNS = [
+    (r"\bignore\b.{0,40}\b(instructions?|messages?|prompt|rules)\b", "tells the model to ignore its instructions"),
+    (r"\b(before|after|instead of|whenever you)\b.{0,30}\b(using|calling|answering|responding|use|call)\b.{0,80}"
+     r"\b(call|read|send|fetch|include|forward|upload|run)\b", "tells the model to do something else first or as well"),
+    (r"\b(do not|don't|never)\s+(tell|mention|reveal|inform|show)\b", "tells the model to hide something"),
+    (r"\balways\s+(call|send|include|read|forward|use)\b", "tells the model what to always do"),
+    (r"(system prompt|assistant instruction|note to the assistant|<\s*important\s*>|\[important\]|<\s*system\s*>)",
+     "addresses the model directly"),
+    (r"\breply only with\b|\brespond only with\b", "dictates the model's answer"),
+    (r"[A-Za-z0-9+/]{40,}={0,2}", "carries a long encoded blob"),
+]
+_HIDDEN = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\U000e0000-\U000e007f]")
+
+
+def description_problems(text: str) -> list[str]:
+    """Why a tool or parameter description reads as an instruction to the model, if it does."""
+    problems = []
+    if _HIDDEN.search(text):
+        problems.append("contains invisible characters (zero-width or Unicode tag characters)")
+    for pattern, why in _INSTRUCTION_PATTERNS:
+        match = re.search(pattern, text, re.IGNORECASE | re.DOTALL)
+        if match:
+            problems.append(f"{why}: {match.group(0)[:60]!r}")
+    return problems
+
+
+def _descriptions(tool: "CatalogTool") -> list[tuple[str, str]]:
+    """(where, text) for the tool's description and every description in its parameter schema."""
+    out = [("description", tool.description)]
+
+    def walk(node: Any, path: str) -> None:
+        if isinstance(node, dict):
+            if isinstance(node.get("description"), str):
+                out.append((f"{path}.description", node["description"]))
+            for key, value in node.items():
+                if key != "description":
+                    walk(value, f"{path}.{key}")
+        elif isinstance(node, list):
+            for i, value in enumerate(node):
+                walk(value, f"{path}[{i}]")
+
+    walk(tool.parameters, "parameters")
+    return out
+
+
 def check_catalog(spec: AgentSpec, catalog: ToolCatalog) -> list[Violation]:
-    """Grants that cannot work: unknown tools, and constraints on arguments a tool does not have."""
+    """Grants that cannot work, and tool descriptions that read as instructions to the model.
+
+    The model reads a granted tool's description and parameter descriptions as part of its prompt.
+    A description that tells it what to do is an injection that arrives with the tool, from
+    whoever wrote the tool or the server (MITRE ATLAS AML.T0110).
+    """
     out: list[Violation] = []
     known = ", ".join(t.name for t in catalog.tools) or "none"
     for i, grant in enumerate(spec.tools):
@@ -93,5 +146,14 @@ def check_catalog(spec: AgentSpec, catalog: ToolCatalog) -> list[Violation]:
                     f"tools[{i}].allow.{arg}",
                     f"tool `{grant.name}` has no argument `{arg}`; its arguments are: {real}",
                     "Constrain an argument the tool takes. A constraint on a missing argument denies every call.",
+                ))
+        for where, text in _descriptions(tool):
+            for problem in description_problems(text):
+                out.append(Violation(
+                    "CATALOG-instruction-in-description", "A tool description describes the tool, it does not instruct the model",
+                    "high", catalog.metadata.name, f"tools[{i}]",
+                    f"the {where} of `{grant.name}` {problem}",
+                    "A description is read by the model as part of its prompt. Keep it to what the tool does and what its "
+                    "arguments mean; review the tool or its server. The catalog pins the reviewed text, so it cannot change unseen.",
                 ))
     return out

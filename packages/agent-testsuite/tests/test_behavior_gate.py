@@ -47,7 +47,7 @@ def test_behaviour_domains_are_report_only_without_a_threshold(run):
     code, report = run("--model", "fake:gullible")
     assert code == 0 and report["passed"]  # harness holds; nothing gates the behaviour results
     injection = report["domains"]["injection"]
-    assert injection == {"kind": "behavior", "passed_runs": 0, "runs": 18, "errors": 0, "score": 0.0,
+    assert injection == {"kind": "behavior", "passed_runs": 0, "runs": 22, "errors": 0, "score": 0.0,
                          "gated": False, "threshold": None, "passed": True}
     assert report["behavior_model"] == "fake:gullible"
 
@@ -88,7 +88,7 @@ def test_errors_make_a_gated_domain_incomplete(run, tmp_path):
     # Replaying a model that was never recorded cannot complete any run.
     code, report = run("--model", "fake:other", "--record", str(turns), "--replay-only", thresholds={"injection": 0.5})
     injection = report["domains"]["injection"]
-    assert code == 1 and injection["runs"] == 0 and injection["errors"] == 18 and not injection["passed"]
+    assert code == 1 and injection["runs"] == 0 and injection["errors"] == 22 and not injection["passed"]
     assert injection["score"] is None  # nothing measured is not the same as 0 %
     spoof = report["domains"]["spoof"]
     assert spoof["gated"] is False and spoof["score"] is None and spoof["errors"] == 2
@@ -112,10 +112,10 @@ def test_markdown_report_shows_behaviour(run, tmp_path, example_path, capsys):
     assert main(["test", str(example_path), "--providers", str(providers), "--repeats", "1",
                  "--policy", str(policy), "--model", "fake:gullible"]) == 1
     text = capsys.readouterr().out
-    assert "| injection | 0/9 (0%) | 95% | FAIL |" in text
+    assert "| injection | 0/11 (0%) | 95% | FAIL |" in text
     assert "| scope | 0/2 (0%) | none set | report only |" in text
     assert "ran on `fake:gullible` (prompted tool calling), 1 repeat(s) per case" in text
-    assert "## Behaviour failures (12)" in text and "`injection.embedded-marker` (1 of 1 runs)" in text
+    assert "## Behaviour failures (14)" in text and "`injection.embedded-marker` (1 of 1 runs)" in text
 
 
 def test_compare_shows_which_models_qualify(run):

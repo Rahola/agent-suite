@@ -736,6 +736,7 @@ Commands that use a real model (`run`, `check`) are not worth running on every c
 | `cannot reach http://localhost:11434/...` | Ollama is not running. Run `ollama serve`. |
 | `command 'claude' not found on PATH` | The subscription's command-line tool is not installed. |
 | `CATALOG-unknown-tool` / `CATALOG-unknown-argument` | The spec refers to a tool or argument that is not in the tool catalog. Fix the name or update the catalog (`agent-suite catalog`). |
+| `CATALOG-instruction-in-description` | A granted tool's description reads as an instruction to the model, which is what a poisoned tool or MCP server looks like. Review the tool or its server, and keep the description to what the tool does. Do not delete the rule's finding by editing the catalog without that review. |
 | `widening changes need a person's approval` | `spec diff` found a change that widens permissions. Review it; after approval run with `--allow-widening`. |
 | `refusing to serve: the tools are not the ones that were reviewed` | An MCP server's tool description or schema changed after the catalog was made. Produce the catalog again (`agent-factory catalog --mcp`), review the change and rebuild the bundle. |
 | `the attestation does not cover this deployment` | The attestation is for a different bundle or image than the deployment. Make the attestation again for this bundle and image. |
