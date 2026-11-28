@@ -76,6 +76,10 @@ def _approve(args) -> int:
         if args.minutes is not None and args.minutes < 0:
             raise ApprovalError("--minutes cannot be negative")
         ledger = verified_ledger(run_dir)
+        # Checked with ledger.pub from the run directory: enough to read it, not to trust it. Whatever is signed
+        # here takes effect only when the next `run` verifies the ledger with the pipeline's own key.
+        print("note: the ledger's signature was checked with ledger.pub from the run directory; "
+              "the next `agent-pipeline run` checks it with the pipeline key", file=sys.stderr)
         pipeline_path = Path(args.pipeline) if args.pipeline else approvals.pipeline_pointer(run_dir)
         if pipeline_path is None:
             raise ApprovalError(f"{run_dir} does not say which pipeline it ran; give --pipeline")

@@ -32,6 +32,7 @@ from pathlib import Path
 
 from agent_factory.attest import keyid, load_private_key, load_public_key, sign_envelope, verify_envelope
 from agent_factory.build import FactoryError
+from agent_factory.ledger import POINTER_FILE
 from agent_spec.ledger import Approval, Event, FileDigest, Ledger, Revision, changed_inputs, digest
 from agent_spec.pipeline import Pipeline
 
@@ -40,7 +41,6 @@ APPROVAL_FORMAT = "agent-suite/approval-v0.1"
 BUDGET_FORMAT = "agent-suite/budget-confirmation-v0.1"
 BUDGET_PREFIX = "budget-"
 APPROVALS_DIR = "approvals"
-POINTER_FILE = "pipeline.path"  # where the run's pipeline file is; trusted only if its digest matches the ledger
 
 # The two approval points are fixed by the format (ADR 0015 decision 2).
 APPROVAL_STAGES = {"spec": "static", "agent": "behaviour"}

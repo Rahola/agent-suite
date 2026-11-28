@@ -227,6 +227,8 @@ tool_servers:                    # optional: MCP servers the farm runs for its a
   - {name: site, script: ../agent-suite/examples/mcp/site_server.py, env: {ALLOWED_HOST: example.org}}
 ollama: {gpu: true}              # optional: Ollama inside the farm; or {url: http://host.docker.internal:11434}
 public_key: keys/signing.pub     # optional: every agent then needs an attestation
+# require_ledger: true           # optional, with public_key: each attestation must name its approved pipeline run (ADR 0016)
+# ledger_key: keys/pipeline.pub  # optional: with an agent's `ledger: runs/<run>`, check the named run against its ledger
 agents:
   - bundle: dist/handbook
     hostname: handbook           # https://handbook.example.dev
@@ -358,6 +360,36 @@ agent-factory deploy dist/handbook --target compose --out deploy/handbook --mode
 A deployment given an attestation checks the signature, that the attestation is for exactly this bundle, and the image: an image pinned by digest must be a subject of the attestation, and on the Compose target the local image's digest must match. Otherwise the deployment is not written.
 
 Cloud Run uses the registry digest, so make the attestation after the push, which makes the registry digest its subject. Order: build → push → attest → deploy.
+
+### A release that names the approved run (ADR 0016)
+
+When the bundle comes from an `agent-pipeline` run, the attestation can name that run. A deployment can then require it:
+
+```bash
+agent-factory attest handbook-assistant:0.1.0 --bundle runs/handbook/bundle/r1 --key keys/signing.key \
+  --ledger runs/handbook --ledger-key ~/keys/pipeline/signing.pub --out dist/attestation.json
+agent-factory deploy runs/handbook/bundle/r1 --target compose --out deploy/handbook --model ... \
+  --attestation dist/attestation.json --public-key keys/signing.pub --require-ledger
+```
+
+`attest --ledger` signs nothing unless every one of these holds:
+
+- **The signature.** The run ledger's signature verifies with the pipeline public key you give. `ledger.pub` from the run directory is not trusted for a release.
+- **The run is `done`.** Every stage's latest revision is `passed` or `approved`.
+- **Nothing recorded has changed.** Every recorded input, output, evidence and approved file still has its digest. The pipeline file is found through the run's `pipeline.path`.
+- **It is the run's bundle.** The bundle has the manifest digest the run built.
+- **The agent approval covers it.** When the pipeline has a `behaviour` stage, its approval lists that bundle.
+
+The statement then carries a `ledger` block: the run, the sha256 of `ledger.json`, the pipeline key id and the approvals with who and when. `verify-attestation` prints it, and the deployment record keeps the run id.
+
+`--require-ledger`, or `require_ledger: true` in a farm file with `public_key`, refuses an attestation without that block. It is opt-in in v0.1.
+
+The block's presence alone rests on the release key, since whoever holds it could name any run. To check the named run itself at deploy time, give the run and the pipeline key as well:
+
+- `deploy ... --ledger RUN_DIR --ledger-key PIPELINE_PUB`;
+- in a farm, an agent's `ledger:` with the farm's `ledger_key:`.
+
+The run is then checked against its signed ledger exactly as `attest` checks it, and its id, ledger digest and pipeline key id must match the statement. The deployment record says whether this was done. A pipeline key given from inside the run directory is always refused.
 
 A Cloud Run deployment warns about `domain:` callers (every account of the domain) and about `--ingress all` (traffic from the internet; invoke rights are still required).
 

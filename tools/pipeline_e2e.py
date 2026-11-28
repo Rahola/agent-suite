@@ -10,7 +10,10 @@ What it does, in a throwaway workspace (nothing in the repository is changed):
 2. Runs the slice: ``static``, the spec approval, ``build`` + ``behaviour`` in **replay**, the agent
    approval, and checks the final ledger: every stage ``passed`` or ``approved``, digests present,
    provenance ``replay``, the signature valid.
-3. Negative cases: a spec changed after its approval stops the run at the spec approval again;
+3. Stage 7 (ADR 0016): ``agent-factory attest --ledger`` signs a release that names the run,
+   ``verify-attestation`` shows it, and ``deploy --require-ledger`` accepts it. The image digest
+   comes from a stand-in for Docker; the CI container job tests a real image.
+4. Negative cases: a spec changed after its approval stops the run at the spec approval again;
    a hand-edited ledger fails verification (``run`` and ``status`` exit 2).
 
 Any attempt to construct a model fails the run.
@@ -173,6 +176,43 @@ def slice_run(ws: dict, check: Check, attempts: list[str]) -> Path:
     return run_dir
 
 
+def release(ws: dict, run_dir: Path, check: Check) -> None:
+    """Stage 7 (ADR 0016): attest the run's bundle with --ledger, verify it, deploy requiring the run.
+
+    The image's digest comes from a stand-in for Docker; the container job tests a real image.
+    """
+    from agent_factory import attest as attest_module
+    from agent_factory.attest import check_release, keygen
+    from agent_factory.cli import main as factory
+    from agent_pipeline.signing import verified_ledger
+
+    print("release: attest the approved run's bundle, verify it, and deploy requiring the run (image digest faked)")
+    docker = attest_module._docker
+    attest_module._docker = lambda *args, run=None: json.dumps([{"Id": "sha256:" + "1" * 64, "RepoDigests": []}])
+    try:
+        key, pub = keygen(ws["root"] / "keys" / "release")
+        ledger = verified_ledger(run_dir, public_key_path=ws["pub"])
+        build = ledger.latest("build")
+        if not check(ledger.status == "done" and build is not None and bool(build.outputs), "the run is done, with a bundle"):
+            return
+        bundle = run_dir / build.outputs[0].path
+        att = ws["root"] / "attestation.json"
+        code = factory(["attest", "e2e:0", "--bundle", str(bundle), "--key", str(key), "--out", str(att),
+                        "--ledger", str(run_dir), "--ledger-key", str(ws["pub"])])
+        check(code == 0, "attest --ledger signs the release of the approved run")
+        statement, problems = check_release(att, pub, bundle, require_ledger=True)
+        named = statement["predicate"].get("ledger", {})
+        check(not problems and named.get("run") == ledger.run, "the release statement names the run")
+        check([a["stage"] for a in named.get("approvals", [])] == ["static", "behaviour"],
+              "it lists the spec and the agent approval")
+        out = ws["root"] / "deploy"
+        code = factory(["deploy", str(bundle), "--target", "compose", "--out", str(out), "--model", "ollama:llama3.2",
+                        "--image", "e2e:0", "--attestation", str(att), "--public-key", str(pub), "--require-ledger"])
+        check(code == 0, "deploy --require-ledger accepts it")
+    finally:
+        attest_module._docker = docker
+
+
 def negative_cases(ws: dict, run_dir: Path, check: Check) -> None:
     from agent_pipeline.cli import main
     from agent_pipeline.signing import verified_ledger
@@ -224,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
             make_synthetic_recordings(ws, check)
         _forbid_models(attempts)
         run_dir = slice_run(ws, check, attempts)
+        release(ws, run_dir, check)
         negative_cases(ws, run_dir, check)
     finally:
         agent_providers.resolve = resolve

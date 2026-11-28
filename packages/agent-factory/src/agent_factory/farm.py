@@ -92,7 +92,8 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     base = path.parent
     problems: list[str] = []
 
-    known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "skills", "tool_servers", "agents"}
+    known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "require_ledger", "ledger_key",
+             "skills", "tool_servers", "agents"}
     problems += [f"unknown setting {key!r}" for key in raw if key not in known]
     name, domain = str(raw.get("name", "")), str(raw.get("domain", "")).lower()
     if not NAME.match(name):
@@ -127,6 +128,10 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         if "url" in ollama and not isinstance(ollama["url"], str):
             problems.append("ollama.url must be a string")
     public_key = _path(base, _typed(raw, "public_key", str, None, problems))
+    require_ledger = _typed(raw, "require_ledger", bool, False, problems)  # ADR 0016
+    if require_ledger and not public_key:
+        problems.append("require_ledger needs public_key: only a signed attestation can name the approved run")
+    ledger_key = _path(base, _typed(raw, "ledger_key", str, None, problems))  # with an agent's `ledger:`, re-check the run
     skills = _skills(raw, base, problems)
     tool_servers = _tool_servers(raw, base, problems)
 
@@ -142,7 +147,8 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     hostnames, ports = {portal["hostname"]: "the portal"}, set()
     for i, a in enumerate(agents):
         where = f"agents[{i}]"
-        unknown = [k for k in a if k not in {"bundle", "hostname", "model", "image", "pass_env", "port", "attestation", "tool_servers"}]
+        unknown = [k for k in a if k not in {"bundle", "hostname", "model", "image", "pass_env", "port", "attestation",
+                                             "ledger", "tool_servers"}]
         if unknown or not a.get("bundle") or not a.get("model"):
             problems.append(f"{where}: needs bundle and model" + (f"; unknown {', '.join(unknown)}" if unknown else ""))
             continue
@@ -152,7 +158,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         wired = _typed(a, "tool_servers", dict, {}, typed)
         typed += [f"tool_servers: {env!r} must be an environment variable name and {server!r} a tool server of the farm"
                   for env, server in wired.items() if not ENV_NAME.match(str(env)) or str(server) not in {s["name"] for s in tool_servers}]
-        for key in ("bundle", "model", "image", "hostname", "attestation"):
+        for key in ("bundle", "model", "image", "hostname", "attestation", "ledger"):
             _typed(a, key, str, None, typed)
         if typed:
             problems += [f"{where}: {problem}" for problem in typed]
@@ -183,8 +189,13 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
                 from .attest import release_record
 
                 try:
+                    if a.get("ledger") and not ledger_key:
+                        raise FactoryError("ledger is set, so the farm needs ledger_key, the pipeline's public key")
                     d.attestation = release_record(_path(base, a["attestation"]), public_key, _path(base, a["bundle"]),
-                                                   d.image, local_image="@sha256:" not in d.image)
+                                                   d.image, local_image="@sha256:" not in d.image,
+                                                   require_ledger=require_ledger or bool(a.get("ledger")),
+                                                   ledger_dir=_path(base, a["ledger"]) if a.get("ledger") else None,
+                                                   ledger_key=ledger_key)
                 except FactoryError as exc:
                     problems.append(f"{where}: {exc}" + "".join(f"; {p}" for p in exc.details))
         fqdn = f"{label}.{domain}"
