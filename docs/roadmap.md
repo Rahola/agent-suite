@@ -106,7 +106,8 @@ Plan: [factory/README.md](../factory/README.md).
 - [ ] Identity between agents and delegated rights
 - [ ] Multi-agent patterns in the spec (orchestrator and sub-agents)
 - [ ] Cost allocation per agent
-- [ ] Mapping controls to frameworks (OWASP LLM Top 10, NIST AI RMF, EU AI Act)
+- [x] Mapping tests to OWASP LLM Top 10 2025, OWASP Agentic Top 10 2026 and MITRE ATLAS, shown in the report
+- [ ] Mapping controls to NIST AI RMF and the EU AI Act
 
 ## Learning path by stage
 
