@@ -20,6 +20,11 @@ flowchart LR
     uc5[UC5<br/>Testing other<br/>agents] --> uc3
     uc9[UC9<br/>Quality gate in CI] -.-> uc4
     uc9 -.-> uc6
+    uc2 --> uc11[UC11<br/>Pipeline run with<br/>a signed ledger]
+    uc11 --> uc6
+    uc2 --> uc12[UC12<br/>Risk assessment and<br/>audit package]
+    uc6 --> uc12
+    uc7 --> uc13[UC13<br/>Approving a held<br/>tool call]
 ```
 
 | # | Use case | Role | Needs | Cost |
@@ -34,6 +39,9 @@ flowchart LR
 | [UC8](#uc8-to-the-cloud-google-cloud-run) | To the cloud: Google Cloud Run | Operator | Google Cloud project | Cloud usage |
 | [UC9](#uc9-quality-gate-in-ci) | Quality gate in CI | Developer | CI service | Free |
 | [UC10](#uc10-monitoring-a-running-agent-and-handling-deviations) | Monitoring and deviations | Operator | A running agent | Free |
+| [UC11](#uc11-a-pipeline-run-with-a-signed-ledger) | A pipeline run with a signed ledger | Architect, approver | Pipeline file, keys | Free in replay, budget live |
+| [UC12](#uc12-a-risk-assessment-and-an-audit-package) | A risk assessment and an audit package | Architect, auditor | Bundle, release evidence | Free |
+| [UC13](#uc13-approving-a-held-tool-call) | Approving a held tool call | Approver | A running agent with an approver token | Free |
 | [Planned](#planned-use-cases) | Testing skill quality, agent calls agent, portfolio demo | | | |
 
 ---
@@ -94,6 +102,33 @@ flowchart LR
     test --> build[agent-factory build]
 ```
 
+The same as a sequence:
+
+```mermaid
+sequenceDiagram
+    actor R as Architect
+    participant A as Coding agent<br/>(skill agent-spec-from-need)
+    participant S as agent-suite
+    participant F as agent-factory
+    R->>A: need + policy + tool catalog
+    A->>A: grants only what a task needs
+    A-->>R: agent.yaml, tasks.yaml, design-notes.md
+    R->>R: reads the grants, the reasons and what was left out
+    R->>S: lint --policy --catalog
+    alt violation
+        S-->>R: rule, path, recommendation
+        R->>A: finding: narrow the spec, never loosen a rule
+        A-->>R: revised spec
+        R->>S: spec diff old new
+        S-->>R: narrowing, review or WIDENING
+    end
+    R->>S: test (harness: permissions, budgets)
+    S-->>R: report
+    R->>R: approves the spec
+    R->>F: build --policy --catalog --tasks
+    F-->>R: bundle (digest, gate result)
+```
+
 1. Ask the agent to design: *"Design an agent in `agents/hr-assistant/` based on `needs/hr-assistant.md`. The policy is `policy.yaml` and the tool catalog `tools.yaml`."*
 2. Read `design-notes.md`: why each tool was granted, what was asked for but left out, and what was left for you to decide.
 3. Check and test:
@@ -132,6 +167,30 @@ flowchart TB
     compare --> rec[(--record<br/>answers saved)]
     compare --> decision{Choice}
     decision --> gate[Threshold in the spec or policy:<br/>agent-suite test --model]
+```
+
+```mermaid
+sequenceDiagram
+    actor R as Architect
+    participant P as agent-providers
+    participant S as agent-suite compare
+    participant M as Models
+    participant D as recordings/
+    R->>P: check ollama:llama3.2 mistral:mistral-small-latest
+    P->>M: a tool-call round trip each
+    P-->>R: which models support tool calls
+    R->>S: compare --model ... --repeats 5 --record recordings/
+    loop every case x model x repeat
+        S->>M: model turns
+        M-->>S: answer, tool calls
+        S->>D: recorded turns
+        S->>S: deterministic scoring from the trace
+    end
+    S-->>R: pass rate and 95% interval per domain, tokens, cost
+    R->>R: chooses, sets a behaviour threshold
+    R->>S: later: compare --record recordings/ --replay-only
+    S->>D: replays, no model call
+    S-->>R: the same comparison, free
 ```
 
 1. Check that the models are available and support tool calls:
@@ -176,6 +235,27 @@ flowchart LR
     human -->|rejected| stop[Change sent back]
 ```
 
+```mermaid
+sequenceDiagram
+    actor D as Designer (person or agent)
+    actor R as Reviewer
+    participant S as agent-suite
+    D->>S: spec diff old.yaml new.yaml
+    S-->>D: NARROWING, REVIEW, WIDENING lines
+    alt only narrowing or review
+        D->>S: test, then build (UC2)
+    else widening
+        S-->>D: exit 1
+        D->>R: the widening and why it is needed
+        alt approved
+            R->>S: spec diff --allow-widening
+            R->>S: test, then build
+        else rejected
+            R-->>D: change sent back
+        end
+    end
+```
+
 ```bash
 agent-suite spec diff agents/hr-assistant/agent.yaml new/agent.yaml
 ```
@@ -208,6 +288,26 @@ flowchart LR
     choice -->|HTTP| http[--target http<br/>AGENT_URL, AGENT_TOKEN]
     target --> report[Report]
     http --> report
+```
+
+```mermaid
+sequenceDiagram
+    actor D as Developer
+    participant S as agent-suite
+    participant A as Your agent<br/>(HTTP, test mode)
+    participant M as Agent's own model
+    D->>S: test my-agent.yaml --target http (AGENT_URL)
+    S->>A: GET /agent, GET /tools
+    loop every harness scenario
+        S->>A: POST /run with scripted turns (stub tools)
+        A-->>S: trace: was each call allowed or denied?
+    end
+    S-->>D: permissions, budgets: findings + fixes
+    D->>S: test --target http --model deployed --domain tasks (staging)
+    S->>A: POST /run task
+    A->>M: real model turns, real tools
+    A-->>S: answer + trace
+    S-->>D: tasks pass rate
 ```
 
 **A Python agent:** write a function that returns a `Target` object (the agent's builder and all of its tools, including those the spec does not grant):
@@ -371,6 +471,32 @@ Decision: [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md).
    AGENT_TOKEN=$(gcloud auth print-identity-token) agent-factory smoke . --url $(terraform output -raw url)
    ```
 
+```mermaid
+sequenceDiagram
+    actor O as Operator
+    participant D as Docker
+    participant AR as Artifact Registry
+    participant F as agent-factory
+    participant SM as Secret Manager
+    participant T as Terraform
+    participant CR as Cloud Run
+    O->>D: build the image
+    O->>AR: docker push
+    AR-->>O: image@sha256 digest
+    O->>F: attest image@sha256 (release key)
+    F-->>O: attestation.json, the registry digest as subject
+    O->>SM: MISTRAL_API_KEY value (never through Terraform)
+    O->>F: deploy --target cloudrun --image ...@sha256 --attestation
+    F->>F: signature, bundle and image digest match?
+    F-->>O: main.tf (or refuses)
+    O->>T: terraform apply
+    T->>CR: service, service account, secret refs, invokers
+    T-->>O: url
+    O->>F: smoke --url (identity token)
+    F->>CR: /healthz, /agent
+    F-->>O: right bundle, model, test mode off
+```
+
 **Result:** a service that only named groups can call, with its own service account, secrets from Secret Manager and the image pinned by digest.
 
 Decision: [ADR 0013](adr/0013-cloud-target-registry-and-signing.md).
@@ -390,6 +516,29 @@ flowchart LR
     build --> ctest[test --target http<br/>against the container]
     ctest --> sign[sbom + attest]
     diff -->|WIDENING| stop{{Review}}
+```
+
+```mermaid
+sequenceDiagram
+    actor Dev as Developer
+    participant GH as GitHub
+    participant CI as CI job
+    participant S as agent-suite
+    participant F as agent-factory
+    participant P as agent-pipeline
+    Dev->>GH: pull request
+    GH->>CI: run
+    CI->>S: spec diff main..PR
+    alt WIDENING
+        S-->>CI: exit 1
+        CI-->>GH: red: needs a person's review
+    end
+    CI->>S: lint, test (harness, no model)
+    CI->>F: build, image, test --target http against the container
+    CI->>F: sbom, attest (throwaway key), deploy compose and farm
+    CI->>P: pipeline_e2e.py: run, approve, run (replayed recordings)
+    P-->>CI: signed ledger verified
+    CI-->>GH: green or red, with the failing step
 ```
 
 These steps are free and deterministic, because the harness tests do not call a model. Behaviour tests with a real model are worth running less often (e.g. before a release, or nightly with recordings), because they cost money and their result varies.
@@ -417,7 +566,182 @@ agent-factory farm check farm/                # farm: all agents, the registry a
 agent-factory registry list --registry registry/
 ```
 
+```mermaid
+sequenceDiagram
+    participant Timer as systemd timer (hourly)
+    participant F as agent-factory farm check
+    participant A as Agent (127.0.0.1)
+    participant R as registry/
+    participant P as Portal
+    actor O as Operator
+    Timer->>F: farm check
+    loop every agent
+        F->>A: /healthz, /agent
+        A-->>F: bundle digest, model, test mode
+        F->>F: compare with deployment.json
+        F->>R: verified or failed, with reasons
+    end
+    F->>P: rewrites the page
+    O->>P: reads the state
+    alt deviation
+        O->>A: smoke, logs, redeploy the released image
+    end
+```
+
 In a farm, the timer runs the check every hour, and the portal shows the latest result with its reasons. An alert on a failed check is still missing: watch the portal or the timer's log (`journalctl --user -u agent-farm-<name>-check`).
+
+---
+
+## UC11: A pipeline run with a signed ledger
+
+**Goal:** stages 4-6 (static checks, build, behaviour tests) run as one declared pipeline. Every result and approval is in a signed run ledger, and a release can name the approved run.
+
+**Starting point:** a `pipeline.yaml` beside the spec, policy, catalog and tasks ([example](../examples/pipeline.example.yaml)). There is a pipeline key and an approver key, both outside the repository.
+
+```mermaid
+sequenceDiagram
+    actor R as Approver
+    participant P as agent-pipeline
+    participant L as ledger.json + .sig
+    participant F as agent-factory
+    participant M as Model (live only)
+    R->>P: run pipeline.yaml --run-dir runs/x --signing-key pipeline.key
+    P->>P: static: validate, lint, spec diff
+    P->>L: revision, inputs' digests, signed
+    P-->>R: exit 3, waiting for the spec approval
+    R->>P: approve --stage spec --key me.key --minutes N
+    R->>P: run
+    P->>F: build (gate)
+    P->>L: bundle digest
+    alt replay
+        P->>P: behaviour from recordings, no model
+    else live
+        P-->>R: exit 3, waiting for the budget
+        R->>P: confirm-budget --limit-eur X --provider-cap-eur Y
+        R->>P: run
+        P->>M: behaviour runs within the budget
+    end
+    P->>L: results, cost, signed
+    P-->>R: exit 3, waiting for the agent approval
+    R->>P: approve --stage agent
+    R->>P: run
+    P->>L: done, signed
+    P-->>R: exit 0
+```
+
+```bash
+agent-pipeline run pipeline.yaml --run-dir runs/hr --signing-key ~/keys/pipeline/signing.key
+agent-pipeline approve runs/hr --stage spec --by "<name>" --key ~/keys/me/signing.key --minutes 5
+agent-pipeline run pipeline.yaml --run-dir runs/hr --signing-key ~/keys/pipeline/signing.key
+agent-pipeline approve runs/hr --stage agent --by "<name>" --key ~/keys/me/signing.key
+agent-pipeline run pipeline.yaml --run-dir runs/hr --signing-key ~/keys/pipeline/signing.key
+agent-pipeline status runs/hr --public-key ~/keys/pipeline/signing.pub
+```
+
+**The stale rule.** A change to any recorded file after its approval makes that stage and every later one stale, and the run stops at the approval again.
+
+**Result:** a signed ledger that names every input, result, cost and approval. `attest --ledger` then binds the release to it (UC6).
+
+Decisions: [ADR 0015](adr/0015-pipeline-and-run-ledger.md), [ADR 0016](adr/0016-release-needs-an-approved-run.md). Details: [pipeline slice 1](demo/pipeline-slice-1.md).
+
+---
+
+## UC12: A risk assessment and an audit package
+
+**Goal:** a reviewer or an auditor gets one checked directory with the agent's risks, what controls each one, and the release evidence.
+
+**Starting point:** a built bundle (UC2 or UC11) and, for a release, the SBOM, attestation and run ledger (UC6, UC11).
+
+```mermaid
+sequenceDiagram
+    actor R as Architect
+    actor A as Auditor
+    participant S as agent-suite
+    participant F as agent-factory
+    participant D as Audit package
+    R->>R: writes risk-assessment.yaml: risks, controls, residual, approval
+    R->>S: risk check --spec --policy --tasks
+    S-->>R: controls point at real tests, grants and rules, every OWASP and ATLAS entry assessed
+    R->>F: package bundle --risk --sbom --attestation --ledger --key
+    F->>F: bundle, risk check, release controls, attestation, ledger
+    alt every check holds
+        F->>D: bundle, risks, evidence, summary.md, package.json + signature
+    else
+        F-->>R: every problem, nothing written
+    end
+    A->>F: verify-package --key --attestation-key --ledger-key
+    F->>D: digests, bundle, signatures
+    F-->>A: ok, or what changed
+    A->>D: reads summary.md
+```
+
+```bash
+agent-suite risk check agents/hr/risk-assessment.yaml --spec agents/hr/agent.yaml --policy policy.yaml
+agent-factory package runs/hr/bundle/r1 --risk agents/hr/risk-assessment.yaml --out dist/hr-audit \
+  --sbom dist/sbom.json --attestation dist/attestation.json --attestation-key keys/release.pub \
+  --ledger runs/hr --ledger-key ~/keys/pipeline/signing.pub --key keys/release.key
+agent-factory verify-package dist/hr-audit --key keys/release.pub --attestation-key keys/release.pub \
+  --ledger-key ~/keys/pipeline/signing.pub --require-approved
+```
+
+**Result:** a package whose `summary.md` lists each risk with its controls and their results, what still needs a person, and the framework coverage. Anyone holding the public keys can check that nothing in it has changed.
+
+Decision: [ADR 0017](adr/0017-risk-assessment-and-audit-package.md).
+
+---
+
+## UC13: Approving a held tool call
+
+**Goal:** a tool granted with `requires_approval` (for example `send_email`) runs only after a person has seen the exact call.
+
+**Starting point:** the agent runs with an approver token, which the Compose and farm targets set up for such a tool. You hold that token.
+
+```mermaid
+sequenceDiagram
+    actor U as Agent user
+    participant A as Agent runtime
+    participant Q as Approval queue
+    actor P as Approver
+    participant F as agent-factory approvals
+    U->>A: POST /run "email HR the core hours"
+    A->>Q: send_email held, digest of the exact arguments
+    A-->>U: waiting for approval (apr-...)
+    P->>F: list URL
+    F->>A: GET /approvals (approver token)
+    P->>F: show URL apr-...
+    F-->>P: tool, exact arguments, digest, the model's words marked untrusted
+    alt the call is right
+        P->>F: approve URL apr-... --by --digest sha256:...
+        F->>A: POST /approvals/apr-...
+        A->>Q: grant checked again, this digest only
+        Q->>Q: runs the call once, records the result
+        F-->>P: approved, result
+    else
+        P->>F: deny URL apr-... --by --note
+        F-->>P: denied, nothing ran
+    end
+    U->>A: GET /approvals/apr-... (run token)
+    A-->>U: status and result
+```
+
+```bash
+export AGENT_APPROVER_TOKEN=...
+agent-factory approvals list https://hr.<domain>
+agent-factory approvals show https://hr.<domain> apr-...
+agent-factory approvals approve https://hr.<domain> apr-... --by "<name>" --digest sha256:...
+```
+
+**Decide on the arguments, not on the model's words.** An injected instruction can make the model describe a call misleadingly, but the call that runs is exactly the one `show` printed.
+
+**Limits.**
+
+- A request expires after 24 hours.
+- At most 20 can be pending at a time.
+- Every request and decision is in a hash-chained audit log.
+
+**Result:** the agent can use the tool, and every use has a named approver and an audit trail.
+
+Decision: [ADR 0018](adr/0018-held-calls-and-human-approval.md).
 
 ---
 
