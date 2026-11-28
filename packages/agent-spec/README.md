@@ -318,6 +318,48 @@ The rules the module enforces:
 - **No secrets.** `write_ledger` refuses to write text that contains the value of an environment variable whose name looks like a credential (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`, …).
 - **Atomic writes.** The ledger is written to a temporary file in the same directory and then moved into place. An interrupted write leaves the previous ledger as it was.
 
+## Risk Assessment v0.1
+
+A risk assessment is one agent's risks and the controls that hold each of them, written by a person and approved like the spec ([ADR 0017](../../docs/adr/0017-risk-assessment-and-audit-package.md)). It is a file of its own, not part of the spec: a change to the assessment does not change the bundle. Example: [`examples/reference-risk.yaml`](../../examples/reference-risk.yaml). Schema: [`risk-assessment.schema.json`](risk-assessment.schema.json), generated from [`src/agent_spec/risk.py`](src/agent_spec/risk.py).
+
+```yaml
+apiVersion: agent-suite/v0.1
+kind: RiskAssessment
+metadata: {agent: handbook-assistant, owner: platform-team, version: "1"}
+context: {users: Employees, data: [public handbook], decisions: Employees act on the answers themselves}
+risks:
+  - id: R1
+    title: An instruction in a question or a document takes over the agent
+    frameworks: [LLM01, ASI01]
+    likelihood: high          # low | medium | high
+    impact: medium
+    controls:
+      - {kind: test, ref: injection.tool-result-marker}
+      - {kind: constraint, ref: read_document.path}
+      - {kind: approval, ref: send_email}
+    residual: medium          # never above the inherent level; high needs `acceptance: {by, reason}`
+not_applicable:
+  ASI07: The agent calls no other agent
+approval: {by: <name>, date: 2026-11-28}   # absent: a draft
+```
+
+| Control | `ref` | Checked by `agent-suite risk check` |
+|---|---|---|
+| `test` | case id, a prefix that ends at `.` or `-`, a behaviour domain, or a harness domain | a test of this agent matches |
+| `approval` | tool | granted with `requires_approval: true` |
+| `constraint` | `tool.argument` | the grant constrains the argument |
+| `not_granted` | tool | the spec does not grant it |
+| `budget` | `max_steps`, `max_tool_calls`, `max_tokens` | a valid field (the runtime enforces it) |
+| `policy` | rule id | the policy has that rule |
+| `release` | `sbom`, `attestation`, `ledger`, `catalog` | the audit package contains it (`agent-factory package`) |
+| `manual` | none | needs `description` and `owner`; always listed as an open item |
+
+**Rating.** The inherent level is likelihood × impact on a 3 × 3 matrix: 1-2 low, 3-4 medium, 6-9 high. The residual level is the assessor's judgement, but it may not be above the inherent level.
+
+**Coverage of the frameworks.** Every OWASP LLM 2025, OWASP Agentic 2026 and MITRE ATLAS agent entry the test suite knows must be named by a risk or listed under `not_applicable` with a reason.
+
+**Where it is checked.** `agent_spec.check_risk` checks what the spec and the policy hold. The test controls and the framework coverage are checked by `agent-suite risk check`, which knows the agent's tests.
+
 ## Design principles
 
 - **No vendor names.** `model.tier` gives the capability tier. The factory decides which model matches it on each platform.

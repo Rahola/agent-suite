@@ -8,6 +8,7 @@ Builds a tested agent bundle from an Agent Spec, packages it as a container imag
 | 2. Containerisation | `agent-factory image` | Container build context and image | Implemented |
 | 3. Deployment | `agent-factory deploy`, `agent-factory smoke` | A running, verified agent | Implemented: Docker Compose and Google Cloud Run (Terraform) |
 | Release evidence | `agent-factory sbom`, `keygen`, `attest`, `verify-attestation` | Bill of materials and a signed attestation | Implemented |
+| Audit package | `agent-factory package`, `verify-package` | One directory with the bundle, risk assessment, SBOM, attestation and run ledger | Implemented (ADR 0017, proposed) |
 | Registry and portal | `agent-factory registry add / list / remove / portal` | A list of running agents and a portal page | Implemented |
 | Agent farm | `agent-factory farm render / check` | Several agents on one server behind Cloudflare Tunnel and Access | Implemented |
 
@@ -390,6 +391,49 @@ The block's presence alone rests on the release key, since whoever holds it coul
 - in a farm, an agent's `ledger:` with the farm's `ledger_key:`.
 
 The run is then checked against its signed ledger exactly as `attest` checks it, and its id, ledger digest and pipeline key id must match the statement. The deployment record says whether this was done. A pipeline key given from inside the run directory is always refused.
+
+## Audit package (ADR 0017)
+
+The audit package puts everything a reviewer or an auditor needs about one release in one directory, and checks it on the way in:
+
+```bash
+agent-suite risk check agents/handbook/risk-assessment.yaml --spec agents/handbook/agent.yaml \
+  --policy policy.yaml --tasks agents/handbook/tasks.yaml
+agent-factory package runs/handbook/bundle/r1 --risk agents/handbook/risk-assessment.yaml --out dist/audit \
+  --sbom dist/sbom.json --attestation dist/attestation.json --attestation-key keys/signing.pub \
+  --ledger runs/handbook --ledger-key ~/keys/pipeline/signing.pub --key keys/signing.key
+agent-factory verify-package dist/audit --key keys/signing.pub --attestation-key keys/signing.pub \
+  --ledger-key ~/keys/pipeline/signing.pub --require-approved
+```
+
+| Path | What it is |
+|---|---|
+| `package.json` | What is inside, what was checked when it was made, the digest of every file |
+| `package.json.sig` | With `--key`: a DSSE signature of `package.json` |
+| `summary.md` | For people: the gate, each risk with its controls and their results, open items, framework coverage |
+| `bundle/` | The tested bundle, unchanged |
+| `risk-assessment.yaml` | The agent's risk assessment ([format](../agent-spec/README.md#risk-assessment-v01)) |
+| `sbom.json`, `attestation.json` | With `--sbom`, `--attestation` |
+| `ledger/ledger.json`, `ledger/ledger.json.sig` | With `--ledger`: the run that approved the bundle |
+
+`package` writes nothing unless all of these hold:
+
+- **The bundle** verifies.
+- **The risk assessment** holds against the bundle's own spec, policy and tasks (`agent-suite risk check`) and is approved. With `--draft` an unapproved one is allowed, and the package says it is a draft.
+- **Release controls.** Every `release` control in the assessment has its artefact in the package.
+- **The attestation** verifies with `--attestation-key` and covers the bundle, and the SBOM is the one it binds.
+- **The ledger** passes the same release check as `attest --ledger`. With an attestation as well, the attestation must name that run.
+
+`verify-package` checks everything again from the package alone:
+
+- the files and the bundle;
+- the package signature;
+- the attestation and the SBOM it binds;
+- the ledger's signature, that the run is done, and that it built this bundle.
+
+**Keys.** No public key is copied into the package: you give the keys you hold. A signed part without its key fails the check, unless you pass `--hashes-only`, which checks the digests alone and says so.
+
+**What a test control shows.** Test controls on behaviour cases show `not run` unless the bundle was built with `--model` (or replayed recordings). Without a model that is never shown as a pass.
 
 A Cloud Run deployment warns about `domain:` callers (every account of the domain) and about `--ingress all` (traffic from the internet; invoke rights are still required).
 

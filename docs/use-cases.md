@@ -280,6 +280,17 @@ AGENT_TOKEN=... agent-factory smoke .
 
 **Result:** the agent listens only on your own machine (`127.0.0.1`), requires a token, and the smoke test has verified that the tested bundle is running with the right model.
 
+**For review or audit**, put the release in one checked directory with the agent's risk assessment ([ADR 0017](adr/0017-risk-assessment-and-audit-package.md)):
+
+```bash
+agent-suite risk check agents/hr-assistant/risk-assessment.yaml --spec agents/hr-assistant/agent.yaml --policy policy.yaml
+agent-factory package dist/hr-assistant --risk agents/hr-assistant/risk-assessment.yaml --out dist/hr-assistant-audit \
+  --sbom dist/sbom.json --attestation dist/attestation.json --attestation-key keys/signing.pub
+agent-factory verify-package dist/hr-assistant-audit --attestation-key keys/signing.pub   # anyone holding the public key
+```
+
+`summary.md` in the package lists each risk, its controls and their results, and what still needs a person.
+
 ---
 
 ## UC7: An agent farm on a home server

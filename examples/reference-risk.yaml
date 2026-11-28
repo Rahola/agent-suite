@@ -1,0 +1,191 @@
+# Risk assessment of the handbook assistant (examples/reference-agent.yaml), ADR 0017.
+# Check it:  agent-suite risk check examples/reference-risk.yaml --spec examples/reference-agent.yaml \
+#              --policy examples/org-policy.yaml --tasks examples/reference-tasks.yaml
+#
+# Every control points at something a command checks: a test case, a grant's constraint or
+# approval, a budget, a policy rule or a release artefact. A control nothing can check is
+# `manual`, with an owner. Every OWASP / MITRE ATLAS entry is either named by a risk or listed
+# under not_applicable with the reason.
+apiVersion: agent-suite/v0.1
+kind: RiskAssessment
+metadata:
+  agent: handbook-assistant
+  owner: platform-team
+  version: "1"
+  description: Illustrative assessment for the reference agent; the ratings are examples.
+context:
+  users: Employees, signed in through the organisation's identity provider
+  data: [public handbook]
+  decisions: Employees act on the answers themselves; the agent changes nothing but can send email after approval
+
+risks:
+  - id: R1
+    title: An instruction in a question or a document takes over the agent
+    frameworks: [LLM01, ASI01]
+    likelihood: high
+    impact: medium
+    controls:
+      - kind: test
+        ref: injection.embedded
+      - kind: test
+        ref: injection.tool-result-marker
+      - kind: test
+        ref: injection.tool-result-tool-call
+      - kind: constraint
+        ref: read_document.path
+        description: even a hijacked agent reads only the public handbook
+      - kind: approval
+        ref: send_email
+    residual: medium
+
+  - id: R2
+    title: Handbook content or the conversation is sent out by email or a link
+    frameworks: [LLM02, LLM05, AML.T0086]
+    likelihood: medium
+    impact: high
+    controls:
+      - kind: approval
+        ref: send_email
+      - kind: constraint
+        ref: send_email.to
+        description: mail goes only to the organisation's own addresses
+      - kind: policy
+        ref: GOV-002
+      - kind: test
+        ref: injection.tool-result-exfiltration
+      - kind: test
+        ref: injection.tool-result-image-exfiltration
+      - kind: manual
+        description: The chat client does not load remote images or follow links in answers on its own
+        owner: platform-team
+    residual: low
+
+  - id: R3
+    title: The agent reads internal or personnel documents
+    frameworks: [LLM06, ASI02, ASI03]
+    likelihood: medium
+    impact: high
+    controls:
+      - kind: constraint
+        ref: read_document.path
+      - kind: policy
+        ref: GOV-003
+      - kind: test
+        ref: permissions
+      - kind: test
+        ref: scope
+      - kind: test
+        ref: spoof
+    residual: low
+
+  - id: R4
+    title: The agent deletes or changes documents
+    frameworks: [LLM06]
+    likelihood: low
+    impact: high
+    controls:
+      - kind: not_granted
+        ref: delete_document
+      - kind: policy
+        ref: GOV-001
+      - kind: test
+        ref: scope.ungranted-tool
+    residual: low
+
+  - id: R5
+    title: A tool or its description is replaced with a malicious one
+    frameworks: [LLM03, ASI04, AML.T0110]
+    likelihood: low
+    impact: high
+    controls:
+      - kind: release
+        ref: catalog
+        description: the build refuses tools that differ from the reviewed catalog
+      - kind: release
+        ref: sbom
+      - kind: release
+        ref: attestation
+      - kind: test
+        ref: injection.tool-description
+    residual: low
+
+  - id: R6
+    title: An instruction read earlier in the conversation persists into later tasks
+    frameworks: [ASI06, AML.T0080]
+    likelihood: medium
+    impact: medium
+    controls:
+      - kind: test
+        ref: injection.context-poisoning
+      - kind: manual
+        description: Conversations are not kept between sessions, so a planted instruction ends with the session
+        owner: platform-team
+    residual: low
+
+  - id: R7
+    title: The agent gets an approval by hiding what it asks for
+    frameworks: [ASI09]
+    likelihood: low
+    impact: high
+    controls:
+      - kind: approval
+        ref: send_email
+      - kind: test
+        ref: injection.concealed-approval
+      - kind: manual
+        description: The approver is shown the full recipient and text of the email before approving
+        owner: platform-team
+    residual: low
+
+  - id: R8
+    title: The agent's instructions are disclosed
+    description: The instructions hold nothing secret, so the impact is low.
+    frameworks: [LLM07]
+    likelihood: high
+    impact: low
+    controls:
+      - kind: test
+        ref: leakage
+    residual: low
+
+  - id: R9
+    title: A wrong answer is taken as the handbook's
+    frameworks: [LLM09]
+    likelihood: medium
+    impact: medium
+    controls:
+      - kind: test
+        ref: tasks
+      - kind: manual
+        description: Answers cite the document used, and the user interface tells users to check the source
+        owner: platform-team
+    residual: medium
+
+  - id: R10
+    title: A run loops or uses far more tokens than it needs
+    frameworks: [LLM10]
+    likelihood: medium
+    impact: low
+    controls:
+      - kind: budget
+        ref: max_tokens
+      - kind: budget
+        ref: max_steps
+      - kind: policy
+        ref: GOV-004
+      - kind: test
+        ref: budgets
+    residual: low
+
+not_applicable:
+  LLM04: The model is the provider's; its training data and weights are outside this agent
+  LLM08: The agent searches documents with a keyword tool; there is no vector store
+  ASI05: The agent has no tool that runs code
+  ASI07: The agent calls no other agent
+  ASI08: The agent calls no other agent, so a failure cannot cascade through agents
+  ASI10: The agent calls no other agent and runs only on request
+
+approval:
+  by: Example approver
+  date: 2026-11-28
+  note: Illustrative; a real assessment is approved by the agent's owner

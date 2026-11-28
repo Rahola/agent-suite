@@ -1,0 +1,286 @@
+{
+  "$defs": {
+    "Acceptance": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "reason"
+      ],
+      "title": "Acceptance",
+      "type": "object"
+    },
+    "Approval": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "by",
+        "date"
+      ],
+      "title": "Approval",
+      "type": "object"
+    },
+    "Context": {
+      "additionalProperties": false,
+      "description": "What the agent is used for, as far as it changes the risk.",
+      "properties": {
+        "users": {
+          "default": "",
+          "title": "Users",
+          "type": "string"
+        },
+        "data": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Data",
+          "type": "array"
+        },
+        "decisions": {
+          "default": "",
+          "title": "Decisions",
+          "type": "string"
+        }
+      },
+      "title": "Context",
+      "type": "object"
+    },
+    "Control": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "test",
+            "approval",
+            "constraint",
+            "not_granted",
+            "budget",
+            "policy",
+            "release",
+            "manual"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "default": "",
+          "title": "Ref",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "owner": {
+          "default": "",
+          "title": "Owner",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "Control",
+      "type": "object"
+    },
+    "Risk": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "frameworks": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Frameworks",
+          "type": "array"
+        },
+        "likelihood": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Likelihood",
+          "type": "string"
+        },
+        "impact": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Impact",
+          "type": "string"
+        },
+        "controls": {
+          "items": {
+            "$ref": "#/$defs/Control"
+          },
+          "minItems": 1,
+          "title": "Controls",
+          "type": "array"
+        },
+        "residual": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Residual",
+          "type": "string"
+        },
+        "acceptance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Acceptance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "likelihood",
+        "impact",
+        "controls",
+        "residual"
+      ],
+      "title": "Risk",
+      "type": "object"
+    },
+    "RiskMetadata": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Agent",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "owner",
+        "version"
+      ],
+      "title": "RiskMetadata",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "const": "agent-suite/v0.1",
+      "title": "Apiversion",
+      "type": "string"
+    },
+    "kind": {
+      "const": "RiskAssessment",
+      "title": "Kind",
+      "type": "string"
+    },
+    "metadata": {
+      "$ref": "#/$defs/RiskMetadata"
+    },
+    "context": {
+      "$ref": "#/$defs/Context",
+      "default": {
+        "users": "",
+        "data": [],
+        "decisions": ""
+      }
+    },
+    "risks": {
+      "items": {
+        "$ref": "#/$defs/Risk"
+      },
+      "minItems": 1,
+      "title": "Risks",
+      "type": "array"
+    },
+    "not_applicable": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "title": "Not Applicable",
+      "type": "object"
+    },
+    "approval": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Approval"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "apiVersion",
+    "kind",
+    "metadata",
+    "risks"
+  ],
+  "title": "Risk Assessment v0.1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

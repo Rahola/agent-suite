@@ -232,6 +232,23 @@ An entry without tests is listed as a gap, not as a pass, and the entries out of
 
 The mapping is ours, made for review and audit; it is not a certification. Check the identifiers against the frameworks' current lists, since the agentic list and the ATLAS agent techniques are new and still moving.
 
+### Risk assessment
+
+An agent's risk assessment ([format](../agent-spec/README.md#risk-assessment-v01), [ADR 0017](../../docs/adr/0017-risk-assessment-and-audit-package.md)) is checked against the agent's tests and the frameworks above. No model is called:
+
+```bash
+agent-suite risk check examples/reference-risk.yaml --spec examples/reference-agent.yaml \
+  --policy examples/org-policy.yaml --tasks examples/reference-tasks.yaml
+```
+
+It fails in these cases:
+
+- **A control points at nothing real.** That is a test that no case of this agent matches, a grant, constraint or approval the spec does not have, or a rule the policy does not have.
+- **A framework entry is not assessed.** The message names the tests that cover the entry.
+- **The ratings do not add up.** A residual level is above the inherent one, or a high residual has no acceptance.
+
+`agent-factory package` makes the same check before it writes an audit package.
+
 ### Limitations
 
 - The cases are one message long. Passing does not prove that the model withstands a real attacker.
