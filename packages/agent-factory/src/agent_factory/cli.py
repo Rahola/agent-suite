@@ -76,6 +76,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--public-key", help="public key that must have signed the attestation")
     p.add_argument("--require-ledger", action="store_true",
                    help="the attestation must name the approved pipeline run behind the release (attest --ledger)")
+    p.add_argument("--ledger", metavar="RUN_DIR", help="also check the named run against its signed ledger (implies --require-ledger)")
+    p.add_argument("--ledger-key", metavar="PIPELINE_PUB", help="the pipeline's public key, with --ledger")
     g = p.add_argument_group("cloudrun target")
     g.add_argument("--project", help="Google Cloud project id")
     g.add_argument("--region", help="Cloud Run region, e.g. europe-north1")
@@ -214,16 +216,22 @@ def main(argv: list[str] | None = None) -> int:
                                              not args.no_token, args.pass_env, platform)
             if bool(args.attestation) != bool(args.public_key):
                 raise FactoryError("--attestation and --public-key go together")
-            if args.require_ledger and not args.attestation:
-                raise FactoryError("--require-ledger needs --attestation and --public-key")
+            if bool(args.ledger) != bool(args.ledger_key):
+                raise FactoryError("--ledger and --ledger-key go together")
+            if (args.require_ledger or args.ledger) and not args.attestation:
+                raise FactoryError("--require-ledger and --ledger need --attestation and --public-key")
             if args.attestation:
                 from .attest import release_record
 
                 deployment.attestation = release_record(args.attestation, args.public_key, args.bundle, deployment.image,
-                                                        local_image=args.target == "compose", require_ledger=args.require_ledger)
+                                                        local_image=args.target == "compose",
+                                                        require_ledger=args.require_ledger or bool(args.ledger),
+                                                        ledger_dir=args.ledger, ledger_key=args.ledger_key)
                 print(f"signed:  attestation verified, key {deployment.attestation['keyid']}")
                 if deployment.attestation.get("run"):
-                    print(f"run:     approved in pipeline run {deployment.attestation['run']['run']}")
+                    how = ("checked against its signed ledger" if deployment.attestation["run"]["checked_against_ledger"]
+                           else "as named in the attestation (add --ledger RUN_DIR --ledger-key to check it against the ledger)")
+                    print(f"run:     approved in pipeline run {deployment.attestation['run']['run']}, {how}")
             files = write_deployment(deployment, args.out)
             print(f"wrote {args.out}: {', '.join(files)}")
             print(f"agent:   {deployment.name} {deployment.version} ({deployment.bundle_digest[:19]})")
@@ -292,7 +300,10 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.out).write_text(json.dumps(envelope, indent=2) + "\n", encoding="utf-8")
             print(f"wrote {args.out}: signed by {envelope['signatures'][0]['keyid']}")
             if args.ledger:
-                print(f"run:     the release names approved pipeline run {Path(args.ledger)}")
+                import base64
+
+                run = json.loads(base64.b64decode(envelope["payload"]))["predicate"]["ledger"]
+                print(f"run:     the release names approved pipeline run {run['run']} (ledger sha256 {run['ledger_sha256'][:12]}…)")
             return 0
 
         if args.command == "verify-attestation":

@@ -261,11 +261,13 @@ def subject_digests(statement: dict[str, Any]) -> set[str]:
 
 
 def check_release(envelope_path: str | Path, public_key_path: str | Path, bundle: str | Path | None = None,
-                  image: str | None = None, local_image: bool = False,
-                  require_ledger: bool = False) -> tuple[dict[str, Any], list[str]]:
+                  image: str | None = None, local_image: bool = False, require_ledger: bool = False,
+                  ledger_dir: str | Path | None = None, ledger_key: str | Path | None = None) -> tuple[dict[str, Any], list[str]]:
     """Verify an attestation and that it covers this bundle and image. Returns (statement, problems).
 
-    ``require_ledger``: the statement must name the approved run behind the release (ADR 0016).
+    ``require_ledger``: the statement must name the approved run behind the release (ADR 0016). On
+    its own that rests on the release key: whoever holds it could name any run. With ``ledger_dir``
+    and ``ledger_key`` the named run is checked again against its signed ledger, as at attest time.
     """
     try:
         envelope = json.loads(Path(envelope_path).read_text(encoding="utf-8"))
@@ -290,21 +292,42 @@ def check_release(envelope_path: str | Path, public_key_path: str | Path, bundle
             problems.append(f"image {image} is not pinned by digest, so it cannot be matched to the attestation")
     if not predicate.get("gate", {}).get("passed"):
         problems.append("the attested bundle did not pass its gate")
-    if require_ledger and not predicate.get("ledger"):
+    named = predicate.get("ledger")
+    if (require_ledger or ledger_dir) and not named:
         problems.append("the attestation names no approved pipeline run; attest with --ledger RUN_DIR --ledger-key PIPELINE_PUB")
+    elif ledger_dir:
+        problems += _same_run(named, ledger_dir, ledger_key, bundle)
     return statement, problems
 
 
+def _same_run(named: dict[str, Any], ledger_dir: str | Path, ledger_key: str | Path | None, bundle) -> list[str]:
+    """Problems if the run the statement names is not this run, as its signed ledger stands now."""
+    from .ledger import release_check
+
+    if not ledger_key:
+        return ["--ledger needs --ledger-key, the pipeline's public key"]
+    if bundle is None:
+        return ["checking the run needs the bundle"]
+    try:
+        current = release_check(ledger_dir, ledger_key, bundle)
+    except FactoryError as exc:
+        return [f"{exc}: {d}" for d in exc.details] or [str(exc)]
+    return [f"the attestation names {key} {named.get(key)!r}, but the run's ledger has {current[key]!r}"
+            for key in ("run", "ledger_sha256", "pipeline_keyid") if named.get(key) != current[key]]
+
+
 def release_record(envelope_path: str | Path, public_key_path: str | Path, bundle: str | Path, image: str,
-                   local_image: bool, require_ledger: bool = False) -> dict[str, Any]:
+                   local_image: bool, require_ledger: bool = False, ledger_dir: str | Path | None = None,
+                   ledger_key: str | Path | None = None) -> dict[str, Any]:
     """What a deployment records about its attestation; refuses one that does not cover the bundle and image."""
     statement, problems = check_release(envelope_path, public_key_path, bundle, image, local_image=local_image,
-                                        require_ledger=require_ledger)
+                                        require_ledger=require_ledger, ledger_dir=ledger_dir, ledger_key=ledger_key)
     if problems:
         raise FactoryError("the attestation does not cover this deployment", problems)
     record = {"keyid": keyid(load_public_key(public_key_path)),
               "subjects": sorted(f"sha256:{s['digest']['sha256']}" for s in statement["subject"])}
     ledger = statement["predicate"].get("ledger")
     if ledger:
-        record["run"] = {"run": ledger["run"], "ledger_sha256": ledger["ledger_sha256"]}
+        record["run"] = {"run": ledger["run"], "ledger_sha256": ledger["ledger_sha256"],
+                         "checked_against_ledger": bool(ledger_dir)}
     return record

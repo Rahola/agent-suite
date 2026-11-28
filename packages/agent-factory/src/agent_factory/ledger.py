@@ -61,6 +61,8 @@ def _pipeline_base(run_dir: Path, ledger: Ledger) -> tuple[Path | None, str | No
     if not pointer.is_file():
         return None, f"{POINTER_FILE} is missing, so the files recorded beside the pipeline file cannot be checked"
     pipeline = Path(pointer.read_text(encoding="utf-8").strip())
+    if pipeline.name != Path(ledger.pipeline.path).name:
+        return None, f"{POINTER_FILE} names {pipeline.name}, but the run used {ledger.pipeline.path}"
     try:
         current = digest(pipeline.name, pipeline.parent).sha256
     except LedgerError:
@@ -77,6 +79,10 @@ def release_check(run_dir: str | Path, pipeline_public_key: str | Path, bundle: 
     directory: the pipeline's public key is given by the person releasing.
     """
     run_dir = Path(run_dir)
+    if Path(pipeline_public_key).resolve().is_relative_to(run_dir.resolve()):
+        raise FactoryError("the run ledger cannot be trusted", [
+            f"the pipeline key {pipeline_public_key} is inside the run directory; give the pipeline's public key from where "
+            "you keep it, since anyone who can write to the run directory can replace a key there"])
     try:
         ledger = verified_ledger(run_dir, public_key_path=pipeline_public_key)
     except LedgerSignatureError as exc:
@@ -84,19 +90,21 @@ def release_check(run_dir: str | Path, pipeline_public_key: str | Path, bundle: 
     problems: list[str] = []
     if ledger.status != "done":
         problems.append(f"the run is {ledger.status}, not done: every stage must be passed or approved")
-    for stage, revisions in ledger.stages.items():
-        latest = revisions[-1]
-        if latest.status not in ("passed", "approved"):
+    latest_of = {stage: ledger.latest(stage) for stage in ledger.stages}
+    for stage, latest in latest_of.items():
+        if latest is None:
+            problems.append(f"{stage} has no revision")
+        elif latest.status not in ("passed", "approved"):
             problems.append(f"{stage} revision {latest.revision} is {latest.status}")
 
     base, problem = _pipeline_base(run_dir, ledger)
     if problem:
         problems.append(problem)
     else:
-        for stage, revisions in ledger.stages.items():
-            changed = changed_inputs(revisions[-1], {"pipeline": base, "run": run_dir})
+        for stage, latest in latest_of.items():
+            changed = changed_inputs(latest, {"pipeline": base, "run": run_dir}) if latest else []
             if changed:
-                problems.append(f"{stage} revision {revisions[-1].revision}: changed since the run: {', '.join(changed)}")
+                problems.append(f"{stage} revision {latest.revision}: changed since the run: {', '.join(changed)}")
 
     build = ledger.latest("build")
     if build is None or not build.outputs:
@@ -121,11 +129,10 @@ def release_check(run_dir: str | Path, pipeline_public_key: str | Path, bundle: 
         raise FactoryError("the run does not allow this release", problems)
 
     approvals = []
-    for stage, revisions in ledger.stages.items():
-        a = revisions[-1].approval
-        if a is not None:
-            approvals.append({"stage": stage, "revision": revisions[-1].revision, "by": a.by,
-                              "at": a.at.isoformat(), "keyid": a.keyid})
+    for stage, latest in latest_of.items():
+        if latest is not None and latest.approval is not None:
+            a = latest.approval
+            approvals.append({"stage": stage, "revision": latest.revision, "by": a.by, "at": a.at.isoformat(), "keyid": a.keyid})
     return {
         "run": ledger.run,
         "subject": ledger.subject,

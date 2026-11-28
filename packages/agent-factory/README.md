@@ -228,6 +228,7 @@ tool_servers:                    # optional: MCP servers the farm runs for its a
 ollama: {gpu: true}              # optional: Ollama inside the farm; or {url: http://host.docker.internal:11434}
 public_key: keys/signing.pub     # optional: every agent then needs an attestation
 # require_ledger: true           # optional, with public_key: each attestation must name its approved pipeline run (ADR 0016)
+# ledger_key: keys/pipeline.pub  # optional: with an agent's `ledger: runs/<run>`, check the named run against its ledger
 agents:
   - bundle: dist/handbook
     hostname: handbook           # https://handbook.example.dev
@@ -382,6 +383,13 @@ agent-factory deploy runs/handbook/bundle/r1 --target compose --out deploy/handb
 The statement then carries a `ledger` block: the run, the sha256 of `ledger.json`, the pipeline key id and the approvals with who and when. `verify-attestation` prints it, and the deployment record keeps the run id.
 
 `--require-ledger`, or `require_ledger: true` in a farm file with `public_key`, refuses an attestation without that block. It is opt-in in v0.1.
+
+The block's presence alone rests on the release key, since whoever holds it could name any run. To check the named run itself at deploy time, give the run and the pipeline key as well:
+
+- `deploy ... --ledger RUN_DIR --ledger-key PIPELINE_PUB`;
+- in a farm, an agent's `ledger:` with the farm's `ledger_key:`.
+
+The run is then checked against its signed ledger exactly as `attest` checks it, and its id, ledger digest and pipeline key id must match the statement. The deployment record says whether this was done. A pipeline key given from inside the run directory is always refused.
 
 A Cloud Run deployment warns about `domain:` callers (every account of the domain) and about `--ingress all` (traffic from the internet; invoke rights are still required).
 

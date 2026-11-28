@@ -176,3 +176,82 @@ def test_deploy_can_require_the_run(work, go, approve, release_key, tmp_path, ca
     assert record["attestation"]["run"]["run"] == verified_ledger(work["run"]).run
     with pytest.raises(FactoryError):
         release_record(plain, release_key["pub"], bundle, "img:1", local_image=True, require_ledger=True)
+
+
+# --- review of #44 -------------------------------------------------------------------------------
+
+
+def _forged_named_run(plain, release_key):
+    """A statement signed with only the release key, naming a run that never happened."""
+    import base64
+
+    from agent_factory.attest import PAYLOAD_TYPE, load_private_key, sign_envelope
+
+    statement = json.loads(base64.b64decode(json.loads(plain.read_text())["payload"]))
+    statement["predicate"]["ledger"] = {"run": "2099-01-01-forged", "subject": "handbook-assistant",
+                                        "ledger_sha256": "0" * 64, "pipeline_keyid": "ed25519:forged", "approvals": []}
+    payload = json.dumps(statement, sort_keys=True, separators=(",", ":")).encode()
+    forged = plain.with_name("forged.json")
+    forged.write_text(json.dumps(sign_envelope(payload, PAYLOAD_TYPE, load_private_key(release_key["key"]))))
+    return forged
+
+
+def test_deploy_can_check_the_named_run_against_its_ledger(work, go, approve, release_key, tmp_path, capsys):
+    bundle = done_run(work, go, approve)
+    _, plain = attest(work, release_key, bundle, tmp_path, ledger=False)
+    forged = _forged_named_run(plain, release_key)
+    base = ["deploy", str(bundle), "--target", "compose", "--model", "ollama:llama3.2", "--image", "img:1",
+            "--attestation", str(forged), "--public-key", str(release_key["pub"])]
+    # Presence alone rests on the release key: a forged block passes --require-ledger ...
+    assert factory([*base, "--out", str(tmp_path / "d1"), "--require-ledger"]) == 0
+    # ... but not a check against the run's signed ledger.
+    capsys.readouterr()
+    assert factory([*base, "--out", str(tmp_path / "d2"), "--ledger", str(work["run"]), "--ledger-key", str(work["pub"])]) == 1
+    assert "names run '2099-01-01-forged', but the run's ledger has" in capsys.readouterr().err
+    code, real = attest(work, release_key, bundle, tmp_path)
+    base[base.index(str(forged))] = str(real)
+    assert factory([*base, "--out", str(tmp_path / "d3"), "--ledger", str(work["run"]), "--ledger-key", str(work["pub"])]) == 0
+    assert "checked against its signed ledger" in capsys.readouterr().out
+    record = json.loads((tmp_path / "d3" / "deployment.json").read_text())
+    assert record["attestation"]["run"]["checked_against_ledger"] is True
+
+
+def test_a_pipeline_key_inside_the_run_directory_is_refused(work, go, approve, release_key, tmp_path, capsys):
+    bundle = done_run(work, go, approve)
+    code, _ = attest(work, release_key, bundle, tmp_path, ledger_key=work["run"] / "ledger.pub")
+    err = capsys.readouterr().err
+    assert code == 1 and "is inside the run directory" in err
+
+
+def test_attest_prints_the_run_id(work, go, approve, release_key, tmp_path, capsys):
+    bundle = done_run(work, go, approve)
+    capsys.readouterr()
+    assert attest(work, release_key, bundle, tmp_path)[0] == 0
+    assert f"approved pipeline run {verified_ledger(work['run']).run} (ledger sha256" in capsys.readouterr().out
+
+
+def test_an_empty_stage_is_a_clean_refusal(work, go, approve, release_key, tmp_path, capsys):
+    from agent_pipeline.signing import LedgerSigner
+
+    bundle = done_run(work, go, approve)
+    ledger = verified_ledger(work["run"])
+    ledger.stages["extra"] = []
+    LedgerSigner(work["key"]).save(ledger, work["run"])
+    code, _ = attest(work, release_key, bundle, tmp_path)
+    assert code == 1 and "extra has no revision" in capsys.readouterr().err
+
+
+def test_the_pipeline_pointer_must_name_the_runs_pipeline_file(work, go, approve, release_key, tmp_path, capsys):
+    bundle = done_run(work, go, approve)
+    copy = work["src"] / "renamed.yaml"
+    shutil.copyfile(work["pipeline"], copy)  # same bytes, another name
+    (work["run"] / "pipeline.path").write_text(str(copy) + "\n", encoding="utf-8")
+    code, _ = attest(work, release_key, bundle, tmp_path)
+    assert code == 1 and "pipeline.path names renamed.yaml, but the run used pipeline.example.yaml" in capsys.readouterr().err
+
+
+def test_approve_says_its_check_is_not_the_trusted_one(work, go, approve, capsys):
+    go(work)
+    capsys.readouterr()
+    assert approve(work) == 0
+    assert "the next `agent-pipeline run` checks it with the pipeline key" in capsys.readouterr().err
