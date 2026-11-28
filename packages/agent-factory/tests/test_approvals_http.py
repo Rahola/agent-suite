@@ -117,3 +117,34 @@ def test_a_scripted_test_run_never_queues(bundle):
     status, out = service.run({"task": "x", "scripted_turns": [{"tool_calls": [{"id": "c", "name": "send_email", "arguments": MAIL}]}]})
     (event,) = [e for e in out["trace"]["events"] if e["kind"] == "tool_call"]
     assert event["attrs"]["reason"] == "approval_required" and service.approvals.list() == []
+
+
+def test_without_a_run_token_only_the_approver_reads_requests(bundle, tmp_path):
+    service = AgentService(bundle, mailing_model(), token="", approver_token="approver-token")
+    server = serve(service, port=0, host="127.0.0.1")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        rid = held({"url": url, "service": service})
+        assert call(url + f"/approvals/{rid}", "")[0] == 401  # the id alone is not a credential
+        assert call(url + f"/approvals/{rid}", "approver-token")[0] == 200
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.parametrize("body", [{"decision": "approve"}, {"decision": "approve", "by": 3},
+                                  {"decision": "approve", "by": "A", "digest": 5}, {"decision": ["approve"], "by": "A"}])
+def test_a_malformed_decision_body_is_a_400(agent, body):
+    rid = held(agent)
+    assert call(agent["url"] + f"/approvals/{rid}", "approver-token", body)[0] == 400
+
+
+@pytest.mark.parametrize("value", ["soon", "0", "-3"])
+def test_a_bad_approval_ttl_is_a_clean_refusal(bundle, monkeypatch, capsys, value):
+    from agent_runtime import server as server_module
+
+    monkeypatch.setenv("AGENT_BUNDLE", str(bundle))
+    monkeypatch.delenv("AGENT_MODEL", raising=False)
+    monkeypatch.setenv("AGENT_APPROVAL_TTL_HOURS", value)
+    assert server_module.main() == 2
+    assert "AGENT_APPROVAL_TTL_HOURS must be a positive number" in capsys.readouterr().err

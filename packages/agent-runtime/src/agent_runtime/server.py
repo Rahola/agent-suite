@@ -136,11 +136,12 @@ class AgentService:
             return 404, {"error": str(exc)}
 
     def decide(self, request_id: str, body: dict[str, Any]) -> tuple[int, Any]:
-        fields = {k: body.get(k) for k in ("decision", "by", "note", "digest")}
-        if not all(isinstance(v, str) for k, v in fields.items() if k in ("decision", "by") or v is not None):
+        required = [body.get("decision"), body.get("by")]
+        optional = [body.get("note"), body.get("digest")]
+        if not all(isinstance(v, str) for v in required) or not all(v is None or isinstance(v, str) for v in optional):
             return 400, {"error": "decision and by are strings; note and digest are optional strings"}
         try:
-            req = self.approvals.decide(request_id, fields["decision"], fields["by"], fields["note"] or "", fields["digest"])
+            req = self.approvals.decide(request_id, body["decision"], body["by"], body.get("note") or "", body.get("digest"))
         except ApprovalError as exc:
             return (404 if str(exc).startswith("no approval request") else 409), {"error": str(exc)}
         return 200, req.view()
@@ -194,8 +195,9 @@ def make_handler(service: AgentService):
                     return self._send(401, {"error": "the approver token is required"})
                 status = dict(p.partition("=")[::2] for p in query.split("&") if p).get("status")
                 return self._send(*service.approvals_list(status))
-            # One request by its id: the approver, or whoever runs tasks (the id is unguessable).
-            if not (self._approver() or self._authorised()):
+            # One request by its id: the approver, or whoever runs tasks (the id is unguessable). Without a run
+            # token anyone could run tasks, so then only the approver may read requests.
+            if not (self._approver() or (service.token and self._authorised())):
                 return self._send(401, {"error": "missing or wrong bearer token"})
             self._send(*service.approval(path[len("/approvals/"):]))
 
@@ -248,10 +250,17 @@ def main() -> int:
         from agent_providers import resolve  # only needed when a real model is configured
 
         model = resolve(ref, tier=load_spec(Path(bundle) / "agent.yaml").model.tier, config=os.environ.get("AGENT_PROVIDERS"))
+    try:
+        ttl = float(os.environ.get("AGENT_APPROVAL_TTL_HOURS", "24"))
+    except ValueError:
+        ttl = -1.0
+    if not ttl > 0:
+        print("error: AGENT_APPROVAL_TTL_HOURS must be a positive number of hours", file=sys.stderr)
+        return 2
     service = AgentService(bundle, model, os.environ.get("AGENT_TEST_MODE") == "1", os.environ.get("AGENT_TOKEN", ""),
                            approver_token=os.environ.get("AGENT_APPROVER_TOKEN", ""),
                            approvals_dir=os.environ.get("AGENT_APPROVALS_DIR") or None,
-                           approval_ttl_hours=float(os.environ.get("AGENT_APPROVAL_TTL_HOURS", "24")))
+                           approval_ttl_hours=ttl)
     port = int(os.environ.get("PORT", PORT))
     card = service.card()
     print(f"serving {card['name']} ({card['bundle_digest'][:19]}) on :{port}, model={card['model']}, test_mode={card['test_mode']}, "

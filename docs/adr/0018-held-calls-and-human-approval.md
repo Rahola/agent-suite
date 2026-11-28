@@ -27,7 +27,7 @@ A synchronous approver does not fit an HTTP agent. The run would wait, with the 
 4. **Separate tokens.**
    - The approver uses `AGENT_APPROVER_TOKEN`, which must differ from the run token `AGENT_TOKEN`; the server refuses to start when they are equal.
    - Listing requests and deciding need the approver token.
-   - Reading a single request by its id (`apr-` and 96 random bits) is also allowed with the run token, so a caller can follow its own request.
+   - Reading a single request by its id (`apr-` and 96 random bits) is also allowed with the run token, so a caller can follow its own request. An agent without a run token accepts tasks from anyone, so there only the approver can read requests: the id alone is never a credential.
 5. **What the approver is shown.** `agent-factory approvals show` prints:
    - the tool and its description;
    - the arguments exactly as they will be used;
