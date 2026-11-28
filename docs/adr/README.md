@@ -19,3 +19,4 @@ Every significant decision is recorded in its own file: context, decision, conse
 | [0013](0013-cloud-target-registry-and-signing.md) | Cloud Run target, registry and portal, signed releases | Accepted |
 | [0014](0014-agent-farm-behind-cloudflare.md) | An agent farm on one server behind Cloudflare Tunnel and Access | Accepted |
 | [0015](0015-pipeline-and-run-ledger.md) | The pipeline and the run ledger, v0.1 | Accepted |
+| [0016](0016-release-needs-an-approved-run.md) | A release needs an approved, signed run ledger | Proposed |

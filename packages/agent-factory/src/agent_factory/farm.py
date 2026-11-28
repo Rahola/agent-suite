@@ -92,7 +92,8 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     base = path.parent
     problems: list[str] = []
 
-    known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "skills", "tool_servers", "agents"}
+    known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "require_ledger", "skills",
+             "tool_servers", "agents"}
     problems += [f"unknown setting {key!r}" for key in raw if key not in known]
     name, domain = str(raw.get("name", "")), str(raw.get("domain", "")).lower()
     if not NAME.match(name):
@@ -127,6 +128,9 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         if "url" in ollama and not isinstance(ollama["url"], str):
             problems.append("ollama.url must be a string")
     public_key = _path(base, _typed(raw, "public_key", str, None, problems))
+    require_ledger = _typed(raw, "require_ledger", bool, False, problems)  # ADR 0016
+    if require_ledger and not public_key:
+        problems.append("require_ledger needs public_key: only a signed attestation can name the approved run")
     skills = _skills(raw, base, problems)
     tool_servers = _tool_servers(raw, base, problems)
 
@@ -184,7 +188,8 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
 
                 try:
                     d.attestation = release_record(_path(base, a["attestation"]), public_key, _path(base, a["bundle"]),
-                                                   d.image, local_image="@sha256:" not in d.image)
+                                                   d.image, local_image="@sha256:" not in d.image,
+                                                   require_ledger=require_ledger)
                 except FactoryError as exc:
                     problems.append(f"{where}: {exc}" + "".join(f"; {p}" for p in exc.details))
         fqdn = f"{label}.{domain}"

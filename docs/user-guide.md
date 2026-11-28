@@ -496,6 +496,14 @@ agent-factory deploy dist/my-agent --target compose --out deploy/my-agent --mode
 
 The order is always: build the image → push to the registry (Cloud Run) → make the attestation → deploy. An attestation made before the push does not contain the registry digest, and a Cloud Run deployment does not accept it.
 
+When the bundle comes from an `agent-pipeline` run, add `--ledger RUN_DIR --ledger-key PIPELINE_PUB` to `attest`. Nothing is signed unless:
+
+- the run is done, and its signature verifies with the pipeline key you give;
+- nothing it recorded has changed;
+- the bundle is the one the run built and the agent approval covered.
+
+The attestation then names the run and its approvals. `deploy --require-ledger`, or `require_ledger: true` in a farm file, accepts only such attestations ([ADR 0016](adr/0016-release-needs-an-approved-run.md)).
+
 ### Deploying to Google Cloud Run
 
 The Cloud Run target produces Terraform files. You need a Google Cloud project, Artifact Registry and Terraform.

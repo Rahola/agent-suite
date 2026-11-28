@@ -74,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--no-token", action="store_true", help="do not require a bearer token from callers")
     p.add_argument("--attestation", help="require this signed attestation to cover the bundle and image")
     p.add_argument("--public-key", help="public key that must have signed the attestation")
+    p.add_argument("--require-ledger", action="store_true",
+                   help="the attestation must name the approved pipeline run behind the release (attest --ledger)")
     g = p.add_argument_group("cloudrun target")
     g.add_argument("--project", help="Google Cloud project id")
     g.add_argument("--region", help="Cloud Run region, e.g. europe-north1")
@@ -104,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--bundle", required=True)
     p.add_argument("--key", required=True, help="Ed25519 private key (PEM)")
     p.add_argument("--sbom", help="SBOM file to bind into the statement")
+    p.add_argument("--ledger", metavar="RUN_DIR", help="the agent-pipeline run that approved the bundle (ADR 0016)")
+    p.add_argument("--ledger-key", metavar="PIPELINE_PUB", help="the pipeline's public key the run ledger must be signed with")
     p.add_argument("--out", required=True)
 
     p = sub.add_parser("verify-attestation", help="check an attestation's signature and that it covers a bundle and image")
@@ -210,12 +214,16 @@ def main(argv: list[str] | None = None) -> int:
                                              not args.no_token, args.pass_env, platform)
             if bool(args.attestation) != bool(args.public_key):
                 raise FactoryError("--attestation and --public-key go together")
+            if args.require_ledger and not args.attestation:
+                raise FactoryError("--require-ledger needs --attestation and --public-key")
             if args.attestation:
                 from .attest import release_record
 
                 deployment.attestation = release_record(args.attestation, args.public_key, args.bundle, deployment.image,
-                                                        local_image=args.target == "compose")
+                                                        local_image=args.target == "compose", require_ledger=args.require_ledger)
                 print(f"signed:  attestation verified, key {deployment.attestation['keyid']}")
+                if deployment.attestation.get("run"):
+                    print(f"run:     approved in pipeline run {deployment.attestation['run']['run']}")
             files = write_deployment(deployment, args.out)
             print(f"wrote {args.out}: {', '.join(files)}")
             print(f"agent:   {deployment.name} {deployment.version} ({deployment.bundle_digest[:19]})")
@@ -279,10 +287,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "attest":
             from .attest import attest
 
-            envelope = attest(args.image, args.bundle, args.key, args.sbom)
+            envelope = attest(args.image, args.bundle, args.key, args.sbom, args.ledger, args.ledger_key)
             Path(args.out).parent.mkdir(parents=True, exist_ok=True)
             Path(args.out).write_text(json.dumps(envelope, indent=2) + "\n", encoding="utf-8")
             print(f"wrote {args.out}: signed by {envelope['signatures'][0]['keyid']}")
+            if args.ledger:
+                print(f"run:     the release names approved pipeline run {Path(args.ledger)}")
             return 0
 
         if args.command == "verify-attestation":
@@ -296,6 +306,13 @@ def main(argv: list[str] | None = None) -> int:
             b = statement["predicate"]["bundle"]
             print(f"ok: signature valid; {b['name']} {b['version']} ({b['digest'][:19]}), "
                   f"{len(statement['subject'])} image digest(s)")
+            run = statement["predicate"].get("ledger")
+            if run:
+                approvals = ", ".join(f"{a['stage']} by {a['by']} at {a['at']}" for a in run["approvals"])
+                print(f"run: {run['run']} (ledger sha256 {run['ledger_sha256'][:12]}…, pipeline key {run['pipeline_keyid']}); "
+                      f"approved: {approvals or 'none'}")
+            else:
+                print("run: none named (attested without --ledger)")
             return 0
 
         if args.command == "farm":

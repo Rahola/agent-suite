@@ -132,7 +132,7 @@ flowchart TB
     end
     subgraph build[Stage 2 – release evidence: mechanical gates]
         direction LR
-        image[factory image] --> gate2[test suite<br/>against the container] --> sign[sbom +<br/>attest]
+        image[factory image] --> gate2[test suite<br/>against the container] --> sign[sbom +<br/>attest --ledger]
     end
     subgraph run[Stage 3 – release and run]
         direction LR
@@ -172,6 +172,7 @@ flowchart LR
     tasks[tasks.yaml] --> bundle
     bundle[Agent bundle<br/>bundle.json, digest,<br/>gate result] -->|label: bundle digest| image[OCI image<br/>image id / registry digest]
     image --> sbom[sbom.json<br/>CycloneDX]
+    ledger[(ledger.json<br/>run, approvals,<br/>pipeline signature)] -->|attest --ledger:<br/>run, ledger sha256| att
     bundle --> att[attestation.json<br/>in-toto, DSSE, Ed25519]
     image --> att
     sbom -->|sha256| att
@@ -187,7 +188,7 @@ flowchart LR
 | Agent bundle | `factory build` | `factory verify`, the runtime at start-up | Integrity (digests) and a passed gate |
 | OCI image | `factory image` | `test --target http`, `smoke` | The same gate in the container; the right bundle is running |
 | `sbom.json` | `factory sbom` | the attestation binds its digest | What is in the image |
-| `attestation.json` | `factory attest` | `verify-attestation`, `deploy --attestation`, the farm's `public_key` | Signature, bundle, image |
+| `attestation.json` | `factory attest` | `verify-attestation`, `deploy --attestation`, the farm's `public_key` | Signature, bundle, image; with `--require-ledger` / `require_ledger`, that it names the approved pipeline run |
 | `deployment.json` | `deploy`, `farm render` | `smoke`, `registry add`, `farm check` | The running agent matches the description |
 | Registry entry | `registry add`, `farm check` | shown by the portal | The latest check and its result |
 

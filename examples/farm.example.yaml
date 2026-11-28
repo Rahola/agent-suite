@@ -26,6 +26,7 @@ portal:
 #   url: http://host.docker.internal:11434   # or use Ollama already running on the host
 
 # public_key: keys/signing.pub  # require a signed attestation for every agent
+# require_ledger: true          # and that each attestation names its approved pipeline run (agent-factory attest --ledger)
 
 # Optional: the portal's front page becomes a skill catalog (agents move to /agents.html).
 # skills:

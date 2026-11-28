@@ -16,17 +16,12 @@ import os
 import tempfile
 from pathlib import Path
 
-from agent_factory.attest import keyid, load_private_key, load_public_key, sign_envelope, verify_envelope
+from agent_factory.attest import keyid, load_private_key, sign_envelope
 from agent_factory.build import FactoryError
-from agent_spec.ledger import LEDGER_FILE, Ledger, ledger_text, load_ledger, write_ledger
-
-PAYLOAD_TYPE = "application/vnd.agent-suite.run-ledger+json"
-SIGNATURE_FILE = LEDGER_FILE + ".sig"
-PUBLIC_KEY_FILE = "ledger.pub"
-
-
-class SignatureError(ValueError):
-    """The ledger's signature is missing, does not verify, or was made with another key."""
+# Verifying a ledger lives in the factory, which reads ledgers for a release (ADR 0016) and may not import the pipeline.
+from agent_factory.ledger import PAYLOAD_TYPE, PUBLIC_KEY_FILE, SIGNATURE_FILE, verified_ledger  # noqa: F401
+from agent_factory.ledger import LedgerSignatureError as SignatureError
+from agent_spec.ledger import Ledger, write_ledger
 
 
 def _repository_roots(*starts: Path) -> list[Path]:
@@ -94,29 +89,3 @@ class LedgerSigner:
     def open(self, run_dir: str | Path) -> Ledger:
         """Read an existing ledger, after checking that this key signed exactly its bytes."""
         return verified_ledger(run_dir, public_key=self._key.public_key())
-
-
-def verified_ledger(run_dir: str | Path, public_key=None, public_key_path: str | Path | None = None) -> Ledger:
-    """The ledger in ``run_dir``, if ``ledger.json.sig`` verifies over its exact bytes. Raises SignatureError otherwise.
-
-    The key is ``public_key``, else ``public_key_path``, else the ``ledger.pub`` stored in the run directory.
-    """
-    run_dir = Path(run_dir)
-    ledger_file, sig_file = run_dir / LEDGER_FILE, run_dir / SIGNATURE_FILE
-    if not ledger_file.is_file():
-        raise SignatureError(f"no ledger at {ledger_file}")
-    if not sig_file.is_file():
-        raise SignatureError(f"{ledger_file} has no signature ({SIGNATURE_FILE} is missing); the ledger cannot be trusted")
-    try:
-        if public_key is None:
-            public_key = load_public_key(public_key_path or run_dir / PUBLIC_KEY_FILE)
-        envelope = json.loads(sig_file.read_text(encoding="utf-8"))
-        payload = verify_envelope(envelope, PAYLOAD_TYPE, public_key)
-    except (FactoryError, json.JSONDecodeError, OSError) as exc:
-        raise SignatureError(f"the signature of {ledger_file} does not verify: {exc}") from exc
-    if payload != ledger_file.read_bytes():
-        raise SignatureError(f"the signature of {ledger_file} does not match its contents: the ledger was changed after it was signed")
-    ledger = load_ledger(ledger_file)
-    if ledger_text(ledger).encode("utf-8") != payload:
-        raise SignatureError(f"{ledger_file} is not in the form the runner writes")
-    return ledger
