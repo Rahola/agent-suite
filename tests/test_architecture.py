@@ -15,6 +15,7 @@ PACKAGES = {
     "agent_factory": "agent-factory",
     "agent_testsuite": "agent-testsuite",
     "agent_pipeline": "agent-pipeline",
+    "agent_studio": "agent-studio",
 }
 
 ALLOWED = {
@@ -28,6 +29,8 @@ ALLOWED = {
     "agent_testsuite": {"agent_spec", "agent_providers"},
     # The runner calls the existing checks and the factory's signing as libraries; nothing imports it.
     "agent_pipeline": {"agent_spec", "agent_testsuite", "agent_factory"},
+    # The web UI over the chain (ADR 0019): it calls the libraries and the agents' HTTP API; nothing imports it.
+    "agent_studio": {"agent_spec", "agent_testsuite", "agent_factory", "agent_pipeline", "agent_providers"},
 }
 
 

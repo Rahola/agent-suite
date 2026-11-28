@@ -94,6 +94,11 @@ jobs:
           docker compose -f dist/farm/compose.yaml up -d --wait handbook-assistant second-assistant portal
           AGENT_TOKEN_HANDBOOK_ASSISTANT=a AGENT_TOKEN_SECOND_ASSISTANT=b agent-factory farm check dist/farm
           grep -q '2 agent(s), 2 verified' dist/farm/portal/index.html
+      - name: Studio image builds (ADR 0019)
+        run: |
+          agent-studio dockerfile > Dockerfile.studio
+          docker build -q -f Dockerfile.studio -t agentsuite-studio:0.1.0 .
+          docker run --rm --entrypoint agent-studio agentsuite-studio:0.1.0 dockerfile | head -1 | grep -q '^FROM python'
       - name: Container logs
         if: always()
         run: docker logs handbook-assistant || docker logs agent || true

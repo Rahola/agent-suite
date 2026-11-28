@@ -21,7 +21,7 @@ Where to start depends on what you are doing.
 | [Portal design](design/portal/README.md) | The portal as a consumer catalog, skills first: mockup, palette, gaps before building | You are working on the portal's look |
 | [AGENTS.md](../AGENTS.md) | Instructions for a coding agent | You hand work to an agent |
 
-The packages' own READMEs give the details: [agent-spec](../packages/agent-spec/README.md), [agent-runtime](../packages/agent-runtime/README.md), [agent-providers](../packages/agent-providers/README.md), [agent-testsuite](../packages/agent-testsuite/README.md), [agent-factory](../packages/agent-factory/README.md). The factory's overall plan and target platforms: [factory/README.md](../factory/README.md).
+The packages' own READMEs give the details: [agent-studio](../packages/agent-studio/README.md), [agent-spec](../packages/agent-spec/README.md), [agent-runtime](../packages/agent-runtime/README.md), [agent-providers](../packages/agent-providers/README.md), [agent-testsuite](../packages/agent-testsuite/README.md), [agent-factory](../packages/agent-factory/README.md). The factory's overall plan and target platforms: [factory/README.md](../factory/README.md).
 
 ## Reading paths by role
 

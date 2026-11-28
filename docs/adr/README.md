@@ -22,3 +22,4 @@ Every significant decision is recorded in its own file: context, decision, conse
 | [0016](0016-release-needs-an-approved-run.md) | A release needs an approved, signed run ledger | Accepted |
 | [0017](0017-risk-assessment-and-audit-package.md) | A risk assessment per agent, and an audit package for each release | Proposed |
 | [0018](0018-held-calls-and-human-approval.md) | Calls that need approval are held, and run once when a person approves them | Proposed |
+| [0019](0019-agent-studio-web-ui.md) | agent-studio, a web UI over the chain, behind Cloudflare Access | Proposed |

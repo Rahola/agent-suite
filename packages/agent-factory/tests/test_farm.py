@@ -218,3 +218,28 @@ def test_invalid_tool_servers(tmp_path, bundles, capsys, servers, agent_tools, m
     agents = [{"bundle": str(bundles / "handbook"), "model": "mistral:mistral-small-latest", "tool_servers": agent_tools}]
     assert main(["farm", "render", str(write_farm(tmp_path, bundles, agents=agents, tool_servers=servers)), "--out", str(tmp_path / "f")]) == 1
     assert message in capsys.readouterr().err
+
+
+def test_the_studio_gets_its_own_access_application_and_no_ports(tmp_path, bundles, capsys):
+    """ADR 0019: the web UI behind its own Access application, reading the farm read-only."""
+    out = tmp_path / "farm"
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, studio={"hostname": "studio"})), "--out", str(out)]) == 0
+    studio = yaml.safe_load((out / "compose.yaml").read_text())["services"]["studio"]
+    assert "ports" not in studio and studio["read_only"] and studio["cap_drop"] == ["ALL"] and studio["user"] == "10001:10001"
+    assert studio["volumes"] == ["./farm.json:/farm/farm.json:ro", "./registry:/farm/registry:ro"]
+    env = studio["environment"]
+    assert env["STUDIO_ACCESS_TEAM"] == CF["team_name"] and env["STUDIO_ORIGIN"] == "https://studio.example.dev"
+    assert env["STUDIO_ACCESS_AUD"].startswith("${STUDIO_ACCESS_AUD:?")
+    assert env["AGENT_TOKEN_SECOND_ASSISTANT"].startswith("${AGENT_TOKEN_SECOND_ASSISTANT:?")
+    main_tf = (out / "cloudflare" / "main.tf").read_text()
+    assert '"studio" = "http://studio:8080"' in main_tf
+    assert 'output "studio_aud"' in main_tf and 'module.tunnel.aud_tags["studio"]' in main_tf
+    assert "STUDIO_ACCESS_AUD=" in (out / ".env.example").read_text()
+
+
+@pytest.mark.parametrize("studio, message", [({"hostname": "agents"}, "already used by the portal"),
+                                             ({"hostname": "Bad_Label"}, "single DNS label"),
+                                             ({"port": 1}, "unknown setting 'port'")])
+def test_a_wrong_studio_block_is_refused(tmp_path, bundles, capsys, studio, message):
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, studio=studio)), "--out", str(tmp_path / "f")]) == 1
+    assert message in capsys.readouterr().err
