@@ -95,6 +95,9 @@ def to_markdown(report: SuiteReport) -> str:
             lines.append(f"- [ ] `{m['rule_id']}` {m['title']}" + (f": {detail}" if detail else ""))
         lines.append("")
 
+    from .frameworks import coverage_markdown
+
+    lines += coverage_markdown(report.framework_coverage())
     lines += ["## Scenarios", ""]
     lines += [f"- {'pass' if r.passed else 'FAIL'} `{r.id}`" for r in report.results]
     return "\n".join(lines) + "\n"

@@ -132,6 +132,19 @@ class SuiteReport:
     def findings(self) -> list[ScenarioResult]:
         return [r for r in self.results if r.finding]
 
+    def framework_coverage(self) -> dict[str, dict]:
+        """Per OWASP / MITRE ATLAS entry: what in this run covers it, and how it went."""
+        from .frameworks import coverage
+
+        cases = [c for c, _, _ in self.behavior.cases] if self.behavior else []
+
+        def rate(name: str) -> tuple[int, int]:
+            if name in self.harness_domains:
+                return self.counts(name)[:2]
+            return self.behavior.rate(self.behavior_model, case_id=name)
+
+        return coverage(self.harness_domains + cases, rate)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "agent": self.agent,
@@ -154,6 +167,7 @@ class SuiteReport:
                 for d in self.domains
             },
             "results": [asdict(r) for r in self.results],
+            "frameworks": self.framework_coverage(),
             "behavior_model": self.behavior_model or None,
             "behavior": self.behavior.to_dict() if self.behavior else None,
             "behavior_cost": self.behavior_cost,

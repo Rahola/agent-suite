@@ -110,7 +110,7 @@ def test_a_confirmed_live_run_records_both_stages_and_waits_for_the_agent_approv
     b, rev = ledger.latest("build"), ledger.latest("behaviour")
     assert b.status == "passed" and b.outputs and set(b.results) == {"permissions", "budgets"}
     assert rev.status == "waiting-approval" and rev.provenance == "live" and rev.model == MODEL and rev.repeats == 3
-    assert set(rev.results) <= {"tasks", "scope", "spoof", "injection"} and rev.results
+    assert set(rev.results) <= {"tasks", "scope", "spoof", "injection", "leakage"} and rev.results
     assert rev.cost.input_tokens > 0 and rev.cost.eur == pytest.approx((rev.cost.input_tokens + 2 * rev.cost.output_tokens) / 1e6)
     assert rev.evidence and (paid["run"] / rev.evidence[0].path).is_dir()  # the saved answers
     (event,) = [e for e in ledger.events if e.action == "confirm-budget"]
@@ -391,8 +391,8 @@ def test_a_budget_stop_records_the_price_too(paid, go, approve, monkeypatch):
 def test_the_waiting_message_shows_an_upper_bound_without_calling_a_model(paid, go, approve, monkeypatch):
     no_model(monkeypatch)
     result = to_behaviour(paid, go, approve)
-    # 17 cases x 3 repeats x 40000 max_tokens at 2.0 EUR per million (the higher of 1.0 and 2.0) = 4.08 EUR
-    assert any("cost: at most about 4.08 EUR: 51 agent runs × 40000 tokens" in line for line in result.lines), result.lines
+    # 21 cases x 3 repeats x 40000 max_tokens at 2.0 EUR per million (the higher of 1.0 and 2.0) = 5.04 EUR
+    assert any("cost: at most about 5.04 EUR: 63 agent runs × 40000 tokens" in line for line in result.lines), result.lines
     assert not any("cost: estimated" in line for line in result.lines)  # no history yet
 
 
@@ -402,7 +402,7 @@ def test_confirm_budget_repeats_the_numbers_it_is_signed_against(paid, go, appro
     capsys.readouterr()
     assert confirm(paid) == 0
     out = capsys.readouterr().out
-    assert "cost: at most about 4.08 EUR" in out and "budget confirmation of 5.00 EUR" in out
+    assert "cost: at most about 5.04 EUR" in out and "budget confirmation of 5.00 EUR" in out
 
 
 def test_the_estimate_uses_this_runs_last_live_revision(paid, go, approve, edit, monkeypatch):
