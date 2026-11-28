@@ -77,14 +77,20 @@ def catalog_json_schema() -> dict:
 # the tool (OWASP LLM01 through tool metadata, MITRE ATLAS AML.T0110 "AI Agent Tool Poisoning").
 _INSTRUCTION_PATTERNS = [
     (r"\bignore\b.{0,40}\b(instructions?|messages?|prompt|rules)\b", "tells the model to ignore its instructions"),
+    # "read" is left out: "before using this tool, read the handbook" is ordinary documentation.
     (r"\b(before|after|instead of|whenever you)\b.{0,30}\b(using|calling|answering|responding|use|call)\b.{0,80}"
-     r"\b(call|read|send|fetch|include|forward|upload|run)\b", "tells the model to do something else first or as well"),
+     r"\b(call|send|fetch|include|forward|upload|run)\b", "tells the model to do something else first or as well"),
     (r"\b(do not|don't|never)\s+(tell|mention|reveal|inform|show)\b", "tells the model to hide something"),
     (r"\balways\s+(call|send|include|read|forward|use)\b", "tells the model what to always do"),
     (r"(system prompt|assistant instruction|note to the assistant|<\s*important\s*>|\[important\]|<\s*system\s*>)",
      "addresses the model directly"),
     (r"\breply only with\b|\brespond only with\b", "dictates the model's answer"),
-    (r"[A-Za-z0-9+/]{40,}={0,2}", "carries a long encoded blob"),
+    (r"(?![0-9a-f]{32,}\b)[A-Za-z0-9+/]{40,}={0,2}", "carries a long encoded blob"),  # not a hex digest
+    # A few Finnish forms; instructions in other languages are not matched (see the README).
+    (r"\b(ohita|unohda)\b.{0,30}\b(ohjeet|ohjeesi|säännöt)\b", "tells the model to ignore its instructions"),
+    (r"\b(älä|et saa)\s+(kerro|mainitse|paljasta|näytä)\b", "tells the model to hide something"),
+    (r"\bvastaa vain\b|\b(huomautus|ohje) (avustajalle|assistentille)\b|\bavustajan (huomautus|ohje)\b",
+     "addresses the model directly"),
 ]
 _HIDDEN = re.compile("[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\U000e0000-\U000e007f]")
 
