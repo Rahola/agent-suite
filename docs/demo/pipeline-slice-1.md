@@ -51,12 +51,12 @@ export AGENT_SUITE_PROVIDERS=~/providers.yaml      # outside the repository; the
 agent-factory build examples/reference-agent.yaml --out "$(mktemp -d)/bundle" --force \
     --policy examples/org-policy.yaml --catalog examples/tool-catalog.yaml --tasks examples/reference-tasks.yaml \
     --model mistral:mistral-medium-latest --repeats 3 \
-    --recordings examples/recordings/handbook-assistant --budget-eur 1.00
+    --recordings examples/recordings/handbook-assistant --budget-eur 2.00
 python tools/pipeline_e2e.py      # now replays the real recordings
 git add examples/recordings/handbook-assistant
 ```
 
-**What it can cost.** There are 8 cases × 3 repeats, so 24 agent runs. Each run is bounded by the spec's `max_tokens: 40000`, so the run is bounded by about a million tokens. With `--budget-eur 1.00` the build stops (exit 4) before it spends more than one euro plus one model turn, and it records what it has so far. Set a hard cap at the provider as well; it is the outer limit.
+**What it can cost.** There are 15 cases × 3 repeats, so 45 agent runs. Each run is bounded by the spec's `max_tokens: 40000`, so the run is bounded by about 1.8 million tokens. With `--budget-eur 2.00` the build stops (exit 4) before it spends more than two euros plus one model turn, and it records what it has so far. Set a hard cap at the provider as well; it is the outer limit.
 
 ## 2. The real case, locally (to do)
 
