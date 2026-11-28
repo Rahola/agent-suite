@@ -1,6 +1,6 @@
 # ADR 0016: A release needs an approved, signed run ledger
 
-Status: **proposed** (28 Nov 2026). Issue #43.
+Status: **accepted** (28 Nov 2026). The maintainer accepted it as written. Issue #43.
 
 ## Context
 
