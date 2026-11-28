@@ -114,7 +114,7 @@ The constraint rules are implemented in one place, the method `ArgConstraint.mat
 - `kind: path` normalises the value before matching. `docs/public/../internal/x` is treated as the path `docs/internal/x` and denied.
 - If a constrained argument is missing from the call or is not a string, the call is denied.
 - Arguments without a constraint are free.
-- `requires_approval: true` denies the call whenever no approver is connected or the approver does not approve.
+- `requires_approval: true` denies the call whenever no approver is connected or the approver does not approve. A deployed agent with an approver token holds the call for a person instead, and runs it once if they approve ([ADR 0018](../../docs/adr/0018-held-calls-and-human-approval.md)).
 
 ## Organisation Policy v0.1
 

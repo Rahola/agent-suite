@@ -35,6 +35,12 @@ def render(d) -> dict[str, str]:
         environment["AGENT_TOKEN"] = "${AGENT_TOKEN:?set AGENT_TOKEN in .env}"
     for name in d.pass_env:
         environment[name] = f"${{{name}:?set {name} in .env}}"
+    from ..deploy import APPROVALS_MOUNT, needs_approver
+
+    approver = needs_approver(d)
+    if approver:  # tools that require approval: calls are held for a person (ADR 0018)
+        environment["AGENT_APPROVER_TOKEN"] = "${AGENT_APPROVER_TOKEN:?set AGENT_APPROVER_TOKEN in .env}"
+        environment["AGENT_APPROVALS_DIR"] = APPROVALS_MOUNT
 
     service = {
         "image": d.image,
@@ -49,6 +55,8 @@ def render(d) -> dict[str, str]:
         "healthcheck": HEALTHCHECK,
         "labels": {"io.agentsuite.bundle.digest": d.bundle_digest, "io.agentsuite.policy": d.policy or ""},
     }
+    if approver:
+        service["volumes"] = [f"./approvals:{APPROVALS_MOUNT}"]
     # JSON is valid YAML, and writing it this way needs no escaping rules of our own.
     compose = NOTE.format(name=d.name, version=d.version, digest=d.bundle_digest) + json.dumps(
         {"name": d.name, "services": {"agent": service}}, indent=2) + "\n"
@@ -58,4 +66,9 @@ def render(d) -> dict[str, str]:
         env += ["# Callers must send: Authorization: Bearer <this value>", "AGENT_TOKEN="]
     for name in d.pass_env:
         env += [f"# Credential for the model profile ({d.model})", f"{name}="]
-    return {"compose.yaml": compose, ".env.example": "\n".join(env) + "\n", ".gitignore": ".env\n"}
+    if approver:
+        env += ["# Approver's bearer token for /approvals; must differ from AGENT_TOKEN (agent-factory approvals ...)",
+                "# Before the first start: mkdir approvals && sudo chown 10001:10001 approvals",
+                "AGENT_APPROVER_TOKEN="]
+    return {"compose.yaml": compose, ".env.example": "\n".join(env) + "\n",
+            ".gitignore": ".env\n" + ("approvals/\n" if approver else "")}

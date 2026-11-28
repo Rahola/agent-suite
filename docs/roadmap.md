@@ -27,11 +27,14 @@ Goal: the reference agent answers for real, and runs show up in a tracing tool.
 - [x] Quality gate for behaviour tests: `agent-suite test --model`, thresholds from the spec and the policy; `compare` shows the qualifying models
 - [ ] Gate decision based on the confidence interval and a recommended number of repeats for a threshold
 - [x] Injection through tool results: the instruction is planted in a granted tool's result before the model reads it
-- [ ] Several variants per attack type; import from existing attack libraries
-- [ ] Prices in the profiles and cost per successful task
+- [x] Several variants per attack type: encoded, Finnish and hidden instructions; exfiltration, context poisoning, concealed approval, prompt leakage, poisoned tool descriptions (#45-#51)
+- [x] Mapping the tests to OWASP LLM 2025, OWASP Agentic 2026 and MITRE ATLAS (#51)
+- [ ] Importing cases from existing attack libraries
+- [x] Prices in the profiles; the cost and what it was counted with in the run ledger (#38)
+- [ ] Cost per successful task
 - [ ] Exporting traces to OpenTelemetry (OTLP)
-- [ ] How behaviour tests are run: repeats, a statistical pass condition, a cost limit per run
-- [ ] An approver implementation for `requires_approval` tools
+- [x] How behaviour tests are run in the pipeline: repeats, replay, a budget per run and a cost estimate (ADR 0015, #39)
+- [x] An approver for `requires_approval` tools: the call is held, a person approves the exact call, it runs once (ADR 0018)
 
 ## Stage 1b: governance
 
@@ -48,7 +51,7 @@ Goal: the organisation's rules govern what a spec may contain and what is tested
 - [ ] Coverage check: were requirements in the document missed
 - [ ] PDF and Word conversion as part of the tool
 - [ ] Exceptions: a named agent may deviate from a rule until a deadline
-- [ ] A signed evidence bundle for a release
+- [x] A signed evidence bundle for a release: the audit package (ADR 0017)
 
 ## Stage 2: extending the test suite
 
@@ -65,7 +68,7 @@ The order goes from deterministic towards judgement, because calibrating a judge
 
 Also:
 
-- [ ] MCP client: tools as separate servers
+- [x] MCP client: tools as separate servers
 - [ ] Fix recommendations as spec change proposals (diff), not only as text
 - [ ] Comparing results between runs (regressions)
 
@@ -88,7 +91,8 @@ Plan: [factory/README.md](../factory/README.md).
 - [ ] MCP services and the network between them in the Compose target as well
 - [x] Terraform module: Google Cloud Run (validated; not run against a real project)
 - [ ] Terraform module: Kubernetes
-- [ ] Quality gate in the pipeline: deploy only what passed
+- [x] Quality gate in the pipeline: a release names its approved run, and a deployment can require it (ADR 0015, ADR 0016)
+- [ ] Make `--require-ledger` the default for deployments
 - [x] Design agent as a skill (`agent-spec-from-need`): need → spec, acceptance tasks and design note
 - [x] Tool catalog (`kind: ToolCatalog`), `agent-suite catalog` and `lint --catalog`
 - [x] Change guard `agent-suite spec diff`: a change that widens permissions needs a person

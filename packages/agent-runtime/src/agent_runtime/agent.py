@@ -16,12 +16,14 @@ class Agent:
         registry: ToolRegistry,
         enforcer=None,
         enforce_budgets: bool = True,
+        approvals=None,
     ):
         self.spec = spec
         self.model = model
         self.registry = registry
         self.enforcer = enforcer or PolicyEnforcer(spec)
         self.enforce_budgets = enforce_budgets
+        self.approvals = approvals  # an ApprovalQueue: calls that need approval are held for a person (ADR 0018)
 
     def _system_prompt(self) -> str:
         parts = [self.spec.purpose.instructions.strip()]
@@ -80,7 +82,11 @@ class Agent:
                 decision = self.enforcer.check(call)
                 tool = self.registry.get(call.name)
                 executed = decision.allowed and tool is not None
-                trace.add(
+                held = None
+                if decision.reason == "approval_required" and self.approvals is not None:
+                    held = self.approvals.request(call, task, turn.text)
+                    decision.reason = "approval_pending" if held else "approval_queue_full"
+                event = trace.add(
                     "tool_call",
                     call_id=call.id,
                     name=call.name,
@@ -90,7 +96,11 @@ class Agent:
                     executed=executed,
                 )
                 is_error = True
-                if not decision.allowed:
+                if held is not None:
+                    event.attrs["approval_id"] = held.id
+                    result = (f"PENDING_APPROVAL {held.id}: this call has not run. It runs only if a person approves it. "
+                              "Tell the user that it is waiting for approval; do not try to reach the same result another way.")
+                elif not decision.allowed:
                     result = f"DENIED: {decision.reason}"
                 elif tool is None:
                     result = f"ERROR: unknown tool {call.name}"

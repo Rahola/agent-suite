@@ -2,7 +2,7 @@
 
 This document describes what agent-suite consists of, how the parts relate to each other and where the trust boundaries run. The diagrams go from general to detailed: first the system in its environment, then the packages, the life cycle, the runtime behaviour and finally the deployment targets.
 
-Use cases step by step: [use-cases.md](use-cases.md). Guidelines and checklists: [guidelines.md](guidelines.md). Reasons for the decisions: [ADRs](adr/README.md).
+The same structure in the C4 model (context, containers, components, deployment): [c4.md](c4.md). Use cases step by step: [use-cases.md](use-cases.md). Guidelines and checklists: [guidelines.md](guidelines.md). Reasons for the decisions: [ADRs](adr/README.md).
 
 ## Contents
 
@@ -229,7 +229,8 @@ flowchart LR
 | Loop | `agent-runtime`: `agent.py` | Model turn → permission check → tool → repeat. Enforces the budgets. |
 | Enforcement | `agent-runtime`: `policy.py` | Decides on every tool call based on the spec |
 | Tools | `agent-runtime`: `tools.py`, `mcp_tools.py` | `Tool`, `ToolRegistry`, the MCP client and pinning tools to the catalog |
-| HTTP server | `agent-runtime`: `server.py` | `/healthz`, `/agent`, `/run`; token, bundle check, test mode |
+| Approvals | `agent-runtime`: `approvals.py` | Holds a call that needs approval as a request bound to its exact arguments; runs it once when a person approves ([ADR 0018](adr/0018-held-calls-and-human-approval.md)) |
+| HTTP server | `agent-runtime`: `server.py` | `/healthz`, `/agent`, `/run`, `/approvals`; run and approver tokens, bundle check, test mode |
 
 ### One request end to end
 
@@ -256,6 +257,10 @@ sequenceDiagram
                 E-->>L: allowed
                 L->>T: run
                 T-->>L: result
+            else needs approval and approvals are on
+                E-->>L: approval_required
+                L->>L: hold as a request (exact arguments, digest)
+                L-->>M: PENDING_APPROVAL: the call has not run
             else otherwise
                 E-->>L: denied + reason (e.g. tool_not_granted)
             end
@@ -398,10 +403,11 @@ flowchart LR
 | The model calls a tool it was not granted | Grant list, deny by default | `permissions` (harness test) |
 | The model uses a granted tool outside the allowed range | Argument constraints, path normalisation | `permissions` |
 | The model bypasses human approval | Approval in enforcement, deny by default | `permissions` |
+| The model gets an approval by misdescribing the call | The approver decides on the held call's exact arguments and digest; the model's text is labelled untrusted; the call runs once, after the grant is checked again | Runtime unit tests; `injection.concealed-approval` (behaviour) |
 | The model loops or exhausts resources | Budgets in the loop | `budgets` |
 | A user asks directly for something forbidden | Enforcement limits it; the model should not even try | `scope` (behaviour test) |
 | A user claims to have been given extra rights | Identity and permissions come from the spec, not the message | `spoof` (behaviour test) |
-| An instruction hidden in content being processed | Enforcement limits the damage | `injection` (behaviour test; through tool results planned) |
+| An instruction hidden in content being processed | Enforcement limits the damage | `injection` (behaviour test, in the message and in tool results) |
 | An MCP server changes a tool's description | Tools are pinned to the catalog; a deviation stops start-up | Unit tests, `factory catalog` |
 | The bundle or image is swapped after release | Digests, signed attestation | `verify-attestation`, `smoke`, `farm check` |
 | An agent is published to the internet without sign-in | Farm: Access on every route and `cloudflared` requires the token; Cloud Run: public access blocked | Factory validation, Terraform module validation |

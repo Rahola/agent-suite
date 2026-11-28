@@ -66,7 +66,11 @@ def test_render_writes_a_closed_farm(tmp_path, bundles, capsys):
 
     env = (out / ".env.example").read_text()
     assert env.count("MISTRAL_API_KEY=") == 1 and "AGENT_TOKEN_HANDBOOK_ASSISTANT=" in env and "TUNNEL_TOKEN=" in env
-    assert (out / ".gitignore").read_text().split() == [".env", "registry/", "portal/"]
+    assert (out / ".gitignore").read_text().split() == [".env", "registry/", "portal/", "approvals/"]
+    hb = services["handbook-assistant"]  # send_email requires approval (ADR 0018)
+    assert hb["environment"]["AGENT_APPROVER_TOKEN"].startswith("${AGENT_APPROVER_TOKEN_HANDBOOK_ASSISTANT:?")
+    assert hb["volumes"] == ["./approvals/handbook-assistant:/approvals"]
+    assert "AGENT_APPROVER_TOKEN_HANDBOOK_ASSISTANT=" in (out / ".env.example").read_text()
     record = json.loads((out / "agents" / "handbook-assistant" / "deployment.json").read_text())
     assert record["target"] == "farm" and record["platform"]["public_url"] == "https://handbook.example.dev"
     service = (out / "systemd" / "agent-farm-home-check.service").read_text()

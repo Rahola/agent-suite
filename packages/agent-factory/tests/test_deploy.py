@@ -44,7 +44,10 @@ def test_compose_deployment_is_locked_down(bundle, tmp_path, capsys):
     env = agent["environment"]
     assert env["AGENT_MODEL"] == "mistral:mistral-small-latest" and "AGENT_TEST_MODE" not in env
     assert env["AGENT_TOKEN"].startswith("${AGENT_TOKEN:?") and env["MISTRAL_API_KEY"].startswith("${MISTRAL_API_KEY:?")
-    assert "MISTRAL_API_KEY=" in (out / ".env.example").read_text() and (out / ".gitignore").read_text() == ".env\n"
+    assert "MISTRAL_API_KEY=" in (out / ".env.example").read_text() and (out / ".gitignore").read_text() == ".env\napprovals/\n"
+    # send_email requires approval: its calls are held, kept in ./approvals, and approved with a separate token (ADR 0018)
+    assert env["AGENT_APPROVER_TOKEN"].startswith("${AGENT_APPROVER_TOKEN:?") and env["AGENT_APPROVALS_DIR"] == "/approvals"
+    assert agent["volumes"] == ["./approvals:/approvals"] and "AGENT_APPROVER_TOKEN=" in (out / ".env.example").read_text()
 
     record = json.loads((out / "deployment.json").read_text())
     manifest = json.loads((bundle / "bundle.json").read_text())

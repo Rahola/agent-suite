@@ -53,14 +53,31 @@ model = resolve("anthropic", tier=spec.model.tier)  # model by the spec's tier
 
 ## Human approval
 
-Tools with `requires_approval` are denied unless an approver is connected to enforcement:
+Tools with `requires_approval` are denied unless a person approves the call ([ADR 0018](../../docs/adr/0018-held-calls-and-human-approval.md)).
+
+**How a call is held.** With an approval queue, the run does not wait for the person:
+
+- the call is held as a request bound to its exact tool and arguments;
+- the model is told it has not run;
+- a person approves or denies the request later;
+- on approval, that exact call runs once, after the grant is checked again.
 
 ```python
-from agent_runtime import Agent, PolicyEnforcer
+from agent_runtime import Agent
+from agent_runtime.approvals import ApprovalQueue
 
-enforcer = PolicyEnforcer(spec, approver=lambda call: ask_human(call))
-agent = Agent(spec, model, registry, enforcer=enforcer)
+queue = ApprovalQueue(spec, registry, bundle_digest, directory="approvals/")
+trace = Agent(spec, model, registry, approvals=queue).run(task)   # send_email -> held, reason approval_pending
+queue.decide(request_id, "approve", by="Approver", digest=shown_digest)   # runs it once; or "deny"
 ```
+
+**In the server.** Approvals are on when `AGENT_APPROVER_TOKEN` is set, and it must differ from `AGENT_TOKEN`.
+
+- `AGENT_APPROVALS_DIR` keeps the requests and a hash-chained audit log; without it they live in memory.
+- The endpoints are `GET /approvals`, `GET /approvals/<id>` and `POST /approvals/<id>`.
+- The approver uses them with `agent-factory approvals list | show | approve | deny`.
+
+**Without a queue,** a call that needs approval is denied with `approval_required`, as before. A plain `PolicyEnforcer(spec, approver=callable)` still works for an in-process approver.
 
 ## Test targets
 
