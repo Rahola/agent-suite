@@ -175,3 +175,10 @@ def test_the_package_is_never_written_over_its_inputs(release, capsys):
     assert package({**release, "out": release["sbom"].parent}, "--force") == 1
     assert "over its own inputs" in capsys.readouterr().err
     assert release["sbom"].is_file() and release["bundle"].is_dir()
+
+
+def test_an_out_path_that_is_a_file_is_a_clean_refusal(release, capsys):
+    release["out"].write_text("not a directory")
+    assert package(release, "--force") == 1
+    assert "exists and is not a directory" in capsys.readouterr().err
+    assert release["out"].read_text() == "not a directory"

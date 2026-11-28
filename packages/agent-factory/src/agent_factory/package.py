@@ -84,6 +84,8 @@ def write_package(bundle: str | Path, risk: str | Path, out: str | Path, *, sbom
         raise FactoryError("--attestation and --attestation-key go together")
     if bool(ledger_dir) != bool(ledger_key):
         raise FactoryError("--ledger and --ledger-key go together")
+    if out.exists() and not out.is_dir():
+        raise FactoryError(f"{out} exists and is not a directory")
     if out.exists() and any(out.iterdir()) and not force:
         raise FactoryError(f"{out} is not empty; use --force to replace it")
     target = out.resolve()
