@@ -2,7 +2,7 @@
 
 This document describes what agent-suite consists of, how the parts relate to each other and where the trust boundaries run. The diagrams go from general to detailed: first the system in its environment, then the packages, the life cycle, the runtime behaviour and finally the deployment targets.
 
-Use cases step by step: [use-cases.md](use-cases.md). Guidelines and checklists: [guidelines.md](guidelines.md). Reasons for the decisions: [ADRs](adr/README.md).
+The same structure in the C4 model (context, containers, components, deployment): [c4.md](c4.md). Use cases step by step: [use-cases.md](use-cases.md). Guidelines and checklists: [guidelines.md](guidelines.md). Reasons for the decisions: [ADRs](adr/README.md).
 
 ## Contents
 

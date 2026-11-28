@@ -14,6 +14,7 @@ Where to start depends on what you are doing.
 | [User guide](user-guide.md) | Installation, commands and options, troubleshooting | You are running commands |
 | [Guidelines and good practices](guidelines.md) | Decision trees, writing specs and policies, secrets, checklists, maintenance, what to avoid | You are making decisions or preparing a release |
 | [Architecture](architecture.md) | The system in its environment, packages, life cycle, artefacts, runtime behaviour, targets, threat model | You want to understand the structure or change the code |
+| [C4 model](c4.md) | Context, containers, components, deployment and a dynamic view, in C4 notation | You want the structure level by level, or need diagrams for a review |
 | [Decisions (ADR)](adr/README.md) | Why things are done this way | You question a solution or make a new one |
 | [Roadmap](roadmap.md) | What is done and what is coming | You are planning what comes next |
 | [Ideas](ideas/) | Plans not yet fully implemented | You are thinking about the next step |
