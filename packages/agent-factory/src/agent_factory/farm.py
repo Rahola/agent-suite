@@ -29,7 +29,7 @@ import yaml
 
 from . import registry
 from .build import FactoryError
-from .deploy import FARM, Deployment, describe_deployment
+from .deploy import APPROVALS_MOUNT, FARM, Deployment, describe_deployment, needs_approver
 from .targets.cloudrun import hcl
 from .targets.compose import HEALTHCHECK, LOCKED
 
@@ -62,6 +62,10 @@ NOTE = """\
 
 def token_env(agent: str) -> str:
     return "AGENT_TOKEN_" + agent.upper().replace("-", "_")
+
+
+def approver_env(agent: str) -> str:
+    return "AGENT_APPROVER_TOKEN_" + agent.upper().replace("-", "_")
 
 
 def _path(base: Path, value: str | None) -> Path | None:
@@ -216,6 +220,9 @@ def _agent_service(d: Deployment, farm: dict[str, Any]) -> dict[str, Any]:
         environment[env] = f"${{{env}:?set {env} in .env}}"
     for env, server in farm.get("agent_tools", {}).get(d.name, {}).items():
         environment[env] = f"http://{server}:{TOOL_PORT}/mcp"  # the agent's tools config names this variable (url_env)
+    if needs_approver(d):  # calls of tools that require approval are held for a person (ADR 0018)
+        environment["AGENT_APPROVER_TOKEN"] = f"${{{approver_env(d.name)}:?set {approver_env(d.name)} in .env}}"
+        environment["AGENT_APPROVALS_DIR"] = APPROVALS_MOUNT
     service: dict[str, Any] = {
         "image": d.image, "user": "10001:10001", **LOCKED, "tmpfs": ["/tmp"],
         "ports": [f"127.0.0.1:{d.port}:8080"],  # for farm check on this host only
@@ -223,6 +230,8 @@ def _agent_service(d: Deployment, farm: dict[str, Any]) -> dict[str, Any]:
         "labels": {"io.agentsuite.bundle.digest": d.bundle_digest, "io.agentsuite.policy": d.policy or "",
                    "io.agentsuite.farm": farm["name"]},
     }
+    if needs_approver(d):
+        service["volumes"] = [f"./approvals/{d.name}:{APPROVALS_MOUNT}"]
     wired = sorted(set(farm.get("agent_tools", {}).get(d.name, {}).values()))
     if d.model.split(":", 1)[0] == "ollama":
         if farm["ollama"].get("url"):
@@ -368,6 +377,10 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
            "# From: terraform -chdir=cloudflare output -raw tunnel_token", "TUNNEL_TOKEN="]
     for d in deployments:
         env += [f"# Bearer token callers send to {d.name} (e.g. openssl rand -hex 32)", f"{d.platform['token_env']}="]
+        if needs_approver(d):
+            env += [f"# Approver's token for {d.name}'s /approvals; must differ from the caller token. Before the first start:",
+                    f"#   mkdir -p approvals/{d.name} && sudo chown 10001:10001 approvals/{d.name}",
+                    f"{approver_env(d.name)}="]
     for name in dict.fromkeys(n for d in deployments for n in d.pass_env):
         env += [f"# Credential used by: {', '.join(d.name for d in deployments if name in d.pass_env)}", f"{name}="]
     for name in dict.fromkeys(n for s in farm["tool_servers"] for n in s["pass_env"]):
@@ -375,7 +388,7 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
     files[".env.example"] = "\n".join(env) + "\n"
     for s in farm["tool_servers"]:
         files[f"tools/{s['name']}.py"] = Path(s["script"]).read_text(encoding="utf-8")
-    files[".gitignore"] = ".env\nregistry/\nportal/\n"
+    files[".gitignore"] = ".env\nregistry/\nportal/\napprovals/\n"
     for d in deployments:
         files[f"agents/{d.name}/deployment.json"] = json.dumps(asdict(d), indent=2, ensure_ascii=False) + "\n"
     files.update(_terraform(farm, deployments))

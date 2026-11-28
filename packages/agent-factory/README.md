@@ -392,6 +392,32 @@ The block's presence alone rests on the release key, since whoever holds it coul
 
 The run is then checked against its signed ledger exactly as `attest` checks it, and its id, ledger digest and pipeline key id must match the statement. The deployment record says whether this was done. A pipeline key given from inside the run directory is always refused.
 
+## Approving held tool calls (ADR 0018)
+
+When the spec grants a tool with `requires_approval`, a deployed agent holds each call of it for a person instead of denying it.
+
+**Setup.** The Compose and farm targets set it up for you:
+
+- an approver token variable, which must differ from the caller token;
+- a host directory for the requests and their hash-chained audit log, owned by uid 10001 (the `.env.example` says how).
+
+```bash
+export AGENT_APPROVER_TOKEN=...                       # the approver's token, not the caller's
+agent-factory approvals list http://127.0.0.1:8080
+agent-factory approvals show http://127.0.0.1:8080 apr-...      # the exact call, its digest, the model's words marked untrusted
+agent-factory approvals approve http://127.0.0.1:8080 apr-... --by "<name>" --digest sha256:...   # runs it once
+agent-factory approvals deny http://127.0.0.1:8080 apr-... --by "<name>" --note "why"
+```
+
+**Approving.** `approve` needs the digest that `show` printed, so you can approve only the call you looked at. Before the call runs, the grant is checked again.
+
+**Limits.**
+
+- A request expires after 24 hours (`AGENT_APPROVAL_TTL_HOURS`).
+- At most 20 requests can be pending at a time.
+
+**Cloud Run** has no persistent local disk, so approvals are not set up there, and such calls stay denied.
+
 ## Audit package (ADR 0017)
 
 The audit package puts everything a reviewer or an auditor needs about one release in one directory, and checks it on the way in:

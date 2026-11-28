@@ -53,6 +53,14 @@ class Deployment:
     attestation: dict[str, Any] | None = None  # set when deployment required a signed attestation
 
 
+def needs_approver(d: "Deployment") -> bool:
+    """The agent has a tool that requires approval, so its calls are held for a person (ADR 0018)."""
+    return any(t.get("requires_approval") for t in d.card.get("tools", []))
+
+
+APPROVALS_MOUNT = "/approvals"  # requests and the audit log; a host directory owned by uid 10001
+
+
 def describe_deployment(
     bundle: str | Path,
     target: str,

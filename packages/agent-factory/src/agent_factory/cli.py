@@ -140,6 +140,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--hashes-only", action="store_true", help="check the file digests and the bundle only; leave signatures unchecked")
     p.add_argument("--require-approved", action="store_true", help="fail on a draft package")
 
+    p = sub.add_parser("approvals", help="list, show, approve or deny tool calls a running agent holds for approval")
+    asub = p.add_subparsers(dest="approvals_command", required=True)
+    for name, text in (("list", "the agent's approval requests"), ("show", "one request, exactly as it would run"),
+                       ("approve", "run the held call once"), ("deny", "refuse the held call")):
+        q = asub.add_parser(name, help=text)
+        q.add_argument("url", help="the agent's base URL")
+        if name != "list":
+            q.add_argument("id", help="the request id (apr-...)")
+        q.add_argument("--token-env", default="AGENT_APPROVER_TOKEN", help="environment variable holding the approver token")
+        if name == "list":
+            q.add_argument("--status", default="pending", help="pending (default), approved, denied, expired, failed or all")
+        if name in ("approve", "deny"):
+            q.add_argument("--by", required=True, help="who decides")
+            q.add_argument("--note", default="", help="why")
+        if name == "approve":
+            q.add_argument("--digest", required=True, help="the digest `show` printed: proves you approve the call you looked at")
+
     p = sub.add_parser("registry", help="record deployed agents and generate a portal page from them")
     rsub = p.add_subparsers(dest="registry_command", required=True)
     q = rsub.add_parser("add", help="add or update an agent from its deployment record")
@@ -382,6 +399,27 @@ def main(argv: list[str] | None = None) -> int:
             if package.get("draft"):
                 print("draft: the risk assessment is not approved")
             return 0
+
+        if args.command == "approvals":
+            from . import approvals
+
+            token = os.environ.get(args.token_env, "")
+            if not token:
+                raise FactoryError(f"set the approver token in ${args.token_env}")
+            if args.approvals_command == "list":
+                found = approvals.list_requests(args.url, token, None if args.status == "all" else args.status)
+                for r in found:
+                    print(f"{r['id']}  {r['status']:<8} {r['tool']:<20} {json.dumps(r['arguments'], ensure_ascii=False)[:80]}")
+                print(f"{len(found)} request(s)")
+                return 0
+            if args.approvals_command == "show":
+                print(approvals.describe(approvals.get_request(args.url, token, args.id)))
+                return 0
+            decision = "approve" if args.approvals_command == "approve" else "deny"
+            req = approvals.decide(args.url, token, args.id, decision, args.by,
+                                   args.digest if decision == "approve" else None, args.note)
+            print(approvals.describe(req))
+            return 0 if req["status"] in ("approved", "denied") else 1
 
         if args.command == "farm":
             from . import farm
