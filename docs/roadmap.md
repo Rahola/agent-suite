@@ -104,8 +104,12 @@ Plan: [factory/README.md](../factory/README.md).
 ## Stage 3b: the web UI (agent-studio, ADR 0019, #53)
 
 - [x] PR 1: "Use agent": the farm's agents with their last check, run a task, answer as plain text with its trace; Access JWT checked by the studio
-- [ ] PR 2: Build: pipeline view, approvals with server-side keys, budget confirmation, audit package, deploy into the farm
-- [ ] PR 3: "Define policy" and "Define agent": drafts on Mistral's low-cost model within a budget, with lint, risk check and spec diff
+- [x] Build: the verified ledger, run, approvals with server-side keys, budget confirmation, audit package
+- [x] Held calls approved or denied in the studio, on the exact call that was shown
+- [x] "Define policy" and "Define agent": drafts on Mistral's low-cost model within a hard cost bound, with validate, policy sources, lint and spec diff
+- [ ] Deploying into the farm from the studio (it runs Docker and Terraform on the host)
+- [ ] A risk assessment draft in "Define agent" (after the skill step is verified, ADR 0017)
+- [ ] Approver keys in a KMS or hardware key instead of files on the server
 
 ## Stage 4: management and multi-agent work
 

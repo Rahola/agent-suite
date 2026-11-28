@@ -9,7 +9,7 @@ Where to start depends on what you are doing.
 | [README](../README.md) | What this is, the packages, quick start | You are starting |
 | [End-to-end run](demo/end-to-end.md) | A real run from governance documents to a release gate, with the gaps it found | You want to see the chain work, and where it does not |
 | [Pipeline slice 1](demo/pipeline-slice-1.md) | Stages 4-6 in `agent-pipeline`: the end-to-end check CI runs, how to make the recordings, and the real run still to do | You want to run the pipeline, or check what it proves |
-| [Use cases](use-cases.md) | Thirteen situations end to end, each with a sequence diagram: who, starting point, commands, result | You want to do something specific |
+| [Use cases](use-cases.md) | Fourteen situations end to end, each with a sequence diagram: who, starting point, commands, result | You want to do something specific |
 | [Server setup](server-setup.md) | An agent farm on your own server: preparing Cloudflare, setting up the server, setup with a coding agent, rollback | You are deploying the farm |
 | [User guide](user-guide.md) | Installation, commands and options, troubleshooting | You are running commands |
 | [Guidelines and good practices](guidelines.md) | Decision trees, writing specs and policies, secrets, checklists, maintenance, what to avoid | You are making decisions or preparing a release |

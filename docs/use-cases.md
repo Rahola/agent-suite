@@ -25,6 +25,7 @@ flowchart LR
     uc2 --> uc12[UC12<br/>Risk assessment and<br/>audit package]
     uc6 --> uc12
     uc7 --> uc13[UC13<br/>Approving a held<br/>tool call]
+    uc7 --> uc14[UC14<br/>The whole chain<br/>from a browser]
 ```
 
 | # | Use case | Role | Needs | Cost |
@@ -42,6 +43,7 @@ flowchart LR
 | [UC11](#uc11-a-pipeline-run-with-a-signed-ledger) | A pipeline run with a signed ledger | Architect, approver | Pipeline file, keys | Free in replay, budget live |
 | [UC12](#uc12-a-risk-assessment-and-an-audit-package) | A risk assessment and an audit package | Architect, auditor | Bundle, release evidence | Free |
 | [UC13](#uc13-approving-a-held-tool-call) | Approving a held tool call | Approver | A running agent with an approver token | Free |
+| [UC14](#uc14-the-whole-chain-from-a-browser-agent-studio) | The whole chain from a browser | Anyone with rights in `studio.yaml` | A farm with the studio | Drafts within a budget |
 | [Planned](#planned-use-cases) | Testing skill quality, agent calls agent, portfolio demo | | | |
 
 ---
@@ -742,6 +744,70 @@ agent-factory approvals approve https://hr.<domain> apr-... --by "<name>" --dige
 **Result:** the agent can use the tool, and every use has a named approver and an audit trail.
 
 Decision: [ADR 0018](adr/0018-held-calls-and-human-approval.md).
+
+---
+
+## UC14: The whole chain from a browser (agent-studio)
+
+**Goal:** define, build and use an agent from a browser, for a demo or for people who do not use a terminal.
+
+**Starting point:**
+
+- a farm with a `studio:` block (UC7);
+- the studio image;
+- `studio/studio.yaml` naming the pipelines and each user's rights ([example](../examples/studio.example.yaml));
+- the keys in `studio/keys/`.
+
+```mermaid
+sequenceDiagram
+    actor U as You (browser)
+    participant CF as Cloudflare Access
+    participant S as agent-studio
+    participant M as Mistral (drafts)
+    participant P as agent-pipeline (library)
+    participant A as Agent runtime
+    U->>CF: https://studio.<domain>, sign in
+    CF->>S: request + Access JWT
+    S->>S: JWT verified (signature, issuer, audience, expiry), rights from studio.yaml
+    U->>S: Define policy: governance text
+    S->>S: upper bound of the cost against the budget
+    S->>M: the skill + the text
+    M-->>S: policy draft (untrusted)
+    S-->>U: draft + validate, policy sources --strict
+    U->>S: edit, approve (refused while a check fails)
+    U->>S: Define agent: a need
+    S->>M: the skill + need + approved policy + catalog
+    S-->>U: spec, tasks + lint, spec diff
+    U->>S: Build: run the pipeline
+    S->>P: run (pipeline key on the server)
+    P-->>S: waiting for the spec approval
+    U->>S: approve the spec (your key on the server)
+    U->>S: run, approve the agent, make the audit package
+    Note over U,S: deploying into the farm stays a command (attest --ledger, farm render)
+    U->>S: Use agent: a task
+    S->>A: POST /run (run token)
+    A-->>S: answer + trace, send_email held
+    S-->>U: answer as plain text, trace, the held call
+    U->>S: approve the exact call (calls right, digest)
+    S->>A: POST /approvals/apr-... (approver token)
+    A-->>S: approved, result
+```
+
+**Steps:**
+
+1. Set up the studio as in the [agent-studio README](../packages/agent-studio/README.md#run-it).
+2. Open `https://studio.<domain>` and sign in with Cloudflare Access.
+3. Use the three sections. What you may do follows your rights in `studio.yaml`: `define`, `build`, `approve` and `calls`.
+
+**Result:**
+
+- a policy and a spec that a person approved, each with the checks they passed;
+- a pipeline run with signed approvals and an audit package;
+- an agent you used, with every held call decided on its exact arguments.
+
+**Know the trade-off.** Your approver key is held on the server, so whoever controls the server can approve as you. Use the CLI flows (UC11, UC13) when that matters.
+
+Decision: [ADR 0019](adr/0019-agent-studio-web-ui.md).
 
 ---
 

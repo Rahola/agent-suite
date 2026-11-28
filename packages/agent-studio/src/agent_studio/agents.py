@@ -94,3 +94,38 @@ class Farm:
         if not APPROVAL_ID.match(request_id):
             raise AgentError("not an approval request id")
         return self._call(agent, f"/approvals/{request_id}")
+
+
+def approver_env(agent: str) -> str:
+    """The variable holding an agent's approver token: the name the farm gives it (ADR 0018)."""
+    from agent_factory.farm import approver_env as farm_approver_env
+
+    return farm_approver_env(agent)
+
+
+def decide(farm: Farm, agent: Agent, request_id: str, decision: str, by: str, digest: str, note: str) -> dict[str, Any]:
+    """Approve or deny a held call with the agent's approver token, held on the server (ADR 0019 decision 5)."""
+    if not APPROVAL_ID.match(request_id):
+        raise AgentError("not an approval request id")
+    if decision not in ("approve", "deny"):
+        raise AgentError("decide approve or deny")
+    token = farm.environ.get(approver_env(agent.name), "")
+    if not token:
+        raise AgentError(f"the studio has no approver token for {agent.name} (${approver_env(agent.name)})")
+    body = {"decision": decision, "by": by, "note": note}
+    if decision == "approve":
+        body["digest"] = digest  # the call the person was shown, and nothing else
+    request = urllib.request.Request(f"{agent.base_url}/approvals/{request_id}", data=json.dumps(body).encode(),
+                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                                     method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return json.loads(response.read())
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read()).get("error", "")
+        except (json.JSONDecodeError, AttributeError, ValueError):
+            detail = ""
+        raise AgentError(f"{agent.name} answered HTTP {exc.code}" + (f": {detail}" if detail else "")) from exc
+    except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
+        raise AgentError(f"{agent.name} cannot be reached: {getattr(exc, 'reason', exc)}") from exc

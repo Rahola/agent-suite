@@ -36,22 +36,36 @@ The maintainer decided on 28 Nov 2026:
 4. **Writes need the studio's own origin.** A POST whose `Origin` (or, without it, `Referer`) is not the studio's own is refused. The Access cookie is sent with cross-site requests, so this is the CSRF control.
 5. **Tokens stay on the server.**
    - **Agent tokens.** The studio calls agents with their run tokens, which it reads from the environment by the names the farm gave them. A browser never sees a token.
-   - **Approver keys (PR 2).** They live on the server, one per user, read from the environment by name.
+   - **Approver keys and approver tokens.** They live on the server, one per user, read from the environment by name.
 
      This is weaker than the CLI flow ([ADR 0015](0015-pipeline-and-run-ledger.md) decision 10): whoever controls the server can approve as anyone. It is acceptable for a demo on the maintainer's own server. The CLI stays the recommended path for real approvals, and a KMS or hardware key is the way to remove the weakness.
 6. **What the studio records.** Each action is written to the studio's log as one JSON line: who, which agent, what, and the sha256 of the task text, not the text.
    - The agent's own trace and the approvals log stay the evidence.
    - Recent runs are kept in memory per user and agent, so a restart forgets them.
-7. **In the farm.** An optional `studio:` block in the farm file adds:
+7. **In the farm.** An optional `studio:` block in the farm file (with `pass_env` for the variables `studio.yaml` names) adds:
    - the studio service, from an image that `agent-studio dockerfile` describes, with the rendered farm mounted read-only;
    - a hostname with its own Access application;
-   - the run tokens of the farm's agents in the studio's environment.
+   - the run tokens of the farm's agents, and the approver tokens of those with a tool that needs approval, in the studio's environment;
+   - `./studio` as the studio's own volume: `studio.yaml`, the pipelines and their runs, the workspace and the keys.
 
    Terraform outputs the studio application's audience tag for the studio's `.env`.
-8. **Three PRs, in this order.**
-   - **PR 1: "Use agent".** The list of agents with their last check, and a page per agent to run a task and read the answer with its trace. A held call links to its approval request.
-   - **PR 2: Build.** The pipeline view, approvals with server-side keys, the budget confirmation, the audit package and deploying into the farm.
-   - **PR 3: "Define policy" and "Define agent".** Drafts on `mistral:mistral-small-latest` within a budget per draft, with the existing checks shown next to the YAML.
+8. **The three parts of #53.** The maintainer asked to take as much as possible into the first PR, so all three land together:
+   - **Use agent.**
+     - The list of agents with their last check.
+     - A page per agent: run a task and read the answer with its trace.
+     - Held calls: the exact call, approved or denied by a user with the `calls` right for that agent.
+   - **Build.**
+     - Each configured pipeline's ledger, verified with the configured pipeline public key, never with `ledger.pub` from the run directory.
+     - Actions: run the pipeline; sign the spec and agent approvals and the budget confirmation (decision 5); make the audit package of a done run.
+     - Each action is the same library call as the command, so what the command refuses, the studio refuses.
+     - Deploying stays a command: it runs Docker and Terraform on the host.
+   - **Define.**
+     - **Drafting.** A policy from governance text, and an agent (spec and tasks) from a need, drafted by `mistral:mistral-small-latest` following the repository's own skill.
+     - **Hard cost bound.** Before anything is sent, every character of the prompt counts as a token, plus the output cap, at the model's price. A model without a price, or a bound over the budget, is refused. The real cost is recorded with the draft.
+     - **Checks next to the YAML.** `validate`, `policy sources --strict`, `lint` against the approved policy and the catalog, and `spec diff` against the last approved spec.
+     - **Approval.** Refused while a check fails; a widening needs a note. Editing a file clears the approval.
+     - **Not a pipeline approval.** A workspace approval records who approved which sha256. It is not a signed pipeline approval, so a defined agent is built by copying it into a pipeline.
+9. **Rights come from `studio.yaml`.** A signed-in user who is not listed may only use agents. The rights `build`, `approve`, `calls` and `define` are given per user, with the approver's name and the variable naming their key.
 
 ## Consequences
 
@@ -59,7 +73,7 @@ The maintainer decided on 28 Nov 2026:
 - **Running the studio adds a service.**
   - **Exposure.** It is one more service exposed through the tunnel, guarded by Access and by its own JWT check.
   - **Agent tokens.** It holds every agent's run token, which widens what one compromised service can reach.
-  - **Approver keys.** From PR 2 it also holds the approver keys, which is the main reason this setup is for a demo.
+  - **Approver keys.** It also holds the approver keys and the agents' approver tokens, which is the main reason this setup is for a demo.
 - **Answers are plain text.** No Markdown means less formatting in answers, but no link or image in an answer can fetch or send anything.
 
 ## Alternatives considered

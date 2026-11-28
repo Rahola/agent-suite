@@ -1,0 +1,37 @@
+# agent-studio configuration (ADR 0019): who may do what, and where things are.
+# In a farm this is studio/studio.yaml, seen by the studio as /studio/studio.yaml; paths are relative to it.
+# Nothing here is secret: keys and tokens are named by environment variable, and the farm's
+# `studio: pass_env:` passes those variables to the studio.
+#
+# A user who is not listed may only use agents. Rights:
+#   build    run a pipeline, make an audit package
+#   approve  sign the spec and agent approvals and the budget confirmation, with the key named by key_env
+#   calls    approve or deny held tool calls of the agents listed under calls
+#   define   draft, edit and approve policies and agents in the workspace
+
+pipeline_public_key: keys/pipeline.pub      # verifies every run ledger the studio shows; never ledger.pub from a run
+pipeline_key_env: STUDIO_PIPELINE_KEY       # its value: the path of the pipeline's private key, e.g. /studio/keys/pipeline.key
+
+pipelines:
+  - name: handbook
+    file: pipelines/handbook/pipeline.yaml  # with the spec, policy, catalog and tasks beside it
+    run_dir: runs/handbook
+    risk: pipelines/handbook/risk-assessment.yaml   # for the audit package (ADR 0017)
+
+users:
+  you@example.com:                          # the e-mail Cloudflare Access signs in
+    may: [build, approve, calls, define]
+    approver: Example Approver              # your name in the pipelines' approvers
+    key_env: STUDIO_KEY_YOU                 # its value: the path of your approver key, e.g. /studio/keys/you.key
+    calls: [handbook-assistant]
+  colleague@example.com:
+    may: [build]
+
+define:
+  workspace: workspace
+  skills: /studio-skills                    # the skills copied into the studio image
+  catalog: pipelines/handbook/tool-catalog.yaml
+  model: mistral:mistral-small-latest       # the maintainer's choice for drafts (issue #53)
+  budget_eur: 0.50                          # per draft, checked against an upper bound before anything is sent
+  max_output_tokens: 8000
+  providers: providers.yaml                 # needs the model's price: profiles.mistral.prices.mistral-small-latest
