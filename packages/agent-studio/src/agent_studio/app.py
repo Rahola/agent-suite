@@ -118,7 +118,8 @@ class Studio:
 
 def page(studio: Studio, user: str, title: str, body: str, section: str = "use") -> str:
     def link(key: str, href: str, text: str) -> str:
-        return f'<a href="{href}"{" class=\"here\"" if key == section else ""}>{text}</a>'
+        here = ' class="here"' if key == section else ""
+        return f'<a href="{href}"{here}>{text}</a>'
 
     flashes = "".join(f'<p class="{"ok" if ok else "error"} flash">{esc(t)}</p>' for ok, t in studio.take_flash(user))
     return f"""<!doctype html>

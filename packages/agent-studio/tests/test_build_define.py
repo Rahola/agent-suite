@@ -381,3 +381,18 @@ def test_a_wrong_configuration_is_refused(tmp_path, change, message):
     path.write_text(yaml.safe_dump(change))
     with pytest.raises(ValueError, match=message):
         load_config(path)
+
+
+def test_drafts_stop_at_the_daily_budget(world):
+    config_data = yaml.safe_load(world["config"].read_text())
+    config_data["define"]["daily_budget_eur"] = 0.006  # each draft's bound here is a few thousandths of a euro
+    world["config"].write_text(yaml.safe_dump(config_data))
+    s = start(world)
+    try:
+        codes = [draft_policy(s, name=f"p{i}")[0] for i in range(6)]
+        assert codes[0] == 303 and 400 in codes and codes == sorted(codes)  # some go through, then all are refused
+        assert "daily budget" in draft_policy(s, name="p9")[2] and len(s["drafter"].made) == codes.count(303)
+        spent = json.loads((world["base"] / "workspace" / "spend.json").read_text())
+        assert sum(spent.values()) <= 0.006
+    finally:
+        s["server"].shutdown()

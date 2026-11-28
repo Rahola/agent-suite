@@ -73,6 +73,7 @@ A signed-in user who is not listed in `studio.yaml` may only use agents. These r
   - the bound is over `define.budget_eur`.
 
   The real cost, from the provider's token counts, is recorded with the draft.
+- **Drafts also have a daily budget** (`define.daily_budget_eur`, 5 EUR by default). Each draft's upper bound is reserved before the call, so a failed call still counts. The budget can therefore be under-used, but never exceeded.
 - **A draft is a proposal.**
   - **Approval needs passing checks.** It is refused while a check fails: a finding is never fixed by loosening a rule.
   - **A widening needs a note.** The note must say why the spec widens what the agent may do compared with its last approval.

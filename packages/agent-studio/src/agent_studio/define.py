@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import threading
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -77,6 +78,7 @@ class Workspace:
                  price_of: Callable[[str, str | None], tuple[float, float] | None] = price):
         self.config, self.model_factory, self.price_of = config, model_factory, price_of
         self.root = config.path(config.define.workspace)
+        self._spend_lock = threading.Lock()
 
     def folder(self, kind: str, name: str) -> Path:
         if kind not in SKILLS or not NAME.match(name):
@@ -119,6 +121,7 @@ class Workspace:
         if bound > d.budget_eur:
             raise DefineError(f"this draft could cost up to {bound:.4f} EUR, over the budget of {d.budget_eur:.2f} EUR; "
                               "shorten the text or raise define.budget_eur")
+        self._reserve(bound)
         try:
             model = self.model_factory(d.model, d.max_output_tokens, providers)
             turn = model.complete(system, [{"role": "user", "content": user_text}], [])
@@ -129,6 +132,27 @@ class Workspace:
                 "eur": round(eur, 6), "upper_bound_eur": round(bound, 6), "budget_eur": d.budget_eur,
                 "price_eur_per_million": list(p)}
         return turn.text or "", cost
+
+    def _reserve(self, bound: float) -> None:
+        """Count the draft's upper bound against today's budget before the call; refuse when it would go over.
+
+        The bound, not the real cost, is counted, so a call that fails or is cut short still counts:
+        the budget can only be under-used, never exceeded.
+        """
+        day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        path = self.root / "spend.json"
+        with self._spend_lock:
+            try:
+                spent = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+            except json.JSONDecodeError:
+                spent = {}
+            today = float(spent.get(day, 0.0))
+            limit = self.config.define.daily_budget_eur
+            if today + bound > limit:
+                raise DefineError(f"today's drafts have reserved {today:.4f} EUR of the daily budget of {limit:.2f} EUR, "
+                                  f"and this one could cost up to {bound:.4f} EUR; try again tomorrow or raise define.daily_budget_eur")
+            self.root.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({day: round(today + bound, 6)}) + "\n", encoding="utf-8")
 
     def draft_policy(self, name: str, documents: dict[str, str], user: str) -> Draft:
         folder = self.folder("policy", name)

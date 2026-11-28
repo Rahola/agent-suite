@@ -23,6 +23,7 @@ not listed may only use agents.
       catalog: catalogs/tools.yaml              # optional: the tool catalog agents are linted against
       model: mistral:mistral-small-latest
       budget_eur: 0.50                          # per draft; checked against an upper bound before the call
+      daily_budget_eur: 5.00                    # all drafts of a day together, counted at their upper bounds
       max_output_tokens: 8000
       providers: providers.yaml                 # optional provider profiles (prices live there)
 """
@@ -73,6 +74,7 @@ class Define(_Strict):
     catalog: str | None = None
     model: str = "mistral:mistral-small-latest"
     budget_eur: float = Field(default=0.50, gt=0, le=20)
+    daily_budget_eur: float = Field(default=5.00, gt=0, le=200)  # all drafts of one UTC day together
     max_output_tokens: int = Field(default=8000, ge=256, le=64000)
     providers: str | None = None
 

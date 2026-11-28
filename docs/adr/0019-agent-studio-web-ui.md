@@ -61,7 +61,7 @@ The maintainer decided on 28 Nov 2026:
      - Deploying stays a command: it runs Docker and Terraform on the host.
    - **Define.**
      - **Drafting.** A policy from governance text, and an agent (spec and tasks) from a need, drafted by `mistral:mistral-small-latest` following the repository's own skill.
-     - **Hard cost bound.** Before anything is sent, every character of the prompt counts as a token, plus the output cap, at the model's price. A model without a price, or a bound over the budget, is refused. The real cost is recorded with the draft.
+     - **Hard cost bound.** Before anything is sent, every character of the prompt counts as a token, plus the output cap, at the model's price. A model without a price, or a bound over the budget, is refused. Each bound is also reserved against a daily budget for all drafts. The real cost is recorded with the draft.
      - **Checks next to the YAML.** `validate`, `policy sources --strict`, `lint` against the approved policy and the catalog, and `spec diff` against the last approved spec.
      - **Approval.** Refused while a check fails; a widening needs a note. Editing a file clears the approval.
      - **Not a pipeline approval.** A workspace approval records who approved which sha256. It is not a signed pipeline approval, so a defined agent is built by copying it into a pipeline.

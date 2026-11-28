@@ -33,5 +33,6 @@ define:
   catalog: pipelines/handbook/tool-catalog.yaml
   model: mistral:mistral-small-latest       # the maintainer's choice for drafts (issue #53)
   budget_eur: 0.50                          # per draft, checked against an upper bound before anything is sent
+  daily_budget_eur: 5.00                    # all drafts of a UTC day, counted at their upper bounds
   max_output_tokens: 8000
   providers: providers.yaml                 # needs the model's price: profiles.mistral.prices.mistral-small-latest
