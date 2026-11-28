@@ -94,7 +94,7 @@ def test_record_then_replay_without_a_model(tmp_path, paths, policy_file, monkey
     replay_gate = load_manifest(replayed)["gate"]
     assert replay_gate["provenance"] == "replay"
     # a replay calls no model: nothing is metered, the turns served from disk are counted separately
-    assert replay_gate["cost"] == {"input_tokens": 0, "output_tokens": 0, "eur": None, "replayed_turns": 15}
+    assert replay_gate["cost"] == {"input_tokens": 0, "output_tokens": 0, "eur": None, "replayed_turns": 17}
     assert replay_gate["domains"] == live_gate["domains"]
 
 
@@ -111,7 +111,7 @@ def test_a_second_live_run_meters_only_new_calls(tmp_path, paths, policy_file, m
     assert gate["provenance"] == "live"
     cost = gate["cost"]
     assert {k: cost[k] for k in ("input_tokens", "output_tokens", "eur", "replayed_turns")} == \
-        {"input_tokens": 0, "output_tokens": 0, "eur": 0.0, "replayed_turns": 15}
+        {"input_tokens": 0, "output_tokens": 0, "eur": 0.0, "replayed_turns": 17}
     # what the EUR figure was counted with (#38): the profile, its access, the price and the config file
     assert (cost["profile"], cost["access"], cost["price"]) == ("fake", "api", {"input": 1.0, "output": 2.0})
     assert len(cost["providers_sha256"]) == 64
