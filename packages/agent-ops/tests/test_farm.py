@@ -222,8 +222,8 @@ def test_invalid_tool_servers(tmp_path, bundles, capsys, servers, agent_tools, m
     assert message in capsys.readouterr().err
 
 
-def test_the_studio_gets_its_own_access_application_and_no_ports(tmp_path, bundles, capsys):
-    """ADR 0019: the web UI behind its own Access application, reading the farm read-only."""
+def test_the_studio_shorthand_gets_its_own_access_application_and_no_ports(tmp_path, bundles, capsys):
+    """ADR 0019: the web UI behind its own Access application, reading the farm read-only (``studio:``, ADR 0020 S6)."""
     out = tmp_path / "farm"
     farm_file = write_farm(tmp_path, bundles, studio={"hostname": "studio", "pass_env": ["STUDIO_KEY_YOU"]})
     assert main(["farm", "render", str(farm_file), "--out", str(out)]) == 0
@@ -250,3 +250,44 @@ def test_a_wrong_studio_block_is_refused(tmp_path, bundles, capsys, studio, mess
     assert main(["farm", "render", str(write_farm(tmp_path, bundles, studio=studio)), "--out", str(tmp_path / "f")]) == 1
     assert message in capsys.readouterr().err
 
+
+
+WIKI = {"name": "wiki", "image": "wiki:1.0", "hostname": "docs", "port": 3000, "env": {"WIKI_MODE": "read"},
+        "pass_env": ["WIKI_DB_PASSWORD"], "volumes": ["./wiki:/data", "./farm.json:/farm.json:ro"],
+        "identity": {"team_env": "WIKI_TEAM", "audience_env": "WIKI_AUD", "origin_env": "WIKI_ORIGIN"},
+        "gitignore": ["wiki/"]}
+
+
+def test_a_generic_service_is_published_behind_sign_in_with_what_it_asked_for(tmp_path, bundles):
+    """ADR 0020 S6: any web service, declared under services:, gets a route, an Access application and no ports."""
+    out = tmp_path / "farm"
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, services=[WIKI])), "--out", str(out)]) == 0
+    services = yaml.safe_load((out / "compose.yaml").read_text())["services"]
+    wiki = services["wiki"]
+    assert "ports" not in wiki and wiki["read_only"] and wiki["user"] == "10001:10001" and wiki["image"] == "wiki:1.0"
+    assert wiki["volumes"] == WIKI["volumes"]
+    env = wiki["environment"]
+    assert env["WIKI_MODE"] == "read" and env["WIKI_DB_PASSWORD"].startswith("${WIKI_DB_PASSWORD:?")
+    assert env["WIKI_TEAM"] == CF["team_name"] and env["WIKI_ORIGIN"] == "https://docs.example.dev"
+    assert env["WIKI_AUD"].startswith("${WIKI_AUD:?") and "output -raw wiki_aud" in env["WIKI_AUD"]
+    assert not any(k.startswith("AGENT_TOKEN") for k in env)  # agent_tokens was not asked for
+    assert "wiki" in services["cloudflared"]["depends_on"]
+    main_tf = (out / "cloudflare" / "main.tf").read_text()
+    assert '"docs" = "http://wiki:3000"' in main_tf and 'output "wiki_aud"' in main_tf
+    assert "WIKI_AUD=" in (out / ".env.example").read_text() and "WIKI_DB_PASSWORD=" in (out / ".env.example").read_text()
+    assert "wiki/" in (out / ".gitignore").read_text().split()
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"name": "portal"}, "the name 'portal' is already used"),
+    ({"hostname": "agents"}, "hostname 'agents' is already used by the portal"),
+    ({"volumes": ["/etc:/etc"]}, "volumes must be ./path-in-the-farm"),
+    ({"volumes": ["./../up:/up"]}, "volumes must be ./path-in-the-farm"),
+    ({"identity": {"team_env": "T"}}, "identity needs team_env, audience_env, origin_env"),
+    ({"ports": ["80:80"]}, "unknown setting 'ports'"),
+    ({"image": None}, "needs an image"),
+])
+def test_a_wrong_service_is_refused(tmp_path, bundles, capsys, change, message):
+    service = {k: v for k, v in {**WIKI, **change}.items() if v is not None}
+    assert main(["farm", "render", str(write_farm(tmp_path, bundles, services=[service])), "--out", str(tmp_path / "f")]) == 1
+    assert message in capsys.readouterr().err

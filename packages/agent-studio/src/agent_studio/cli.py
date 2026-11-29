@@ -43,6 +43,23 @@ ENTRYPOINT ["agent-studio", "serve", "--farm", "/farm", "--via", "compose", "--h
 """
 
 
+def farm_service(hostname: str = "studio", pass_env: list[str] | tuple[str, ...] = (), image: str = "agentsuite-studio:0.1.0") -> dict:
+    """The studio as a farm service (ADR 0020 S6): the entry to put under ``services:`` in a farm file.
+
+    The farm's ``studio:`` shorthand expands to the same entry; a test keeps the two equal.
+    """
+    return {
+        "name": "studio", "image": image, "hostname": hostname, "port": 8080, "env": {}, "pass_env": list(pass_env),
+        # ./studio holds studio.yaml, the pipelines, their runs, the workspace and the keys (owned by uid 10001)
+        "volumes": ["./farm.json:/farm/farm.json:ro", "./registry:/farm/registry:ro", "./studio:/studio"],
+        # the agents' run tokens to call them, and approver tokens to decide held calls (ADR 0019 decision 5)
+        "agent_tokens": True, "approver_tokens": True,
+        # the Access check (access.py) reads these; the edge fills them in
+        "identity": {"team_env": "STUDIO_ACCESS_TEAM", "audience_env": "STUDIO_ACCESS_AUD", "origin_env": "STUDIO_ORIGIN"},
+        "gitignore": ["studio/keys/", "studio/runs/"], "mem_limit": "256m", "cpus": 0.5,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-studio", description="A web UI over agent-suite (ADR 0019).")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -58,10 +75,20 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--local-user", metavar="EMAIL",
                    help="development only: no Access check, everyone is this user; the server binds to 127.0.0.1")
     sub.add_parser("dockerfile", help="print the Dockerfile of the studio image (build context: the repository root)")
+    p = sub.add_parser("farm-service", help="print the studio's entry for the services: section of a farm file")
+    p.add_argument("--hostname", default="studio", help="the DNS label it is published under (default: studio)")
+    p.add_argument("--pass-env", action="append", default=[], metavar="NAME",
+                   help="a variable the studio needs from .env (a key's path, the drafting model's API key); repeatable")
     args = parser.parse_args(argv)
 
     if args.command == "dockerfile":
         print(DOCKERFILE, end="")
+        return 0
+    if args.command == "farm-service":
+        import yaml
+
+        print("# the studio as a farm service (ADR 0020): add this to the farm file's services: list\n"
+              + yaml.safe_dump({"services": [farm_service(args.hostname, args.pass_env)]}, sort_keys=False), end="")
         return 0
     env = dict(os.environ)
     if args.local_user:

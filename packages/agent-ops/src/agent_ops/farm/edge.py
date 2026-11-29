@@ -52,12 +52,17 @@ class Edge(Protocol):
     def identity(self, settings: dict[str, Any], outputs: dict[str, str]) -> IdentityCheck:
         """The check for a service that verifies the user itself. ``outputs`` holds values known only after apply."""
 
+    def identity_env(self, farm: dict[str, Any], service: dict[str, Any]) -> dict[str, str]:
+        """The Compose environment that gives such a service its identity check, under the names it chose."""
+
+    def identity_env_example(self, farm: dict[str, Any], service: dict[str, Any]) -> list[str]:
+        """``.env.example`` lines for the values of that check known only after apply."""
+
 
 def farm_routes(farm: dict[str, Any], deployments: list[Deployment]) -> list[Route]:
-    """The portal, the studio if there is one, and every agent, each behind sign-in."""
+    """The portal, the farm's extra services (such as the studio), and every agent, each behind sign-in."""
     routes = [Route(label=farm["portal"]["hostname"], service="http://portal:8080")]
-    if farm.get("studio"):
-        routes.append(Route(label=farm["studio"]["hostname"], service="http://studio:8080"))
+    routes += [Route(label=s["hostname"], service=f"http://{s['name']}:{s['port']}") for s in farm.get("services", [])]
     routes += [Route(label=d.platform["hostname"].split(".", 1)[0], service=f"http://{d.name}:8080") for d in deployments]
     return routes
 
@@ -142,12 +147,12 @@ output "tunnel_token" {{
 output "urls" {{
   value = module.tunnel.urls
 }}
-""" + (f"""
-output "studio_aud" {{
-  description = "The studio's Access audience tag: STUDIO_ACCESS_AUD in ../.env (ADR 0019)"
-  value       = module.tunnel.aud_tags[{hcl(farm["studio"]["hostname"])}]
+""" + "".join(f"""
+output "{s["name"].replace("-", "_")}_aud" {{
+  description = "The {s["name"]} service's Access audience tag: {s["identity"]["audience_env"]} in ../.env"
+  value       = module.tunnel.aud_tags[{hcl(s["hostname"])}]
 }}
-""" if farm.get("studio") else "")
+""" for s in farm.get("services", []) if s["identity"])
         files = {"cloudflare/main.tf": main, "cloudflare/.gitignore": ".terraform/\n*.tfstate\n*.tfstate.*\n"}
         for name, text in terraform_module(TUNNEL_MODULE, package="agent_ops").items():
             files[f"cloudflare/modules/{TUNNEL_MODULE}/{name}"] = text
@@ -158,7 +163,7 @@ output "studio_aud" {{
             "image": farm["images"]["cloudflared"], **LOCKED,
             "command": ["tunnel", "--no-autoupdate", "run"],
             "environment": {"TUNNEL_TOKEN": "${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env (terraform -chdir=cloudflare output -raw tunnel_token)}"},
-            "depends_on": ["portal", *(["studio"] if farm.get("studio") else []), *(d.name for d in deployments)],
+            "depends_on": ["portal", *(s["name"] for s in farm.get("services", [])), *(d.name for d in deployments)],
         }}
 
     def env_example(self, farm: dict[str, Any], routes: list[Route]) -> list[str]:
@@ -171,6 +176,18 @@ output "studio_aud" {{
         issuer = f"https://{settings['team_name']}.cloudflareaccess.com"
         return IdentityCheck(kind="cloudflare-access", header="Cf-Access-Jwt-Assertion", issuer=issuer,
                              keys_url=f"{issuer}/cdn-cgi/access/certs", audience=audience)
+
+    def identity_env(self, farm: dict[str, Any], service: dict[str, Any]) -> dict[str, str]:
+        names, output = service["identity"], f"{service['name'].replace('-', '_')}_aud"
+        aud = names["audience_env"]
+        return {names["team_env"]: farm["cloudflare"]["team_name"],
+                aud: f"${{{aud}:?set {aud} in .env (terraform -chdir=cloudflare output -raw {output})}}",
+                names["origin_env"]: f"https://{service['hostname']}.{farm['domain']}"}
+
+    def identity_env_example(self, farm: dict[str, Any], service: dict[str, Any]) -> list[str]:
+        output = f"{service['name'].replace('-', '_')}_aud"
+        return [f"# The {service['name']} service's Access audience tag, from: terraform -chdir=cloudflare output -raw {output}",
+                f"{service['identity']['audience_env']}="]
 
 
 CLOUDFLARE = CloudflareEdge()

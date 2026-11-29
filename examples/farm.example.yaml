@@ -27,6 +27,21 @@ portal:
 
 # studio:                       # the web UI (agent-studio, ADR 0019): https://studio.example.dev, its own Access application
 #   hostname: studio            # build its image: docker build -t agentsuite-studio:0.1.0 -f <(agent-studio dockerfile) .
+#                               # a shorthand for the services: entry that `agent-studio farm-service` prints
+
+# Optional: other web services behind the edge, each with its own hostname and Access application, and no ports.
+# services:
+#   - name: wiki                # a Compose service name
+#     image: ghcr.io/example/wiki:1.2.3
+#     hostname: wiki            # https://wiki.example.dev
+#     port: 3000                # where it listens inside the farm (default 8080)
+#     env: {WIKI_MODE: read}    # literal settings; credentials go in pass_env, by name
+#     pass_env: [WIKI_DB_PASSWORD]
+#     volumes: ["./wiki:/data"] # paths inside the farm directory only
+#     gitignore: [wiki/]
+#     # agent_tokens: true      # receive every agent's caller token (to call the agents)
+#     # approver_tokens: true   # and their approver tokens (to decide held calls)
+#     # identity: {team_env: WIKI_TEAM, audience_env: WIKI_AUD, origin_env: WIKI_ORIGIN}   # to check the Access JWT itself
 
 # public_key: keys/signing.pub  # require a signed attestation for every agent
 # require_ledger: true          # and that each attestation names its approved pipeline run (agent-factory attest --ledger)

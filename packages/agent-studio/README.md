@@ -20,7 +20,7 @@ agent-studio serve --farm farm/ --via local --local-user you@example.com --confi
 # open http://127.0.0.1:8090
 ```
 
-**In the farm, behind Access.** Add a `studio:` block to the farm file, then render, build the image and apply:
+**In the farm, behind Access.** Add a `studio:` block to the farm file, then render, build the image and apply. `studio:` is a shorthand for the generic `services:` entry that `agent-studio farm-service` prints ([ADR 0020](../../docs/adr/0020-module-structure.md) S6); either form works:
 
 ```yaml
 studio:
