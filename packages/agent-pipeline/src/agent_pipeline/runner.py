@@ -20,7 +20,7 @@ from typing import Callable
 
 import yaml
 
-from agent_spec.ledger import (
+from agent_spec import (
     LEDGER_FILE,
     Check,
     FileDigest,
@@ -33,7 +33,7 @@ from agent_spec.ledger import (
     refresh_staleness,
     start_revision,
 )
-from agent_spec.pipeline import Pipeline, PipelineError, check_pipeline, parse_pipeline
+from agent_spec import Pipeline, PipelineError, check_pipeline, parse_pipeline
 
 from . import approvals, behaviour, build, static
 from .approvals import ApprovalError
@@ -60,7 +60,7 @@ class UsageError(Exception):
 
 
 def _profile_access(ref: str) -> str | None:
-    from agent_testsuite.cli import profile_access
+    from agent_testsuite import profile_access
 
     return profile_access(ref)
 

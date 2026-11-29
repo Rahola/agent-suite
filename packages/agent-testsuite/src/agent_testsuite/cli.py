@@ -51,6 +51,7 @@ from .http_target import DEPLOYED, DeployedModel
 from .compare import to_json as compare_json
 from .compare import to_markdown as compare_markdown
 from .recording import RecordingModel
+from .gate import profile_access
 
 from .core import DOMAINS, run_suite
 from .report import to_json, to_markdown
@@ -132,17 +133,6 @@ def _validate(path: str) -> int:
         spec = _load(path)
         print(f"ok: {spec.metadata.name} ({spec.apiVersion}), {len(spec.tools)} tool grant(s)")
     return 0
-
-
-def profile_access(ref: str) -> str | None:
-    """The access (api, subscription, local) of a model reference's profile, or None when it cannot be told."""
-    try:
-        from agent_providers import load_profiles
-
-        profile = load_profiles().get(ref.split(":", 1)[0])
-    except Exception:  # no providers package, or a broken config: treat the model as possibly paid
-        return None
-    return profile.access if profile else None
 
 
 def _validate_pipeline(path: str, raw: dict) -> int:

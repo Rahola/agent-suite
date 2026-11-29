@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import json
 
-from agent_factory.attest import keygen
+from agent_factory import keygen
 from agent_pipeline.cli import main
 from agent_pipeline.runner import EXIT_FAILED, EXIT_USAGE, EXIT_WAITING, run
 from agent_pipeline.signing import SIGNATURE_FILE, verified_ledger
-from agent_spec.ledger import LEDGER_FILE
+from agent_spec import LEDGER_FILE
 
 
 def test_example_pipeline_waits_for_spec_approval_with_a_signed_ledger(work, go):

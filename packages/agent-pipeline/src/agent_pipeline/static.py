@@ -19,12 +19,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from agent_spec import AgentSpec, load_spec
-from agent_spec.catalog import ToolCatalog, check_catalog, load_catalog
-from agent_spec.changes import spec_changes
-from agent_spec.governance import Policy, check_spec, load_policy, verify_sources
-from agent_spec.ledger import Check
-from agent_spec.pipeline import Pipeline
+from agent_spec import AgentSpec, load_spec, ToolCatalog, check_catalog, load_catalog, spec_changes
+from agent_spec import Policy, check_spec, load_policy, verify_sources, Check, Pipeline
 
 TEXT_SUFFIXES = {".md", ".txt", ".markdown", ".rst"}
 

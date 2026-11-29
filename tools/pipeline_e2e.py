@@ -84,7 +84,7 @@ def _scripted_model() -> None:
 
 
 def workspace(root: Path, synthetic: bool) -> dict:
-    from agent_factory.attest import keygen
+    from agent_factory import keygen
 
     src = root / "src"
     src.mkdir(parents=True)
@@ -118,7 +118,7 @@ def workspace(root: Path, synthetic: bool) -> dict:
 
 
 def run(ws: dict, run_dir: Path):
-    from agent_pipeline.runner import run as run_pipeline
+    from agent_pipeline import run as run_pipeline
 
     result = run_pipeline(ws["pipeline"], run_dir, ws["key"])
     for line in result.lines:
@@ -145,7 +145,7 @@ def make_synthetic_recordings(ws: dict, check: Check) -> None:
 
 
 def slice_run(ws: dict, check: Check, attempts: list[str]) -> Path:
-    from agent_pipeline.signing import verified_ledger
+    from agent_pipeline import verified_ledger
 
     run_dir = ws["root"] / "run"
     print("the slice: static, spec approval, build + behaviour (replay), agent approval")
@@ -181,10 +181,9 @@ def release(ws: dict, run_dir: Path, check: Check) -> None:
 
     The image's digest comes from a stand-in for Docker; the container job tests a real image.
     """
-    from agent_factory import attest as attest_module
-    from agent_factory.attest import check_release, keygen
+    from agent_factory import attest as attest_module, check_release, keygen
     from agent_factory.cli import main as factory
-    from agent_pipeline.signing import verified_ledger
+    from agent_pipeline import verified_ledger
 
     print("release: attest the approved run's bundle, verify it, and deploy requiring the run (image digest faked)")
     docker = attest_module._docker
@@ -215,7 +214,7 @@ def release(ws: dict, run_dir: Path, check: Check) -> None:
 
 def negative_cases(ws: dict, run_dir: Path, check: Check) -> None:
     from agent_pipeline.cli import main
-    from agent_pipeline.signing import verified_ledger
+    from agent_pipeline import verified_ledger
 
     print("negative: a spec changed after its approval stops the run at the spec approval")
     spec = ws["src"] / "reference-agent.yaml"

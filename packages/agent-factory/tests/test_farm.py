@@ -7,7 +7,7 @@ import yaml
 
 from agent_factory import farm
 from agent_factory.cli import main
-from agent_runtime.server import AgentService, serve
+from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel
 
 ROOT = Path(__file__).resolve().parents[3]

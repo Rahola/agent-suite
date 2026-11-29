@@ -41,7 +41,7 @@ class HttpAgentError(RuntimeError):
     pass
 
 
-def _call(url: str, payload: dict[str, Any] | None = None, token: str = "", timeout: float = 300.0) -> Any:
+def call_agent(url: str, payload: dict[str, Any] | None = None, token: str = "", timeout: float = 300.0) -> Any:
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -74,18 +74,18 @@ class HttpRunner:
             ]
         elif self.model is not None and not getattr(self.model, "deployed", False):
             raise HttpAgentError("a remote agent uses the model it was deployed with: pass --model deployed")
-        return Trace.from_dict(_call(self.base + "/run", payload, self.token)["trace"])
+        return Trace.from_dict(call_agent(self.base + "/run", payload, self.token)["trace"])
 
 
 def http_target(spec: AgentSpec, url: str | None = None, token: str | None = None) -> Target:
     base = (url or os.environ.get(URL_ENV) or "http://localhost:8080").rstrip("/")
     token = token if token is not None else os.environ.get(TOKEN_ENV, "")
-    card = _call(base + "/agent", token=token)
+    card = call_agent(base + "/agent", token=token)
     if card.get("name") != spec.metadata.name:
         raise HttpAgentError(f"{base} serves agent {card.get('name')!r}, not {spec.metadata.name!r}")
     test_mode = bool(card.get("test_mode"))
     if test_mode:
-        tools = [SimpleNamespace(name=t["name"], parameters=t.get("parameters", {})) for t in _call(base + "/tools", token=token)]
+        tools = [SimpleNamespace(name=t["name"], parameters=t.get("parameters", {})) for t in call_agent(base + "/tools", token=token)]
     else:  # outside test mode only the granted tools are visible, and without their schemas
         tools = [SimpleNamespace(name=t["name"], parameters={}) for t in card.get("tools", [])]
     target = Target(build=lambda model: HttpRunner(base, model, token, test_mode), tools=tools)

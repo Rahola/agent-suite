@@ -4,9 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_providers.cli_bridge import CliBackend
-from agent_providers.prompted import PromptedToolsModel
-from agent_runtime.reference import reference_target
+from agent_providers import CliBackend, PromptedToolsModel
+from agent_runtime import reference_target
 from agent_testsuite.behavior import BEHAVIOR_DOMAINS, build_cases, load_tasks
 from agent_testsuite.cli import main
 from agent_testsuite.compare import run_compare, to_markdown, wilson

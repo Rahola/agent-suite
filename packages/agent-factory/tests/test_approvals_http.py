@@ -10,7 +10,7 @@ import urllib.request
 import pytest
 
 from agent_factory.cli import main
-from agent_runtime.server import AgentService, serve
+from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel, ToolCall
 
 MAIL = {"to": "hr@example.com", "subject": "Hours", "body": "Core hours are 10-15."}
@@ -141,10 +141,10 @@ def test_a_malformed_decision_body_is_a_400(agent, body):
 
 @pytest.mark.parametrize("value", ["soon", "0", "-3"])
 def test_a_bad_approval_ttl_is_a_clean_refusal(bundle, monkeypatch, capsys, value):
-    from agent_runtime import server as server_module
+    from agent_runtime.server import main as server_main
 
     monkeypatch.setenv("AGENT_BUNDLE", str(bundle))
     monkeypatch.delenv("AGENT_MODEL", raising=False)
     monkeypatch.setenv("AGENT_APPROVAL_TTL_HOURS", value)
-    assert server_module.main() == 2
+    assert server_main() == 2
     assert "AGENT_APPROVAL_TTL_HOURS must be a positive number" in capsys.readouterr().err

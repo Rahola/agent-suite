@@ -10,7 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from agent_spec.ledger import LedgerError
+from agent_spec import LedgerError
 
 from . import approvals
 from .approvals import ApprovalError

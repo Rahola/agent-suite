@@ -6,7 +6,7 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
-from agent_spec.ledger import STAGE_ORDER, Ledger, Revision
+from agent_spec import STAGE_ORDER, Ledger, Revision
 
 from .approvals import describe_pending
 from .runner import check_name

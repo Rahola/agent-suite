@@ -18,10 +18,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from agent_spec import check_catalog, check_spec, file_sha256, load_catalog, load_policy, load_spec, write_manifest
-from agent_testsuite import __version__ as suite_version
-from agent_testsuite import run_suite
-from agent_testsuite.behavior import load_tasks
-from agent_testsuite.report import to_json, to_markdown
+from agent_testsuite import __version__ as suite_version, run_suite, load_tasks, to_json, to_markdown
 
 DEFAULT_ADAPTER = "agent_runtime.adapter"
 
@@ -92,7 +89,7 @@ def behaviour_case_count(spec_path: str | Path, tasks_path: str | Path | None = 
 
     ``spec``: the already loaded spec of ``spec_path``, to avoid loading it twice.
     """
-    from agent_testsuite.behavior import BEHAVIOR_DOMAINS, build_cases
+    from agent_testsuite import BEHAVIOR_DOMAINS, build_cases
 
     if spec is None:
         try:
@@ -150,9 +147,9 @@ def build_bundle(
         provenance["policy_sha256"] = file_sha256(policy_path)
     report = run_suite(spec, target, None, policy, provenance)
     if model:  # behaviour domains on a real model: costs money, so only when asked for
-        from agent_testsuite.gate import RECORDINGS_FILE, BudgetExhausted as BehaviourBudgetExhausted
-        from agent_testsuite.gate import key_mismatches, load_replay_key, replay_key, run_behaviour, save_replay_key
-        from agent_testsuite.recording import ReplayMiss
+        from agent_testsuite import RECORDINGS_FILE, BudgetExhausted as BehaviourBudgetExhausted
+        from agent_testsuite import key_mismatches, load_replay_key, replay_key, run_behaviour, save_replay_key
+        from agent_testsuite import ReplayMiss
 
         if tasks_path:
             provenance["tasks_sha256"] = file_sha256(tasks_path)

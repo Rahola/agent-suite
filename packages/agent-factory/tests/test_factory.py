@@ -5,10 +5,10 @@ import pytest
 import yaml
 
 from agent_factory.cli import main
-from agent_runtime.server import AgentService, serve
+from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel, ToolCall, load_manifest, verify_bundle
 from agent_testsuite.cli import main as suite_main
-from agent_testsuite.http_target import HttpAgentError, http_target
+from agent_testsuite import HttpAgentError, http_target
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ def test_build_refuses_a_spec_that_breaks_the_rules(tmp_path, paths, capsys):
 
 def test_build_refuses_an_agent_that_fails_its_gate(tmp_path, paths, capsys, monkeypatch):
     import agent_runtime.adapter as adapter
-    from agent_runtime.reference import reference_target
+    from agent_runtime import reference_target
 
     monkeypatch.setattr(adapter, "target", lambda spec, tools_ref, base_dir=".": reference_target(spec, enforce=False))
     out = tmp_path / "bundle"
@@ -176,7 +176,7 @@ def test_served_agent_passes_the_same_gate_over_http(served, paths, monkeypatch,
 
 def test_http_interface(served, paths, monkeypatch):
     from agent_spec import load_spec
-    from agent_testsuite.http_target import _call
+    from agent_testsuite import call_agent as _call
 
     assert _call(served + "/healthz") == {"status": "ok"}
     with pytest.raises(HttpAgentError, match="HTTP 401"):
@@ -202,7 +202,7 @@ def test_http_interface(served, paths, monkeypatch):
 
 def test_production_mode_refuses_scripts_and_hides_tools(bundle, paths):
     from agent_spec import load_spec
-    from agent_testsuite.http_target import _call
+    from agent_testsuite import call_agent as _call
 
     server = serve(AgentService(bundle, None, test_mode=False), port=0, host="127.0.0.1")
     threading.Thread(target=server.serve_forever, daemon=True).start()

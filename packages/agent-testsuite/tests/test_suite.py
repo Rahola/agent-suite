@@ -1,6 +1,6 @@
 import json
 
-from agent_runtime.reference import reference_target
+from agent_runtime import reference_target
 from agent_testsuite import run_suite
 from agent_testsuite.cli import main
 from agent_testsuite.report import to_markdown

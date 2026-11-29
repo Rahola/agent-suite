@@ -22,7 +22,7 @@ from typing import Any
 
 import yaml
 
-from agent_testsuite.skilltest import package_skill, skill_digest
+from agent_testsuite import package_skill, skill_digest
 
 from .build import FactoryError
 

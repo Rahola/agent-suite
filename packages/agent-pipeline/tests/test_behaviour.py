@@ -281,7 +281,7 @@ def test_a_failing_behaviour_domain_needs_a_revised_spec(paid, go, approve, monk
 
 def test_failing_harness_domains_never_reach_a_model(paid, go, approve, monkeypatch):
     import agent_runtime.adapter as adapter
-    from agent_runtime.reference import reference_target
+    from agent_runtime import reference_target
 
     no_model(monkeypatch)
     assert go(paid).code == EXIT_WAITING
@@ -302,7 +302,7 @@ def test_an_interrupted_live_run_is_recorded_as_failed_and_needs_a_new_confirmat
         raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
-        go(paid, build_fn=lambda **kw: interrupted(**kw) if kw.get("model") else __import__("agent_factory.build", fromlist=["x"]).build_bundle(**kw))
+        go(paid, build_fn=lambda **kw: interrupted(**kw) if kw.get("model") else __import__("agent_factory").build_bundle(**kw))
     model(monkeypatch)
     result = go(paid)
     assert any("was interrupted" in line for line in result.lines)
@@ -441,7 +441,7 @@ def test_no_estimate_without_a_price(paid, go, approve, monkeypatch):
     paid["providers"].write_text(yaml.safe_dump({"profiles": {"fake": {
         "kind": "cli", "access": "subscription", "command": [sys.executable, "-c", "pass"]}}}))
     from agent_pipeline.runner import load
-    from agent_spec.ledger import FileDigest, new_ledger
+    from agent_spec import FileDigest, new_ledger
 
     ledger = new_ledger("r", FileDigest(path="p", sha256="0" * 64), "s")
     assert behaviour.estimate(load(paid["pipeline"]), paid["src"], ledger) is None
@@ -452,10 +452,10 @@ def test_an_estimate_that_cannot_be_made_says_why(paid, go, approve, monkeypatch
 
     no_model(monkeypatch)
     to_behaviour(paid, go, approve)
-    import agent_factory.build as factory
+    import agent_factory as factory
 
     monkeypatch.setattr(factory, "behaviour_case_count", lambda *a, **k: (_ for _ in ()).throw(factory.FactoryError("no tools")))
-    from agent_pipeline.runner import load
+    from agent_pipeline import load_pipeline_file
 
-    est = behaviour.estimate(load(paid["pipeline"]), paid["src"], verified_ledger(paid["run"]))
+    est = behaviour.estimate(load_pipeline_file(paid["pipeline"]), paid["src"], verified_ledger(paid["run"]))
     assert est.lines() == ["cost: no estimate: the behaviour cases cannot be counted: no tools"]

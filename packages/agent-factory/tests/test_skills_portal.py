@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from agent_factory import skills_portal as sp
-from agent_testsuite.skilltest import skill_digest
+from agent_testsuite import skill_digest
 from agent_factory.cli import main
 
 ROOT = Path(__file__).resolve().parents[3]

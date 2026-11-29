@@ -41,7 +41,7 @@ ModelFactory = Callable[[str, int, str | None], Any]  # (model ref, max output t
 
 def default_model(ref: str, max_output_tokens: int, providers: str | None):
     """The draft's model, with its output capped so the upper bound of the cost holds."""
-    from agent_providers.config import build, profile_of, split_ref
+    from agent_providers import build_model as build, profile_of, split_ref
 
     profile, model = profile_of(ref, config=providers)
     capped = profile.model_copy(update={"max_output_tokens": max_output_tokens,
@@ -50,7 +50,7 @@ def default_model(ref: str, max_output_tokens: int, providers: str | None):
 
 
 def price(ref: str, providers: str | None) -> tuple[float, float] | None:
-    from agent_testsuite.gate import model_price
+    from agent_testsuite import model_price
 
     return model_price(ref, providers)
 
@@ -310,7 +310,7 @@ def _agent_checks(ws: Workspace, name: str) -> list[tuple[str, bool, list[str]]]
     if spec.metadata.name != name:
         out.append(("name", False, [f"the spec is named {spec.metadata.name!r}, but the draft is {name!r}"]))
     try:
-        from agent_testsuite.behavior import TaskFile
+        from agent_testsuite import TaskFile
 
         tasks = TaskFile.model_validate(yaml.safe_load(ws.read("agent", name, "tasks.yaml") or "tasks: []") or {"tasks": []})
         out.append(("tasks", True, [f"{len(tasks.tasks)} task(s); they run only with a real model"]))

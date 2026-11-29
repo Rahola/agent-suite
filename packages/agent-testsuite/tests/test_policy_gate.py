@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from agent_runtime.reference import reference_target
+from agent_runtime import reference_target
 from agent_spec import AgentSpec, load_policy
 from agent_testsuite import run_suite
 from agent_testsuite.cli import main

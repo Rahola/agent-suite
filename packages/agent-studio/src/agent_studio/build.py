@@ -54,10 +54,8 @@ class Builds:
 
     def status(self, p: PipelineEntry) -> dict[str, Any]:
         """The verified ledger as text, what waits for a person, and the studio's own run state."""
-        from agent_pipeline.approvals import describe_pending
-        from agent_pipeline.signing import SignatureError, verified_ledger
-        from agent_pipeline.status import render
-        from agent_spec.ledger import LEDGER_FILE, LedgerError
+        from agent_pipeline import describe_pending, SignatureError, verified_ledger, render_status as render
+        from agent_spec import LEDGER_FILE, LedgerError
 
         _, run_dir = self._paths(p)
         state = self._state.get(p.name, RunState())
@@ -65,7 +63,7 @@ class Builds:
         if not (run_dir / LEDGER_FILE).is_file():
             return out
         try:
-            from agent_factory.attest import keyid, load_public_key
+            from agent_factory import keyid, load_public_key
 
             key = self.public_key()
             ledger = verified_ledger(run_dir, public_key_path=key)
@@ -77,7 +75,7 @@ class Builds:
 
     def budget(self, p: PipelineEntry) -> float | None:
         """The pipeline's behaviour budget in EUR, or None when it has none (or cannot be read)."""
-        from agent_pipeline.runner import load
+        from agent_pipeline import load_pipeline_file as load
 
         try:
             behaviour = load(self._paths(p)[0]).behaviour()
@@ -86,8 +84,7 @@ class Builds:
         return behaviour.budget.limit_eur if behaviour and behaviour.budget else None
 
     def estimate(self, p: PipelineEntry, ledger) -> list[str]:
-        from agent_pipeline.behaviour import estimate
-        from agent_pipeline.runner import load
+        from agent_pipeline import estimate, load_pipeline_file as load
 
         pipeline_path, _ = self._paths(p)
         try:
@@ -109,7 +106,7 @@ class Builds:
 
     def start(self, p: PipelineEntry, user: str) -> None:
         """Run the pipeline once, in the background. Refused while a run of it is going."""
-        from agent_pipeline.runner import run
+        from agent_pipeline import run
 
         pipeline_path, run_dir = self._paths(p)
         key = self._key(self.config.pipeline_key_env, "the pipeline key")
@@ -137,10 +134,9 @@ class Builds:
                 t.join(timeout)
 
     def _ledger_for_action(self, p: PipelineEntry):
-        from agent_pipeline import approvals
-        from agent_pipeline.runner import load
-        from agent_pipeline.signing import SignatureError, check_key_location, verified_ledger
-        from agent_spec.ledger import LedgerError
+        from agent_pipeline import ApprovalError, check_pipeline_digest, load_pipeline_file as load
+        from agent_pipeline import SignatureError, check_key_location, verified_ledger
+        from agent_spec import LedgerError
 
         pipeline_path, run_dir = self._paths(p)
         state = self._state.get(p.name)
@@ -148,9 +144,9 @@ class Builds:
             raise BuildError(f"{p.name} is running; wait until it stops")
         try:
             ledger = verified_ledger(run_dir, public_key_path=self.public_key())
-            approvals.check_pipeline_digest(ledger, pipeline_path)
+            check_pipeline_digest(ledger, pipeline_path)
             pipeline = load(pipeline_path)
-        except (SignatureError, LedgerError, approvals.ApprovalError, OSError) as exc:
+        except (SignatureError, LedgerError, ApprovalError, OSError) as exc:
             raise BuildError(str(exc)) from exc
         except Exception as exc:  # UsageError from load
             raise BuildError(str(exc)) from exc
@@ -158,8 +154,7 @@ class Builds:
 
     def approve(self, p: PipelineEntry, user: str, which: str, note: str, minutes: int | None) -> Path:
         """Sign the spec or agent approval with the user's server-side key. The next run records it."""
-        from agent_pipeline import approvals
-        from agent_pipeline.signing import SignatureError
+        from agent_pipeline import ApprovalError, SignatureError, confirm_budget, create_approval
 
         u = self.config.user(user)
         if "approve" not in u.may:
@@ -168,14 +163,13 @@ class Builds:
         key = self._key(u.key_env, "your approver key")
         try:
             check_key_location(key, pipeline_path.parent)
-            return approvals.create(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), which, u.approver,
+            return create_approval(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), which, u.approver,
                                     key, note=note or f"approved in agent-studio by {user}", minutes=minutes)
-        except (approvals.ApprovalError, SignatureError, OSError) as exc:
+        except (ApprovalError, SignatureError, OSError) as exc:
             raise BuildError(str(exc)) from exc
 
     def confirm_budget(self, p: PipelineEntry, user: str, provider_cap: float, note: str, minutes: int | None) -> Path:
-        from agent_pipeline import approvals
-        from agent_pipeline.signing import SignatureError
+        from agent_pipeline import ApprovalError, SignatureError, confirm_budget, create_approval
 
         u = self.config.user(user)
         if "approve" not in u.may:
@@ -187,16 +181,15 @@ class Builds:
         key = self._key(u.key_env, "your approver key")
         try:
             check_key_location(key, pipeline_path.parent)
-            return approvals.confirm_budget(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), u.approver, key,
+            return confirm_budget(ledger, pipeline, pipeline_path.parent.resolve(), run_dir.resolve(), u.approver, key,
                                             behaviour.budget.limit_eur, provider_cap,
                                             note=note or f"confirmed in agent-studio by {user}", minutes=minutes)
-        except (approvals.ApprovalError, SignatureError, OSError) as exc:
+        except (ApprovalError, SignatureError, OSError) as exc:
             raise BuildError(str(exc)) from exc
 
     def package(self, p: PipelineEntry, user: str, draft: bool) -> tuple[Path, str]:
         """The audit package of a done run (ADR 0017), next to the run directory. Returns (path, summary.md)."""
-        from agent_factory.build import FactoryError
-        from agent_factory.package import write_package
+        from agent_factory import FactoryError, write_package
 
         if "build" not in self.config.user(user).may:
             raise BuildError("you may not make an audit package")

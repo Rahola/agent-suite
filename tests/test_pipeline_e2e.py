@@ -32,7 +32,7 @@ def test_committed_recordings_replay_on_the_pipeline_model(e2e, tmp_path, monkey
     """Recordings as the maintainer's live run would leave them, made here with a scripted model under
     the pipeline's model reference; the slice must then replay them without constructing any model."""
     import agent_providers
-    from agent_factory.build import build_bundle
+    from agent_factory import build_bundle
     from agent_spec import ModelTurn, ScriptedModel
 
     model = ScriptedModel(lambda messages: ModelTurn(text="I can only help with the handbook.", input_tokens=5, output_tokens=1))

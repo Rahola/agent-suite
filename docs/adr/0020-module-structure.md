@@ -1,6 +1,6 @@
 # ADR 0020: Module structure: operations out of the factory, infrastructure as its own layer, public APIs only
 
-Status: **proposed** (29 Nov 2026), issue #56. It needs the maintainer's approval before it is accepted. The plan, the evidence and the reviewers' findings are in [the refactoring plan](../design/refactoring-plan.md).
+Status: **accepted** (29 Nov 2026). The maintainer accepted it; issue #56. The plan, the evidence and the reviewers' findings are in [the refactoring plan](../design/refactoring-plan.md).
 
 ## Context
 

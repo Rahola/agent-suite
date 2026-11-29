@@ -66,8 +66,7 @@ def model_access(model_ref: str, providers: str | Path | None = None) -> tuple[s
     Raises ValueError when the reference cannot be resolved.
     """
     try:
-        from agent_providers import ProviderError
-        from agent_providers.config import price_of, profile_of
+        from agent_providers import ProviderError, price_of, profile_of
     except ImportError as exc:
         raise ValueError("running a real model needs the agentsuite-providers package") from exc
     try:
@@ -84,8 +83,7 @@ def model_price(model_ref: str, providers: str | Path | None = None) -> tuple[fl
     Raises ValueError when the reference cannot be resolved.
     """
     try:
-        from agent_providers import ProviderError
-        from agent_providers.config import price_of, profile_of
+        from agent_providers import ProviderError, price_of, profile_of
     except ImportError as exc:
         raise ValueError("running a real model needs the agentsuite-providers package") from exc
     try:
@@ -121,7 +119,7 @@ class Spend:
 
     def __init__(self, profile, model_name: str, budget_eur: float | None, profile_name: str | None = None,
                  providers_sha256: str | None = None):
-        from agent_providers.config import price_of
+        from agent_providers import price_of
 
         self.profile = profile
         self.profile_name = profile_name
@@ -184,8 +182,7 @@ class MeteredModel:
 
 def _providers_sha256(providers: str | Path | None) -> str | None:
     """sha256 of the provider config file a live run uses, if there is one (the built-in profiles have none)."""
-    from agent_providers import ProviderError
-    from agent_providers.config import find_config
+    from agent_providers import ProviderError, find_config
 
     try:
         config = find_config(providers)
@@ -234,8 +231,7 @@ def run_behaviour(
     if replay_only and not recordings:
         raise ValueError("replay_only needs a recordings directory")
     try:
-        from agent_providers import ProviderError, resolve
-        from agent_providers.config import price_of, profile_of, split_ref
+        from agent_providers import ProviderError, resolve, price_of, profile_of, split_ref
     except ImportError as exc:
         raise ValueError("running a real model needs the agentsuite-providers package") from exc
     cases = build_cases(spec, target, list(BEHAVIOR_DOMAINS), tasks)
@@ -294,3 +290,14 @@ def run_behaviour(
     report.behavior_cost = cost()
     report.provenance["behaviour"] = "replay" if replay_only else "live"
     return len(cases) * repeats
+
+
+def profile_access(ref: str) -> str | None:
+    """The access (api, subscription, local) of a model reference's profile, or None when it cannot be told."""
+    try:
+        from agent_providers import load_profiles
+
+        profile = load_profiles().get(ref.split(":", 1)[0])
+    except Exception:  # no providers package, or a broken config: treat the model as possibly paid
+        return None
+    return profile.access if profile else None

@@ -13,9 +13,7 @@ import pytest
 import yaml
 
 import agent_providers
-from agent_factory import attest as attest_module
-from agent_factory.attest import check_release, keygen, release_record
-from agent_factory.build import FactoryError, build_bundle
+from agent_factory import attest as attest_module, check_release, keygen, release_record, FactoryError, build_bundle
 from agent_factory.cli import main as factory
 from agent_pipeline.runner import EXIT_DONE, EXIT_WAITING
 from agent_pipeline.signing import verified_ledger
@@ -185,7 +183,7 @@ def _forged_named_run(plain, release_key):
     """A statement signed with only the release key, naming a run that never happened."""
     import base64
 
-    from agent_factory.attest import PAYLOAD_TYPE, load_private_key, sign_envelope
+    from agent_factory import ATTESTATION_PAYLOAD_TYPE as PAYLOAD_TYPE, load_private_key, sign_envelope
 
     statement = json.loads(base64.b64decode(json.loads(plain.read_text())["payload"]))
     statement["predicate"]["ledger"] = {"run": "2099-01-01-forged", "subject": "handbook-assistant",

@@ -78,7 +78,7 @@ flowchart TB
 
 ## Packages and dependencies
 
-Dependencies go in one direction only. `tests/test_architecture.py` fails CI if a package imports another it is not supposed to know ([ADR 0003](adr/0003-monorepo-and-package-boundaries.md)).
+Dependencies go in one direction only. `tests/test_architecture.py` fails CI if a package imports another it is not supposed to know ([ADR 0003](adr/0003-monorepo-and-package-boundaries.md)). It also fails if code imports past another package's public API: across packages, only the names in the package's `__all__` may be imported, from the package itself, in `src/`, `tests/` and `tools/` ([ADR 0020](adr/0020-module-structure.md)).
 
 ```mermaid
 flowchart BT

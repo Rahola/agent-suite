@@ -7,10 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_factory import attest as attest_module
-from agent_factory.attest import keygen
+from agent_factory import attest as attest_module, keygen
 from agent_factory.cli import main as factory
-from agent_factory.package import verify_package
+from agent_factory import verify_package
 from agent_pipeline.runner import EXIT_DONE, EXIT_WAITING
 from agent_pipeline.signing import verified_ledger
 

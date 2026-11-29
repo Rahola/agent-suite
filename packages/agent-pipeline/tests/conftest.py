@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_factory.attest import keygen
+from agent_factory import keygen
 from agent_pipeline import static
 from agent_pipeline.runner import run
 from agent_pipeline.cli import main
