@@ -64,12 +64,13 @@ def test_imports_follow_allowed_direction(repo_root, package):
 # such as ``__version__``), from the package itself, never from one of its modules. It holds for
 # ``src/``, ``tests/`` and ``tools/``. The exceptions are listed here, each with its reason.
 
-ENTRY_POINTS = {  # importing ``main`` from these is using the command, as its console script does
+ENTRY_POINTS = {  # tests and tools only: importing ``main`` from these is using the command, as its console script does
     "agent_factory.cli", "agent_pipeline.cli", "agent_testsuite.cli", "agent_runtime.server",
 }
-TEST_SEAMS = {  # tests and tools only
+TEST_SEAMS = {  # tests and tools only; a module, however it is imported (``import a.b``, ``from a import b``, ``from a.b import x``)
     "agent_runtime.adapter": "the factory loads the runtime adapter by name (ADR 0010); tests load it the same way",
-    ("agent_factory", "attest"): "tests replace the Docker call in the attest module to get image digests without Docker",
+    "agent_factory.attest": "tests replace the Docker call in the attest module to get image digests without Docker; "
+                            "S4 gives it an exported injection point and removes this seam",
 }
 
 
@@ -98,24 +99,29 @@ def public_api_violations(source: str, owner: str, is_test: bool) -> list[str]:
                 if name.startswith("_") and not (name.startswith("__") and name.endswith("__")):
                     out.append(f"line {node.lineno}: private name {node.module}.{name}")
             if "." in node.module:
-                if node.module in ENTRY_POINTS and names == ["main"]:
+                if is_test and node.module in ENTRY_POINTS and names == ["main"]:
                     continue
                 if is_test and node.module in TEST_SEAMS:
                     continue
                 out.append(f"line {node.lineno}: from {node.module} import {', '.join(names)} (import from {top} instead)")
                 continue
-            exported = set(getattr(importlib.import_module(top), "__all__", []))
+            package = importlib.import_module(top)
+            exported = set(getattr(package, "__all__", []))
             for name in names:
-                if name in exported or (name.startswith("__") and name.endswith("__")):
+                if name.startswith("__") and name.endswith("__"):
+                    if not hasattr(package, name):
+                        out.append(f"line {node.lineno}: {top}.{name} does not exist")
                     continue
-                if is_test and (top, name) in TEST_SEAMS:
+                if name in exported:
+                    continue
+                if is_test and f"{top}.{name}" in TEST_SEAMS:
                     continue
                 out.append(f"line {node.lineno}: {top}.{name} is not in {top}.__all__")
     return out
 
 
 def _sources(root: Path):
-    for folder in ("packages", "tests", "tools"):
+    for folder in ("packages", "tests", "tools", "examples"):
         for path in sorted((root / folder).rglob("*.py")):
             if "__pycache__" in path.parts or ".venv" in path.parts:
                 continue
@@ -136,6 +142,8 @@ def test_packages_use_only_each_others_public_api(repo_root):
     ("from agent_testsuite import _call", "agent_factory", True, "private name"),
     ("from agent_factory import attest", "agent_studio", False, "not in agent_factory.__all__"),
     ("import agent_pipeline.runner", "tools", True, "import agent_pipeline.runner"),
+    ("from agent_factory.cli import main", "agent_studio", False, "import from agent_factory instead"),  # entry points: tests only
+    ("from agent_testsuite import __nothing__", "agent_factory", False, "does not exist"),
 ])
 def test_the_rule_catches_a_planted_deep_import(source, owner, is_test, expected):
     assert any(expected in p for p in public_api_violations(source, owner, is_test))
@@ -146,6 +154,7 @@ def test_the_rule_catches_a_planted_deep_import(source, owner, is_test, expected
     ("from agent_factory.cli import main", "agent_pipeline", True),
     ("from agent_testsuite import __version__", "agent_factory", False),
     ("from agent_factory import attest as attest_module", "agent_pipeline", True),  # a listed test seam
+    ("import agent_factory.attest", "tools", True),  # the same seam, imported the other way
     ("from agent_pipeline.runner import run", "agent_pipeline", False),  # inside its own package
 ])
 def test_the_rule_allows_public_names_entry_points_and_listed_seams(source, owner, is_test):
