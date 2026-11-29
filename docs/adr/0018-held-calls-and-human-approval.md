@@ -18,7 +18,7 @@ A synchronous approver does not fit an HTTP agent. The run would wait, with the 
    - the trace records the call as `denied`, reason `approval_pending`, with the request's `approval_id`;
    - the model is told the call has not run, and that it should say so to the user and not reach the same result another way.
 2. **The request is bound to the call.** Its digest is the sha256 of the canonical JSON of the tool and its arguments.
-   - The approver's tool sends the digest it showed. A decision with another digest is refused.
+   - Approving requires the digest of the call the approver was shown; the runtime refuses an approval without it, or with another digest. Denying needs no digest.
    - A stored request whose contents no longer match the digest that the audit log recorded at request time is refused.
 3. **On approval the runtime executes that exact call, once.**
    - Before it runs, the grant is checked again as it stands, with an approver that accepts only this digest. A constraint still applies, and a grant removed since the request makes the approval `failed`.

@@ -6,3 +6,4 @@
 -e packages/agent-factory[sign]
 -e packages/agent-pipeline
 pytest>=8
+-e packages/agent-studio

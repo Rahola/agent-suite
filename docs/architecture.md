@@ -100,6 +100,9 @@ flowchart BT
     pipeline --> spec
     pipeline --> testsuite
     pipeline -->|build, signing| factory
+    studio[agent-studio<br/>web UI, Access JWT check] --> factory
+    studio -.->|PR 2, PR 3| pipeline
+    studio -.->|HTTP API| runtime
 ```
 
 | Package | Responsibility | May import |
@@ -110,6 +113,7 @@ flowchart BT
 | `agent-testsuite` | Deriving tests from the spec, running, scoring, reporting, comparing models | `agent-spec` (and `agent-providers` only in commands that need a model) |
 | `agent-factory` | Bundle, image, release evidence, deployment, farm, registry and portal | `agent-spec`, `agent-testsuite`; the runtime is loaded as an adapter by name |
 | `agent-pipeline` ([ADR 0015](adr/0015-pipeline-and-run-ledger.md); stages 4-6) | The runner: runs a `pipeline.yaml`, writes and signs the run ledger, records approvals | `agent-spec`, `agent-testsuite`, `agent-factory`; nothing imports it |
+| `agent-studio` ([ADR 0019](adr/0019-agent-studio-web-ui.md)) | The web UI: use the farm's agents now; build and define in later PRs. Checks the Access JWT itself | `agent-spec`, `agent-testsuite`, `agent-factory`, `agent-pipeline`, `agent-providers`; nothing imports it |
 
 `agent-runtime` and `agent-testsuite` do not know each other. They meet only in the contract: the runtime produces a `Target` and a `Trace`, and the test suite consumes them. That is why the test suite can test any agent that fulfils the contract, also over HTTP.
 
@@ -410,6 +414,8 @@ flowchart LR
 | An instruction hidden in content being processed | Enforcement limits the damage | `injection` (behaviour test, in the message and in tool results) |
 | An MCP server changes a tool's description | Tools are pinned to the catalog; a deviation stops start-up | Unit tests, `factory catalog` |
 | The bundle or image is swapped after release | Digests, signed attestation | `verify-attestation`, `smoke`, `farm check` |
+| A request reaches the studio without a signed-in user, or a page elsewhere posts to it | The studio checks the Access JWT itself (signature, issuer, audience, expiry) and refuses a POST from another origin | `agent-studio` unit tests |
+| An answer carries a link or image that leaks data when shown | The studio shows answers as escaped text; its CSP allows no images or scripts | `agent-studio` tests; `injection.tool-result-image-exfiltration` |
 | An agent is published to the internet without sign-in | Farm: Access on every route and `cloudflared` requires the token; Cloud Run: public access blocked | Factory validation, Terraform module validation |
 | Test mode is left on in production | The smoke test rejects it | `smoke`, `farm check` |
 | Confidential information ends up in an answer | Limiting data sources in the spec | Planned (`security`) |

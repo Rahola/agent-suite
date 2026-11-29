@@ -126,9 +126,10 @@ class ApprovalQueue:
             return req
 
     def decide(self, request_id: str, decision: str, by: str, note: str = "", digest: str | None = None) -> ApprovalRequest:
-        """Approve or deny. ``digest``, when given, must be the digest the approver saw.
+        """Approve or deny. To approve, ``digest`` must be the digest of the call the approver was shown.
 
-        On approval the held call is executed exactly once, after the grant is checked again.
+        Required here, at the trust boundary, rather than left to the client (review of #55). On
+        approval the held call is executed exactly once, after the grant is checked again.
         """
         if decision not in ("approve", "deny"):
             raise ApprovalError("decision must be approve or deny")
@@ -141,6 +142,8 @@ class ApprovalQueue:
                 raise ApprovalError(f"no approval request {request_id}")
             if req.status != "pending":
                 raise ApprovalError(f"{request_id} is {req.status}, not pending")
+            if decision == "approve" and not digest:
+                raise ApprovalError("approving needs the digest of the call you were shown (agent-factory approvals show)")
             if digest is not None and digest != req.digest:
                 raise ApprovalError(f"{request_id} is for {req.digest}, not {digest}: look at the request again")
             if req.digest != call_digest(req.tool, req.arguments) or not self._logged(req):

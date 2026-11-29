@@ -44,6 +44,7 @@ IMAGES = {  # pinned; override under images: in the farm file
     "portal": "caddy:2.11.9-alpine",
     "ollama": "ollama/ollama:0.40.16",
     "runtime": "agentsuite-runtime:0.1.0",  # runs the tool servers; built by `agent-factory runtime-dockerfile`
+    "studio": "agentsuite-studio:0.1.0",  # the web UI (ADR 0019); built by `agent-studio dockerfile`
 }
 TOOL_PORT = 8765
 ENV_NAME = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -97,7 +98,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     problems: list[str] = []
 
     known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "require_ledger", "ledger_key",
-             "skills", "tool_servers", "agents"}
+             "skills", "tool_servers", "agents", "studio"}
     problems += [f"unknown setting {key!r}" for key in raw if key not in known]
     name, domain = str(raw.get("name", "")), str(raw.get("domain", "")).lower()
     if not NAME.match(name):
@@ -137,6 +138,17 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         problems.append("require_ledger needs public_key: only a signed attestation can name the approved run")
     ledger_key = _path(base, _typed(raw, "ledger_key", str, None, problems))  # with an agent's `ledger:`, re-check the run
     skills = _skills(raw, base, problems)
+    studio = None
+    if "studio" in raw:  # the web UI behind its own Access application (ADR 0019)
+        studio = {"hostname": "studio", **_typed(raw, "studio", dict, {}, problems)}
+        problems += [f"studio: unknown setting {key!r}" for key in studio if key not in ("hostname", "pass_env")]
+        studio_env = studio.get("pass_env", [])
+        if not isinstance(studio_env, list) or not all(isinstance(n, str) and ENV_NAME.match(n) for n in studio_env):
+            problems.append("studio.pass_env must list environment variable NAMES (keys' paths, the drafting model's API key)")
+        if not LABEL.match(str(studio["hostname"])):
+            problems.append(f"studio.hostname {studio['hostname']!r} must be a single DNS label")
+        elif studio["hostname"] == portal["hostname"]:
+            problems.append(f"studio.hostname {studio['hostname']!r} is already used by the portal")
     tool_servers = _tool_servers(raw, base, problems)
 
     agents = _typed(raw, "agents", list, [], problems)
@@ -149,6 +161,8 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     deployments: list[Deployment] = []
     agent_tools: dict[str, dict[str, str]] = {}
     hostnames, ports = {portal["hostname"]: "the portal"}, set()
+    if studio:
+        hostnames[studio["hostname"]] = "the studio"
     for i, a in enumerate(agents):
         where = f"agents[{i}]"
         unknown = [k for k in a if k not in {"bundle", "hostname", "model", "image", "pass_env", "port", "attestation",
@@ -210,7 +224,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         raise FactoryError(f"{path}: the farm is not valid", problems)
     farm = {"format": FORMAT, "name": name, "domain": domain, "cloudflare": {**cf, "allow": list(allow)},
             "portal": portal, "ollama": ollama, "images": images, "signed": public_key is not None, "skills": skills,
-            "tool_servers": tool_servers, "agent_tools": agent_tools}
+            "tool_servers": tool_servers, "agent_tools": agent_tools, "studio": studio}
     return farm, deployments
 
 
@@ -265,11 +279,26 @@ def compose(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str, An
         "command": ["caddy", "file-server", "--root", "/srv", "--listen", ":8080"],
         "volumes": ["./portal:/srv:ro"],
     }
+    if farm.get("studio"):  # reads the rendered farm, calls the agents inside this network; no ports (ADR 0019)
+        env = {"STUDIO_ACCESS_TEAM": farm["cloudflare"]["team_name"],
+               "STUDIO_ACCESS_AUD": "${STUDIO_ACCESS_AUD:?set STUDIO_ACCESS_AUD in .env (terraform -chdir=cloudflare output -raw studio_aud)}",
+               "STUDIO_ORIGIN": f"https://{farm['studio']['hostname']}.{farm['domain']}"}
+        env.update({d.platform["token_env"]: f"${{{d.platform['token_env']}:?set {d.platform['token_env']} in .env}}" for d in deployments})
+        # Approver tokens let the studio decide held calls for users with the `calls` right (ADR 0019 decision 5).
+        env.update({approver_env(d.name): f"${{{approver_env(d.name)}:?set {approver_env(d.name)} in .env}}"
+                    for d in deployments if needs_approver(d)})
+        env.update({n: f"${{{n}:?set {n} in .env}}" for n in farm["studio"].get("pass_env", [])})
+        services["studio"] = {
+            "image": farm["images"]["studio"], "user": "10001:10001", **LOCKED, "tmpfs": ["/tmp"],
+            # ./studio holds studio.yaml, the pipelines, their runs, the workspace and the keys (owned by uid 10001)
+            "volumes": ["./farm.json:/farm/farm.json:ro", "./registry:/farm/registry:ro", "./studio:/studio"],
+            "environment": env, "mem_limit": "256m", "cpus": 0.5, "depends_on": [d.name for d in deployments],
+        }
     services["cloudflared"] = {
         "image": farm["images"]["cloudflared"], **LOCKED,
         "command": ["tunnel", "--no-autoupdate", "run"],
         "environment": {"TUNNEL_TOKEN": "${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env (terraform -chdir=cloudflare output -raw tunnel_token)}"},
-        "depends_on": ["portal", *(d.name for d in deployments)],
+        "depends_on": ["portal", *(["studio"] if farm.get("studio") else []), *(d.name for d in deployments)],
     }
     project: dict[str, Any] = {"name": farm["name"], "services": services}
     ollama = farm["ollama"]
@@ -288,6 +317,8 @@ def compose(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str, An
 def _terraform(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str, str]:
     cf = farm["cloudflare"]
     routes = {farm["portal"]["hostname"]: "http://portal:8080"}
+    if farm.get("studio"):
+        routes[farm["studio"]["hostname"]] = "http://studio:8080"
     routes.update({d.platform["hostname"].split(".", 1)[0]: f"http://{d.name}:8080" for d in deployments})
     args = {
         "account_id": cf["account_id"], "zone_id": cf["zone_id"], "domain": farm["domain"],
@@ -329,7 +360,12 @@ output "tunnel_token" {{
 output "urls" {{
   value = module.tunnel.urls
 }}
-"""
+""" + (f"""
+output "studio_aud" {{
+  description = "The studio's Access audience tag: STUDIO_ACCESS_AUD in ../.env (ADR 0019)"
+  value       = module.tunnel.aud_tags[{hcl(farm["studio"]["hostname"])}]
+}}
+""" if farm.get("studio") else "")
     files = {"cloudflare/main.tf": main, "cloudflare/.gitignore": ".terraform/\n*.tfstate\n*.tfstate.*\n"}
     module = resources.files("agent_factory").joinpath("terraform/cloudflare-tunnel")
     for item in module.iterdir():
@@ -385,10 +421,14 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
         env += [f"# Credential used by: {', '.join(d.name for d in deployments if name in d.pass_env)}", f"{name}="]
     for name in dict.fromkeys(n for s in farm["tool_servers"] for n in s["pass_env"]):
         env += [f"# Credential used by tool server(s): {', '.join(s['name'] for s in farm['tool_servers'] if name in s['pass_env'])}", f"{name}="]
+    if farm.get("studio"):
+        env += ["# The studio's Access audience tag, from: terraform -chdir=cloudflare output -raw studio_aud", "STUDIO_ACCESS_AUD="]
+        env += [f"# For the studio (studio.pass_env): a key's path inside the studio, e.g. /studio/keys/..., or an API key",
+                *(f"{n}=" for n in farm["studio"].get("pass_env", []) if n not in {x for d in deployments for x in d.pass_env})]
     files[".env.example"] = "\n".join(env) + "\n"
     for s in farm["tool_servers"]:
         files[f"tools/{s['name']}.py"] = Path(s["script"]).read_text(encoding="utf-8")
-    files[".gitignore"] = ".env\nregistry/\nportal/\napprovals/\n"
+    files[".gitignore"] = ".env\nregistry/\nportal/\napprovals/\n" + ("studio/keys/\nstudio/runs/\n" if farm.get("studio") else "")
     for d in deployments:
         files[f"agents/{d.name}/deployment.json"] = json.dumps(asdict(d), indent=2, ensure_ascii=False) + "\n"
     files.update(_terraform(farm, deployments))

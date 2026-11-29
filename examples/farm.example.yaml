@@ -25,6 +25,9 @@ portal:
 # ollama:
 #   url: http://host.docker.internal:11434   # or use Ollama already running on the host
 
+# studio:                       # the web UI (agent-studio, ADR 0019): https://studio.example.dev, its own Access application
+#   hostname: studio            # build its image: docker build -t agentsuite-studio:0.1.0 -f <(agent-studio dockerfile) .
+
 # public_key: keys/signing.pub  # require a signed attestation for every agent
 # require_ledger: true          # and that each attestation names its approved pipeline run (agent-factory attest --ledger)
 
