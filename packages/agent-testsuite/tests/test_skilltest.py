@@ -65,6 +65,9 @@ def test_passing_skill(collection):
     # without the skill the task fails every time: the skill adds 100 points and the case discriminates
     assert doc["baseline"] == {"runs": 2, "passed_runs": 0, "errors": 0} and doc["uplift"] == 1.0
     assert doc["non_discriminating"] == []
+    from agent_spec import SkillResult
+
+    SkillResult.model_validate(doc)  # the contract the skill catalog reads (agent_spec.records)
 
 
 def test_a_task_the_bare_model_passes_does_not_discriminate(collection):

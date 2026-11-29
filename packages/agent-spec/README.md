@@ -381,6 +381,18 @@ Files that more than one package reads have their contract here, once ([ADR 0020
 
 **The rendered farm** (`farm.json`) is checked by `read_farm`, which refuses any other format. Its schema is [`farm.schema.json`](farm.schema.json).
 
+**The other records** that one package writes and another reads are models in `agent_spec.records`, each with a committed schema. Each writer's tests check that what it writes is valid:
+
+| Model | File | Written by | Schema |
+|---|---|---|---|
+| `ApprovalRecord` | the statement an approver signs | agent-pipeline | [`approval.schema.json`](approval.schema.json) |
+| `BudgetRecord` | the statement confirming a budget | agent-pipeline | [`budget-confirmation.schema.json`](budget-confirmation.schema.json) |
+| `RegistryEntry` | `registry/agents/<name>@<target>.json` | agent-ops | [`registry-entry.schema.json`](registry-entry.schema.json) |
+| `AuditPackageManifest` | `package.json` of an audit package | agent-factory | [`audit-package.schema.json`](audit-package.schema.json) |
+| `SkillResult` | `<results>/<collection>/<skill>.json` | agent-testsuite | [`skill-result.schema.json`](skill-result.schema.json) |
+
+The models name the fields that readers rely on and allow others, so adding a field needs no new format. A field that changes meaning does.
+
 **Token variables.** `token_env(agent)` and `approver_env(agent)` name the farm's `.env` variables for an agent's tokens. Inside its container, an agent reads `AGENT_TOKEN` and `AGENT_APPROVER_TOKEN`.
 
 **Routes.** `Route` is what a farm asks an edge to publish: a DNS label, the service inside the farm, and whether sign-in is required.
@@ -388,6 +400,9 @@ Files that more than one package reads have their contract here, once ([ADR 0020
 ```bash
 agent-suite schema --kind farm > packages/agent-spec/farm.schema.json
 agent-suite schema --kind deployment > packages/agent-spec/deployment.schema.json
+for kind in approval budget-confirmation registry-entry audit-package skill-result; do
+  agent-suite schema --kind $kind > packages/agent-spec/$kind.schema.json
+done
 ```
 
 ## Design principles

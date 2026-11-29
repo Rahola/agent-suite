@@ -15,19 +15,6 @@ from .deploy import FARM as FARM_TARGET, LOCAL as LOCAL_TARGETS, describe_deploy
 from .targets.cloudrun import hcl, terraform_module  # noqa: E402
 from .targets.compose import HEALTHCHECK as COMPOSE_HEALTHCHECK, LOCKED as COMPOSE_LOCKED  # noqa: E402
 
-
-def __getattr__(name: str):
-    """``registry_entries`` moved to agent-ops (ADR 0020, S5a); re-exported here until the CLI moves (S5d).
-
-    Imported on first use, not at import time: agent-ops imports the factory, so an eager import would be a cycle.
-    """
-    if name == "registry_entries":
-        from agent_ops import registry_entries
-
-        return registry_entries
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
 __all__ = [
     "ATTESTATION_PAYLOAD_TYPE",
     "BudgetExhausted",
@@ -51,7 +38,6 @@ __all__ = [
     "keyid",
     "load_private_key",
     "load_public_key",
-    "registry_entries",
     "release_record",
     "sign_envelope",
     "smoke",

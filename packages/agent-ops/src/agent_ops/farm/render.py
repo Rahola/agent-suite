@@ -13,7 +13,7 @@ from ..registry import add as registry_add
 from .check import _write_portal
 from .compose import NOTE, compose
 from .config import load
-from .edge import CLOUDFLARE, farm_routes, render_edge
+from .edge import CLOUDFLARE, check_routes, farm_routes, render_edge
 from .systemd import _systemd
 
 
@@ -23,6 +23,7 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
     out = Path(out).resolve()
     files: dict[str, str] = {}
     edge, routes = CLOUDFLARE, farm_routes(farm, deployments)
+    check_routes(routes)  # before any edge method runs: compose_services and env_example rely on it too
     files["compose.yaml"] = NOTE.format(name=farm["name"]) + json.dumps(compose(farm, deployments, edge), indent=2) + "\n"
     env = ["# Copy to .env, chmod 600, and fill in. Do not commit .env.", *edge.env_example(farm, routes)]
     for d in deployments:
@@ -35,14 +36,18 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
         env += [f"# Credential used by: {', '.join(d.name for d in deployments if name in d.pass_env)}", f"{name}="]
     for name in dict.fromkeys(n for s in farm["tool_servers"] for n in s["pass_env"]):
         env += [f"# Credential used by tool server(s): {', '.join(s['name'] for s in farm['tool_servers'] if name in s['pass_env'])}", f"{name}="]
-    if farm.get("studio"):
-        env += ["# The studio's Access audience tag, from: terraform -chdir=cloudflare output -raw studio_aud", "STUDIO_ACCESS_AUD="]
-        env += ["# For the studio (studio.pass_env): a key's path inside the studio, e.g. /studio/keys/..., or an API key",
-                *(f"{n}=" for n in farm["studio"].get("pass_env", []) if n not in {x for d in deployments for x in d.pass_env})]
+    known = {x for d in deployments for x in d.pass_env}
+    for extra in farm.get("services", []):
+        if extra["identity"]:
+            env += edge.identity_env_example(farm, extra)
+        names = [n for n in extra["pass_env"] if n not in known]
+        if names:
+            env += [f"# For the {extra['name']} service (pass_env): a key's path inside it, or an API key", *(f"{n}=" for n in names)]
+        known |= set(names)
     files[".env.example"] = "\n".join(env) + "\n"
     for s in farm["tool_servers"]:
         files[f"tools/{s['name']}.py"] = Path(s["script"]).read_text(encoding="utf-8")
-    files[".gitignore"] = ".env\nregistry/\nportal/\napprovals/\n" + ("studio/keys/\nstudio/runs/\n" if farm.get("studio") else "")
+    files[".gitignore"] = ".env\nregistry/\nportal/\napprovals/\n" + "".join(f"{g}\n" for s in farm.get("services", []) for g in s["gitignore"])
     for d in deployments:
         files[f"agents/{d.name}/deployment.json"] = json.dumps(asdict(d), indent=2, ensure_ascii=False) + "\n"
     files.update(render_edge(edge, farm, routes))

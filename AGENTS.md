@@ -4,7 +4,7 @@ This file is the entry point for AI coding agents, whichever tool runs them. Hum
 
 ## What this is
 
-A monorepo for describing, testing, building and deploying AI agents: Agent Spec, organisation Policy, tool catalog, test suite, model providers, runtime and factory. Package boundaries are one-way and enforced by `tests/test_architecture.py`; read [docs/architecture.md](docs/architecture.md) before moving code between packages.
+A monorepo for describing, testing, building, deploying and operating AI agents: Agent Spec, organisation Policy, tool catalog, test suite, model providers, runtime, factory, pipeline, operations (`agent-ops`: farm, registry, portal, approvals) and the studio UI; reusable Terraform modules are in `infra/terraform/`. Package boundaries are one-way and enforced by `tests/test_architecture.py`; read [docs/architecture.md](docs/architecture.md) before moving code between packages.
 
 Across packages, import only the names a package exports in its `__all__`, from the package itself (`from agent_factory import build_bundle`, not `from agent_factory.build import ...`). This holds in `src/`, `tests/` and `tools/`; the few exceptions are listed with their reasons in `tests/test_architecture.py` ([ADR 0020](docs/adr/0020-module-structure.md)).
 
@@ -18,7 +18,7 @@ python3 -m venv .venv
 
 Run `pytest` before proposing a change. Documentation, code, identifiers and tool output are in English; some example inputs under `examples/` are deliberately in Finnish. Diagrams are Mermaid in the Markdown files; update them in the same change as the code they describe.
 
-## Skills: step-by-step procedures for two design tasks
+## Skills: step-by-step procedures
 
 The skills are plain Markdown written for any agent. Each is one self-contained `SKILL.md` under `skills/<category>/<id>/`, listed in [skills/registry.yaml](skills/registry.yaml). Nothing in the procedures depends on a particular tool or model.
 
@@ -26,6 +26,7 @@ The skills are plain Markdown written for any agent. Each is one self-contained 
 |---|---|
 | Turn governance documents (AI policy, security standard, privacy guidelines) into an organisation Policy file | [skills/governance/policy-from-governance/SKILL.md](skills/governance/policy-from-governance/SKILL.md) |
 | Design an agent from a stated need and write its Agent Spec, acceptance tasks and design notes; or revise a spec after findings | [skills/design/agent-spec-from-need/SKILL.md](skills/design/agent-spec-from-need/SKILL.md) |
+| Install, upgrade or remove agent-suite on a local server with `install/install.sh` | [skills/operations/local-server-install/SKILL.md](skills/operations/local-server-install/SKILL.md) |
 
 How each agent gets them:
 

@@ -1,0 +1,152 @@
+{
+  "$defs": {
+    "RegistryStatus": {
+      "additionalProperties": true,
+      "properties": {
+        "state": {
+          "enum": [
+            "unverified",
+            "verified",
+            "failed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "checked": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked"
+        },
+        "problems": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Problems",
+          "type": "array"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "title": "RegistryStatus",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "One deployed agent, from its deployment record, with the last check against the running service.",
+  "properties": {
+    "format": {
+      "const": "agent-suite/registry-entry-v0.1",
+      "title": "Format",
+      "type": "string"
+    },
+    "name": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "target": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Target",
+      "type": "string"
+    },
+    "url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Url"
+    },
+    "image": {
+      "title": "Image",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "bundle_digest": {
+      "title": "Bundle Digest",
+      "type": "string"
+    },
+    "spec_sha256": {
+      "title": "Spec Sha256",
+      "type": "string"
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Policy"
+    },
+    "require_token": {
+      "default": true,
+      "title": "Require Token",
+      "type": "boolean"
+    },
+    "card": {
+      "additionalProperties": true,
+      "default": {},
+      "title": "Card",
+      "type": "object"
+    },
+    "attestation": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Attestation"
+    },
+    "registered": {
+      "title": "Registered",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/RegistryStatus"
+    }
+  },
+  "required": [
+    "format",
+    "name",
+    "version",
+    "target",
+    "image",
+    "model",
+    "bundle_digest",
+    "spec_sha256",
+    "registered",
+    "status"
+  ],
+  "title": "RegistryEntry",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

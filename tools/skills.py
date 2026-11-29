@@ -192,7 +192,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "print":
             sys.stdout.write((ROOT / find(args.skill)["path"] / "SKILL.md").read_text(encoding="utf-8"))
             return 0
-        ids = [e["id"] for e in load_registry()] if args.all else args.skills
+        ids = args.skills
+        if args.all:  # every skill verified with this agent; the others only with --unverified, and said so
+            ids = [e["id"] for e in load_registry() if args.unverified or args.agent in e.get("agents", [])]
+            for e in load_registry():
+                if e["id"] not in ids:
+                    print(f"skipped {e['id']}: not verified with {args.agent} yet (--unverified to include it)", file=sys.stderr)
         if not ids:
             raise SkillError("name the skills to install, or use --all")
         if args.agent == "cursor":

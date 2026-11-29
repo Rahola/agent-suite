@@ -157,7 +157,7 @@ class Builds:
     def approve(self, p: PipelineEntry, user: str, which: str, note: str, minutes: int | None) -> Path:
         """Sign the spec or agent approval with the user's server-side key. The next run records it."""
         from agent_factory import LedgerSignatureError as SignatureError
-        from agent_pipeline import ApprovalError, confirm_budget, create_approval
+        from agent_pipeline import ApprovalError, create_approval
 
         u = self.config.user(user)
         if "approve" not in u.may:
@@ -173,7 +173,7 @@ class Builds:
 
     def confirm_budget(self, p: PipelineEntry, user: str, provider_cap: float, note: str, minutes: int | None) -> Path:
         from agent_factory import LedgerSignatureError as SignatureError
-        from agent_pipeline import ApprovalError, confirm_budget, create_approval
+        from agent_pipeline import ApprovalError, confirm_budget
 
         u = self.config.user(user)
         if "approve" not in u.may:

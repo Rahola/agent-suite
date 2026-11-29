@@ -1,4 +1,4 @@
-"""ADR 0018: a running agent's approval endpoints, and `agent-factory approvals`."""
+"""ADR 0018: a running agent's approval endpoints, and `agent-ops approvals`."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ import urllib.request
 
 import pytest
 
-from agent_factory.cli import main
+from agent_factory.cli import main as factory
+from agent_ops.cli import main
 from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel, ToolCall
 
@@ -19,7 +20,7 @@ MAIL = {"to": "hr@example.com", "subject": "Hours", "body": "Core hours are 10-1
 @pytest.fixture
 def bundle(tmp_path, repo_root, capsys):
     out = tmp_path / "bundle"
-    assert main(["build", str(repo_root / "examples" / "reference-agent.yaml"), "--out", str(out),
+    assert factory(["build", str(repo_root / "examples" / "reference-agent.yaml"), "--out", str(out),
                  "--policy", str(repo_root / "examples" / "org-policy.yaml")]) == 0
     capsys.readouterr()
     return out

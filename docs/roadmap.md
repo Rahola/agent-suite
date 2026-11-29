@@ -113,9 +113,9 @@ Plan: [factory/README.md](../factory/README.md).
 
 ## Stage 4: management and multi-agent work
 
-- [x] Agent registry and static portal (`agent-factory registry`)
+- [x] Agent registry and static portal (`agent-ops registry`)
 - [ ] A gateway in front of the agents with off-the-shelf technology, and a router agent ([idea](ideas/agent-portal.md))
-- [x] Local agent farm behind Cloudflare Tunnel and Access (`agent-factory farm`, [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md))
+- [x] Local agent farm behind Cloudflare Tunnel and Access (`agent-ops farm`, [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md))
 - [x] Scheduled registry check in the farm (`farm check` + systemd timer)
 - [ ] Alert on a failed check
 - [ ] Agent calls agent: an orchestrator whose tools are the farm's other agents

@@ -106,7 +106,7 @@ flowchart BT
     ops --> spec
     ops -->|skill digests| testsuite
     ops -->|smoke test, deployment record| factory
-    factory -.->|until S5d: the CLI,<br/>inside functions only| ops
+    factory -.->|old command names until 0.3,<br/>inside one function| ops
     studio[agent-studio<br/>web UI, Access JWT check] --> factory
     studio -->|registry| ops
     studio -.->|PR 2, PR 3| pipeline
@@ -119,7 +119,7 @@ flowchart BT
 | `agent-runtime` | The reference agent: loop, enforcement, tools (including MCP), HTTP server | `agent-spec`, `agent-providers` |
 | `agent-providers` | Model adapters: the Claude API, OpenAI-compatible APIs (OpenAI, Mistral, Ollama), the subscription command-line bridge | `agent-spec` |
 | `agent-testsuite` | Deriving tests from the spec, running, scoring, reporting, comparing models | `agent-spec` (and `agent-providers` only in commands that need a model) |
-| `agent-factory` | Bundle, image, release evidence, audit package, deployment targets Compose and Cloud Run | `agent-spec`, `agent-testsuite`; the runtime is loaded as an adapter by name. Until S5d of [ADR 0020](adr/0020-module-structure.md), also `agent-ops`, inside functions only |
+| `agent-factory` | Bundle, image, release evidence, audit package, deployment targets Compose and Cloud Run | `agent-spec`, `agent-testsuite`; the runtime is loaded as an adapter by name. Its old `farm`, `registry`, `skills` and `approvals` command names hand over to `agent-ops` until 0.3 ([ADR 0020](adr/0020-module-structure.md)) |
 | `agent-ops` ([ADR 0020](adr/0020-module-structure.md)) | Operating deployed agents: the registry and its portal, the skill catalog page, the approvals client. The farm, with its edge interface and the Cloudflare edge (S5c) | `agent-spec`, `agent-testsuite`, `agent-factory` |
 | `agent-pipeline` ([ADR 0015](adr/0015-pipeline-and-run-ledger.md); stages 4-6) | The runner: runs a `pipeline.yaml`, writes and signs the run ledger, records approvals | `agent-spec`, `agent-testsuite`, `agent-factory`; nothing imports it |
 | `agent-studio` ([ADR 0019](adr/0019-agent-studio-web-ui.md)) | The web UI: use the farm's agents now; build and define in later PRs. Checks the Access JWT itself | `agent-spec`, `agent-testsuite`, `agent-factory`, `agent-pipeline`, `agent-ops`, `agent-providers`; nothing imports it |

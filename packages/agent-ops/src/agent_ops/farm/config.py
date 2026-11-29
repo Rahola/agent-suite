@@ -61,7 +61,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     problems: list[str] = []
 
     known = {"name", "domain", "cloudflare", "portal", "ollama", "images", "public_key", "require_ledger", "ledger_key",
-             "skills", "tool_servers", "agents", "studio"}
+             "skills", "tool_servers", "agents", "studio", "services"}
     problems += [f"unknown setting {key!r}" for key in raw if key not in known]
     name, domain = str(raw.get("name", "")), str(raw.get("domain", "")).lower()
     if not NAME.match(name):
@@ -103,9 +103,14 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
             problems.append("studio.pass_env must list environment variable NAMES (keys' paths, the drafting model's API key)")
         if not LABEL.match(str(studio["hostname"])):
             problems.append(f"studio.hostname {studio['hostname']!r} must be a single DNS label")
-        elif studio["hostname"] == portal["hostname"]:
-            problems.append(f"studio.hostname {studio['hostname']!r} is already used by the portal")
     tool_servers = _tool_servers(raw, base, problems)
+    services = ([studio_service(studio, images["studio"])] if studio else []) + _services(raw, problems)
+    reserved = {"portal", "cloudflared", "ollama", *(s["name"] for s in tool_servers)}
+    seen: set[str] = set()
+    for s in services:
+        if s["name"] in reserved or s["name"] in seen:
+            problems.append(f"services: the name {s['name']!r} is already used")
+        seen.add(s["name"])
 
     agents = _typed(raw, "agents", list, [], problems)
     if not agents:
@@ -117,8 +122,10 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     deployments: list[Deployment] = []
     agent_tools: dict[str, dict[str, str]] = {}
     hostnames, ports = {portal["hostname"]: "the portal"}, set()
-    if studio:
-        hostnames[studio["hostname"]] = "the studio"
+    for s in services:
+        if s["hostname"] in hostnames:
+            problems.append(f"services: {s['name']}: hostname {s['hostname']!r} is already used by {hostnames[s['hostname']]}")
+        hostnames[s["hostname"]] = "the studio" if s["name"] == "studio" else f"the service {s['name']}"
     for i, a in enumerate(agents):
         where = f"agents[{i}]"
         unknown = [k for k in a if k not in {"bundle", "hostname", "model", "image", "pass_env", "port", "attestation",
@@ -178,7 +185,7 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
         raise FactoryError(f"{path}: the farm is not valid", problems)
     farm = {"format": FORMAT, "name": name, "domain": domain, "cloudflare": {**cf, "allow": list(allow)},
             "portal": portal, "ollama": ollama, "images": images, "signed": public_key is not None, "skills": skills,
-            "tool_servers": tool_servers, "agent_tools": agent_tools, "studio": studio}
+            "tool_servers": tool_servers, "agent_tools": agent_tools, "services": services}
     return farm, deployments
 
 
@@ -229,3 +236,80 @@ def _skills(raw: dict[str, Any], base: Path, problems: list[str]) -> dict[str, A
         problems.append("skills.collections: list at least one skill collection")
     results = _path(base, _typed(s, "results", str, None, problems))
     return {"collections": collections, "results": str(results.resolve()) if results else None}
+
+
+SERVICE_KEYS = {"name", "image", "hostname", "port", "env", "pass_env", "volumes", "agent_tokens", "approver_tokens",
+                "identity", "gitignore", "mem_limit", "cpus"}
+IDENTITY_KEYS = ("team_env", "audience_env", "origin_env")
+VOLUME = re.compile(r"^\./[A-Za-z0-9._/-]*:/[A-Za-z0-9._/-]+(:ro)?$")
+
+
+def _services(raw: dict[str, Any], problems: list[str]) -> list[dict[str, Any]]:
+    """Web services the farm runs behind the edge besides the agents, such as the studio (ADR 0020 S6).
+
+    Each gets its own route behind sign-in and no published port. ``volumes`` are paths inside the farm directory;
+    ``agent_tokens`` and ``approver_tokens`` pass the agents' tokens by name; ``identity`` names the variables in
+    which the service receives what it needs to check the signed-in user itself (from the edge, see ``Edge``).
+    """
+    services: list[dict[str, Any]] = []
+    for i, s in enumerate(_typed(raw, "services", list, [], problems)):
+        where = f"services[{i}]"
+        if not isinstance(s, dict):
+            problems.append(f"{where} must be a mapping")
+            continue
+        typed: list[str] = []
+        problems += [f"{where}: unknown setting {key!r}" for key in s if key not in SERVICE_KEYS]
+        name, image = str(s.get("name", "")), _typed(s, "image", str, None, typed)
+        if not NAME.match(name):
+            typed.append("needs a name (lowercase letters, digits, hyphens)")
+        if not image:
+            typed.append("needs an image")
+        service = {
+            "name": name, "image": image, "hostname": str(s.get("hostname", name)),
+            "port": _typed(s, "port", int, 8080, typed), "env": _typed(s, "env", dict, {}, typed),
+            "pass_env": _typed(s, "pass_env", list, [], typed), "volumes": _typed(s, "volumes", list, [], typed),
+            "agent_tokens": _typed(s, "agent_tokens", bool, False, typed),
+            "approver_tokens": _typed(s, "approver_tokens", bool, False, typed),
+            "identity": _typed(s, "identity", dict, None, typed), "gitignore": _typed(s, "gitignore", list, [], typed),
+            "mem_limit": _typed(s, "mem_limit", str, "256m", typed), "cpus": s.get("cpus", 0.5),
+        }
+        if not LABEL.match(service["hostname"]):
+            typed.append(f"hostname {service['hostname']!r} must be a single DNS label")
+        if not 1 <= service["port"] <= 65535:
+            typed.append("port must be between 1 and 65535")
+        if not all(ENV_NAME.match(str(k)) and isinstance(v, str) for k, v in service["env"].items()):
+            typed.append("env maps environment variable NAMES to strings")
+        if not all(isinstance(n, str) and ENV_NAME.match(n) for n in service["pass_env"]):
+            typed.append("pass_env must list environment variable NAMES")
+        if not all(isinstance(v, str) and VOLUME.match(v) and ".." not in v for v in service["volumes"]):
+            typed.append("volumes must be ./path-in-the-farm:/path-in-the-container[:ro]")
+        if not all(isinstance(g, str) and g and not g.startswith("/") and ".." not in g for g in service["gitignore"]):
+            typed.append("gitignore lists paths inside the farm directory")
+        identity = service["identity"]
+        if identity is not None and (set(identity) - set(IDENTITY_KEYS)
+                                     or not all(ENV_NAME.match(str(identity.get(k, ""))) for k in IDENTITY_KEYS)):
+            typed.append(f"identity needs {', '.join(IDENTITY_KEYS)}: the variable names the service reads")
+        if not isinstance(service["cpus"], (int, float)) or isinstance(service["cpus"], bool):
+            typed.append("cpus must be a number")
+        if typed:
+            problems += [f"{where}: {p}" for p in typed]
+            continue
+        services.append(service)
+    return services
+
+
+def studio_service(studio: dict[str, Any], image: str) -> dict[str, Any]:
+    """The ``studio:`` shorthand as the service it stands for (ADR 0019; generic since ADR 0020 S6).
+
+    The same entry can be written under ``services:``; ``agent-studio farm-service`` prints it.
+    """
+    return {
+        "name": "studio", "image": image, "hostname": studio["hostname"], "port": 8080, "env": {},
+        "pass_env": list(studio.get("pass_env", [])),
+        # ./studio holds studio.yaml, the pipelines, their runs, the workspace and the keys (owned by uid 10001)
+        "volumes": ["./farm.json:/farm/farm.json:ro", "./registry:/farm/registry:ro", "./studio:/studio"],
+        # Approver tokens let the studio decide held calls for users with the `calls` right (ADR 0019 decision 5).
+        "agent_tokens": True, "approver_tokens": True,
+        "identity": {"team_env": "STUDIO_ACCESS_TEAM", "audience_env": "STUDIO_ACCESS_AUD", "origin_env": "STUDIO_ORIGIN"},
+        "gitignore": ["studio/keys/", "studio/runs/"], "mem_limit": "256m", "cpus": 0.5,
+    }

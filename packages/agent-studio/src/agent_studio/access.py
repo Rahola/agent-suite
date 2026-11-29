@@ -11,9 +11,10 @@ import base64
 import json
 import threading
 import time
-import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable
+
+from .http import json_request
 
 HEADER = "Cf-Access-Jwt-Assertion"
 LEEWAY = 60  # seconds of clock difference tolerated for exp and nbf
@@ -29,8 +30,7 @@ def _b64(part: str) -> bytes:
 
 
 def _fetch(url: str) -> dict[str, Any]:
-    with urllib.request.urlopen(url, timeout=10) as response:
-        return json.loads(response.read())
+    return json_request(url, timeout=10)
 
 
 @dataclass

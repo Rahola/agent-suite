@@ -24,7 +24,7 @@ IMAGE_ID = "sha256:" + "1" * 64
 
 @pytest.fixture(autouse=True)
 def fake_docker(monkeypatch):
-    def docker(*args, run=None):
+    def docker(*args):
         if args[:2] == ("image", "inspect"):
             return json.dumps([{"Id": IMAGE_ID, "RepoDigests": []}])
         raise AssertionError(args)

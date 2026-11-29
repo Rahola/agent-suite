@@ -42,6 +42,12 @@ class CaddyEdge:
         return IdentityCheck(kind="forward-auth", header="X-Forwarded-User", issuer=settings["forward_auth"], keys_url="",
                              audience="")
 
+    def identity_env(self, farm: dict[str, Any], service: dict[str, Any]) -> dict[str, str]:
+        return {service["identity"]["team_env"]: farm["caddy"]["forward_auth"]}
+
+    def identity_env_example(self, farm: dict[str, Any], service: dict[str, Any]) -> list[str]:
+        return []
+
 
 FARM = {
     "name": "home", "domain": "example.dev", "studio": None, "portal": {"hostname": "agents"},
@@ -95,6 +101,18 @@ def test_edge_services_keep_clear_of_the_farm_s_own(edge):
 def test_identity_says_where_the_user_s_token_is(edge):
     check = edge.identity(FARM[edge.name], {"audience": "aud-tag"})
     assert check.header and check.issuer.startswith("http")
+
+
+SERVICE = {"name": "wiki", "hostname": "wiki", "port": 3000,
+           "identity": {"team_env": "WIKI_TEAM", "audience_env": "WIKI_AUD", "origin_env": "WIKI_ORIGIN"}}
+
+
+@pytest.mark.parametrize("edge", EDGES)
+def test_a_service_that_checks_the_user_gets_its_values_under_its_own_names(edge):
+    names = set(SERVICE["identity"].values())
+    assert set(edge.identity_env(FARM, SERVICE)) <= names
+    for line in edge.identity_env_example(FARM, SERVICE):
+        assert line.startswith("#") or line.split("=", 1)[0] in names
 
 
 def test_cloudflare_identity_needs_the_audience_known_only_after_apply():

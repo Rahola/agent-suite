@@ -425,7 +425,7 @@ sequenceDiagram
 2. Render and create the Cloudflare side:
 
    ```bash
-   agent-factory farm render farm.yaml --out farm/
+   agent-ops farm render farm.yaml --out farm/
    cd farm/cloudflare && export CLOUDFLARE_API_TOKEN=... && terraform init && terraform apply && cd ..
    ```
 
@@ -434,10 +434,10 @@ sequenceDiagram
    ```bash
    cp .env.example .env && chmod 600 .env   # TUNNEL_TOKEN: terraform -chdir=cloudflare output -raw tunnel_token
    docker compose up -d
-   set -a; . ./.env; set +a; agent-factory farm check .
+   set -a; . ./.env; set +a; agent-ops farm check .
    ```
 
-4. Turn on the scheduled check ([guide](../packages/agent-factory/README.md#agent-farm)).
+4. Turn on the scheduled check ([guide](../packages/agent-ops/README.md#agent-farm)).
 5. Open `https://agents.<domain>`: Cloudflare asks you to sign in, and the portal shows the agents with their state.
 6. Call an agent from the command line:
 
@@ -564,14 +564,14 @@ The repository's own workflow serves as an example: [.github/workflows/ci.yml](.
 
 ```bash
 agent-factory smoke deploy/hr-assistant       # a single agent
-agent-factory farm check farm/                # farm: all agents, the registry and the portal
-agent-factory registry list --registry registry/
+agent-ops farm check farm/                # farm: all agents, the registry and the portal
+agent-ops registry list --registry registry/
 ```
 
 ```mermaid
 sequenceDiagram
     participant Timer as systemd timer (hourly)
-    participant F as agent-factory farm check
+    participant F as agent-ops farm check
     participant A as Agent (127.0.0.1)
     participant R as registry/
     participant P as Portal
@@ -704,7 +704,7 @@ sequenceDiagram
     participant A as Agent runtime
     participant Q as Approval queue
     actor P as Approver
-    participant F as agent-factory approvals
+    participant F as agent-ops approvals
     U->>A: POST /run "email HR the core hours"
     A->>Q: send_email held, digest of the exact arguments
     A-->>U: waiting for approval (apr-...)
@@ -728,9 +728,9 @@ sequenceDiagram
 
 ```bash
 export AGENT_APPROVER_TOKEN=...
-agent-factory approvals list https://hr.<domain>
-agent-factory approvals show https://hr.<domain> apr-...
-agent-factory approvals approve https://hr.<domain> apr-... --by "<name>" --digest sha256:...
+agent-ops approvals list https://hr.<domain>
+agent-ops approvals show https://hr.<domain> apr-...
+agent-ops approvals approve https://hr.<domain> apr-... --by "<name>" --digest sha256:...
 ```
 
 **Decide on the arguments, not on the model's words.** An injected instruction can make the model describe a call misleadingly, but the call that runs is exactly the one `show` printed.
@@ -831,7 +831,7 @@ flowchart LR
 
 The recorded result is the only evidence the [portal](design/portal/README.md) shows for a skill: a skill is marked as passed there only after such a run.
 
-Implemented in part: `agent-suite skill-test` runs **triggering** and **tasks** from a cases file and records a result per skill; injection and spoof are still missing. `agent-factory skills portal` shows the results ([skill catalog](../packages/agent-factory/README.md#skill-catalog)). A changed skill (version or `SKILL.md`) counts as untested again.
+Implemented in part: `agent-suite skill-test` runs **triggering** and **tasks** from a cases file and records a result per skill; injection and spoof are still missing. `agent-ops skills portal` shows the results ([skill catalog](../packages/agent-ops/README.md#skill-catalog)). A changed skill (version or `SKILL.md`) counts as untested again.
 
 ### Agent calls agent
 

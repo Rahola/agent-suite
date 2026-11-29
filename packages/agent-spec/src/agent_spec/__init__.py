@@ -49,6 +49,9 @@ from .deployment import (  # noqa: E402
     needs_approver, token_env,
 )
 from .farm import FarmAgent, RenderedFarm, Route, farm_json_schema, read_farm  # noqa: E402
+from .records import (  # noqa: E402
+    RECORDS, ApprovalRecord, AuditPackageManifest, BudgetRecord, RegistryEntry, SkillResult, record_json_schema,
+)
 
 __all__ = [
     "API_VERSION",
@@ -151,4 +154,11 @@ __all__ = [
     "verify_sources",
     "write_ledger",
     "write_manifest",
+    "RECORDS",
+    "ApprovalRecord",
+    "AuditPackageManifest",
+    "BudgetRecord",
+    "RegistryEntry",
+    "SkillResult",
+    "record_json_schema",
 ]

@@ -67,7 +67,7 @@ def render(d) -> dict[str, str]:
     for name in d.pass_env:
         env += [f"# Credential for the model profile ({d.model})", f"{name}="]
     if approver:
-        env += ["# Approver's bearer token for /approvals; must differ from AGENT_TOKEN (agent-factory approvals ...)",
+        env += ["# Approver's bearer token for /approvals; must differ from AGENT_TOKEN (agent-ops approvals ...)",
                 "# Before the first start: mkdir approvals && sudo chown 10001:10001 approvals",
                 "AGENT_APPROVER_TOKEN="]
     return {"compose.yaml": compose, ".env.example": "\n".join(env) + "\n",

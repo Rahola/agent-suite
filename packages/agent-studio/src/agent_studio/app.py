@@ -238,7 +238,7 @@ def approval_page(studio: Studio, user: str, name: str, request_id: str) -> str 
                        + _form(f"/agents/{name}/approvals/{request_id}", note + '<input type="hidden" name="decision" value="deny">',
                                "Deny", "secondary") + "</div>")
         else:
-            actions = ('<p class="muted">An approver decides with <code>agent-factory approvals show</code> and <code>approve</code> '
+            actions = ('<p class="muted">An approver decides with <code>agent-ops approvals show</code> and <code>approve</code> '
                        "(ADR 0018), or here with the <code>calls</code> right for this agent in studio.yaml.</p>")
     return page(studio, user, "Approval request", f"""<h1>Approval request <code>{esc(request_id)}</code></h1>
 <p><a href="/agents/{esc(name)}">Back to {esc(name)}</a></p><table class="kv">{rows}</table>{untrusted}{actions}""")

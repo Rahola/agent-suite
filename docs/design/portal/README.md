@@ -1,8 +1,8 @@
 # Portal design (mockup)
 
-Status: the skill catalog and agent view are generated in this visual language (`agent-factory skills portal`, `farm render`). Updated 21 Nov 2026.
+Status: the skill catalog and agent view are generated in this visual language (`agent-ops skills portal`, `farm render`). Updated 21 Nov 2026.
 
-The portal that runs today is the static page that `agent-factory registry portal` generates from the registry ([registry.py](../../../packages/agent-factory/src/agent_factory/registry.py), [idea](../../ideas/agent-portal.md)). This folder holds a design for what the portal should become first: a catalog for consumers, starting with agent skills and the evidence behind them. Agents and tools served over MCP follow in the same catalog.
+The portal that runs today is the static page that `agent-ops registry portal` generates from the registry ([registry.py](../../../packages/agent-factory/src/agent_factory/registry.py), [idea](../../ideas/agent-portal.md)). This folder holds a design for what the portal should become first: a catalog for consumers, starting with agent skills and the evidence behind them. Agents and tools served over MCP follow in the same catalog.
 
 ## Direction
 
@@ -63,7 +63,7 @@ Type: Space Grotesk for headings, Inter for body text, JetBrains Mono for skill 
 
 ## Built and still open
 
-- **Built: skill catalog.** `agent-factory skills portal` reads the collections' `registry.yaml` files and the recorded results, and a farm with a `skills:` section writes it as the front page (`portal/index.html`, the agent view moves to `portal/agents.html`). Search and the collection filter are a small inline script; without it every skill is listed.
+- **Built: skill catalog.** `agent-ops skills portal` reads the collections' `registry.yaml` files and the recorded results, and a farm with a `skills:` section writes it as the front page (`portal/index.html`, the agent view moves to `portal/agents.html`). Search and the collection filter are a small inline script; without it every skill is listed.
 - **Built: minimum skill testing.** `agent-suite skill-test` runs triggering and task cases on a model and writes one result file per skill (skill id and version, `SKILL.md` hash, collection commit, model, domains and their results, date). A skill is shown as passed only from a complete, passing result for the version and the exact `SKILL.md` it now has.
 - **Open: injection and spoof for skills.** The card shows the domains that were run; these two are not run yet. The mockup's "Injection, spoof" chip is therefore not shown.
 - **Open: dark mode.** The generated pages are light only, like the design (`color-scheme: light`).

@@ -16,7 +16,7 @@ REPO = "registry.example/agents/handbook-assistant@sha256:" + "2" * 64
 
 @pytest.fixture
 def fake_docker(monkeypatch):
-    def docker(*args, run=None):
+    def docker(*args):
         if args[:2] == ("image", "inspect"):
             return json.dumps([{"Id": IMAGE_ID, "RepoDigests": [REPO]}])
         if args[0] == "run":

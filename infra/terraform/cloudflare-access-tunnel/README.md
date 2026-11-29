@@ -2,7 +2,7 @@
 
 A Cloudflare Tunnel to a set of origin services, with every hostname behind Cloudflare Access. Only the listed e-mail addresses can sign in. cloudflared also refuses any request without that hostname's Access token, so a route can never be public, even if someone points DNS at the tunnel some other way.
 
-The module knows nothing of agent-suite. agent-suite's farm renders a root that calls it (`agent-factory farm render`), but any project can use it.
+The module knows nothing of agent-suite. agent-suite's farm renders a root that calls it (`agent-ops farm render`), but any project can use it.
 
 ## Use
 

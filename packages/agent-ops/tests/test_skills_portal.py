@@ -7,7 +7,8 @@ import yaml
 
 from agent_ops import skills_portal as sp
 from agent_testsuite import skill_digest
-from agent_factory.cli import main
+from agent_factory.cli import main as factory
+from agent_ops.cli import main
 
 ROOT = Path(__file__).resolve().parents[3]
 CF = {"account_id": "0" * 32, "zone_id": "f" * 32, "team_name": "example-team", "allow": ["you@example.com"]}
@@ -16,7 +17,7 @@ CF = {"account_id": "0" * 32, "zone_id": "f" * 32, "team_name": "example-team", 
 @pytest.fixture(scope="module")
 def bundles(tmp_path_factory):
     base = tmp_path_factory.mktemp("bundles")
-    assert main(["build", str(ROOT / "examples" / "reference-agent.yaml"), "--out", str(base / "handbook")]) == 0
+    assert factory(["build", str(ROOT / "examples" / "reference-agent.yaml"), "--out", str(base / "handbook")]) == 0
     return base
 
 

@@ -55,6 +55,9 @@ def test_the_record_holds_by_at_and_the_approved_digests_and_verifies(work, go, 
                 "payload": base64.b64encode(approvals.payload(ledger.run, "static", rev.revision, a)).decode(),
                 "signatures": [{"keyid": a.keyid, "sig": a.signature}]}
     assert verify_envelope(envelope, approvals.PAYLOAD_TYPE, pub)
+    from agent_spec import ApprovalRecord
+
+    ApprovalRecord.model_validate_json(approvals.payload(ledger.run, "static", rev.revision, a))  # agent_spec.records
     (event,) = ledger.events
     assert (event.action, event.stage, event.revision, event.by, event.minutes) == ("approve", "static", 1, "Example Approver", 12)
 

@@ -10,7 +10,7 @@ import pytest
 
 from agent_spec import (
     FARM_FORMAT, FORMATS, Deployment, Route, approver_env, deployment_from_dict, deployment_json_schema,
-    farm_json_schema, needs_approver, read_farm, token_env,
+    farm_json_schema, needs_approver, read_farm, token_env, RECORDS, record_json_schema,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -20,6 +20,12 @@ ROOT = Path(__file__).resolve().parents[3]
 def test_committed_schemas_are_current(name, schema):
     path = ROOT / "packages" / "agent-spec" / f"{name}.schema.json"
     assert json.loads(path.read_text()) == schema(), f"regenerate with: agent-suite schema --kind {name} > {path.relative_to(ROOT)}"
+
+
+@pytest.mark.parametrize("kind", sorted(RECORDS))
+def test_committed_record_schemas_are_current(kind):
+    path = ROOT / "packages" / "agent-spec" / f"{kind}.schema.json"
+    assert json.loads(path.read_text()) == record_json_schema(kind), f"regenerate with: agent-suite schema --kind {kind} > {path.relative_to(ROOT)}"
 
 
 def test_every_format_string_is_defined_once():

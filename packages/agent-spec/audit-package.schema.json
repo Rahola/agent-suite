@@ -1,0 +1,84 @@
+{
+  "additionalProperties": true,
+  "description": "``package.json``: what the audit package holds, with a digest over every file and the metadata.",
+  "properties": {
+    "format": {
+      "const": "agent-suite/audit-package-v0.1",
+      "title": "Format",
+      "type": "string"
+    },
+    "agent": {
+      "title": "Agent",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "bundle_digest": {
+      "title": "Bundle Digest",
+      "type": "string"
+    },
+    "risk_assessment": {
+      "additionalProperties": true,
+      "title": "Risk Assessment",
+      "type": "object"
+    },
+    "draft": {
+      "title": "Draft",
+      "type": "boolean"
+    },
+    "contents": {
+      "additionalProperties": {
+        "type": "boolean"
+      },
+      "title": "Contents",
+      "type": "object"
+    },
+    "checks": {
+      "additionalProperties": true,
+      "title": "Checks",
+      "type": "object"
+    },
+    "builder": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Builder",
+      "type": "object"
+    },
+    "created": {
+      "title": "Created",
+      "type": "string"
+    },
+    "files": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Files",
+      "type": "object"
+    },
+    "digest": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "title": "Digest",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "agent",
+    "version",
+    "bundle_digest",
+    "risk_assessment",
+    "draft",
+    "contents",
+    "checks",
+    "builder",
+    "created",
+    "files",
+    "digest"
+  ],
+  "title": "AuditPackageManifest",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

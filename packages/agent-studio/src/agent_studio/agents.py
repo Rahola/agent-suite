@@ -6,16 +6,15 @@ read from the environment by the names the farm gave them, and never leave the s
 
 from __future__ import annotations
 
-import json
 import re
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from agent_ops import registry_entries
 from agent_spec import approver_env, read_farm
+
+from .http import HttpError, json_request
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 APPROVAL_ID = re.compile(r"^apr-[0-9a-f]{24}$")
@@ -41,7 +40,7 @@ class Agent:
 
 
 class Farm:
-    """A rendered farm directory (``agent-factory farm render``), read-only."""
+    """A rendered farm directory (``agent-ops farm render``), read-only."""
 
     def __init__(self, directory: str | Path, environ: dict[str, str], via: str = "compose"):
         if via not in ("compose", "local"):
@@ -64,24 +63,11 @@ class Farm:
         return next((a for a in self.agents() if a.name == name), None) if NAME.match(name) else None
 
     def _call(self, agent: Agent, path: str, body: dict[str, Any] | None = None, timeout: float = 30.0) -> Any:
-        token = self.environ.get(agent.token_env, "")
-        headers = {"Authorization": f"Bearer {token}"} if token else {}
-        data = None
-        if body is not None:
-            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
-        request = urllib.request.Request(agent.base_url + path, data=data, headers=headers,
-                                         method="POST" if data is not None else "GET")
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                return json.loads(response.read())
-        except urllib.error.HTTPError as exc:
-            try:
-                detail = json.loads(exc.read()).get("error", "")
-            except (json.JSONDecodeError, AttributeError, ValueError):
-                detail = ""
-            raise AgentError(f"{agent.name} answered HTTP {exc.code}" + (f": {detail}" if detail else "")) from exc
-        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
-            raise AgentError(f"{agent.name} cannot be reached: {getattr(exc, 'reason', exc)}") from exc
+            return json_request(agent.base_url + path, token=self.environ.get(agent.token_env, ""), body=body,
+                                timeout=timeout, label=agent.name)
+        except HttpError as exc:
+            raise AgentError(str(exc)) from exc
 
     def run(self, agent: Agent, task: str) -> dict[str, Any]:
         """The agent's answer and trace for ``task``."""
@@ -113,17 +99,7 @@ def decide(farm: Farm, agent: Agent, request_id: str, decision: str, by: str, di
     body = {"decision": decision, "by": by, "note": note}
     if decision == "approve":
         body["digest"] = digest  # the call the person was shown, and nothing else
-    request = urllib.request.Request(f"{agent.base_url}/approvals/{request_id}", data=json.dumps(body).encode(),
-                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                                     method="POST")
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return json.loads(response.read())
-    except urllib.error.HTTPError as exc:
-        try:
-            detail = json.loads(exc.read()).get("error", "")
-        except (json.JSONDecodeError, AttributeError, ValueError):
-            detail = ""
-        raise AgentError(f"{agent.name} answered HTTP {exc.code}" + (f": {detail}" if detail else "")) from exc
-    except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as exc:
-        raise AgentError(f"{agent.name} cannot be reached: {getattr(exc, 'reason', exc)}") from exc
+        return json_request(f"{agent.base_url}/approvals/{request_id}", token=token, body=body, timeout=60, label=agent.name)
+    except HttpError as exc:
+        raise AgentError(str(exc)) from exc

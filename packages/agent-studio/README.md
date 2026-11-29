@@ -20,7 +20,7 @@ agent-studio serve --farm farm/ --via local --local-user you@example.com --confi
 # open http://127.0.0.1:8090
 ```
 
-**In the farm, behind Access.** Add a `studio:` block to the farm file, then render, build the image and apply:
+**In the farm, behind Access.** Add a `studio:` block to the farm file, then render, build the image and apply. `studio:` is a shorthand for the generic `services:` entry that `agent-studio farm-service` prints ([ADR 0020](../../docs/adr/0020-module-structure.md) S6); either form works:
 
 ```yaml
 studio:
@@ -29,7 +29,7 @@ studio:
 ```
 
 ```bash
-agent-factory farm render farm.yaml --out farm/
+agent-ops farm render farm.yaml --out farm/
 agent-studio dockerfile > Dockerfile.studio && docker build -f Dockerfile.studio -t agentsuite-studio:0.1.0 .   # in agent-suite
 mkdir -p farm/studio/keys && cp studio.yaml farm/studio/ && sudo chown -R 10001:10001 farm/studio && chmod 600 farm/studio/keys/*
 cd farm/cloudflare && terraform apply && cd ..

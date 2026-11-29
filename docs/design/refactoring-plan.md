@@ -106,9 +106,9 @@ class Edge(Protocol):
 | S5a ✅ | **`agent-ops` exists.** New package with `pyproject`, requirements and architecture rows. Move `registry`, `skills_portal` and `approvals`, re-exported from `agent_factory` for now | new package; their tests' imports | low | their tests with only import changes; architecture test |
 | S5b ✅ | **Split `farm.py` in place.** `config`, `compose`, `edge`, `systemd`, `check`, still inside `agent_factory` | `farm.py` → `farm/` | medium | `test_farm.py` unchanged; a rendered farm byte-identical to one from before |
 | S5c ✅ | **Move the farm to `agent-ops`.** Cloudflare behind `Edge`, with the fake second edge in the tests (V12); a route with `sign_in: false` is refused at the edge layer, with a test (review of S2); the studio imports top-level names only; `use_docker` gets a context manager that restores the previous runner in `finally` (review of S4) | `agent-ops`; studio; CI farm job | **high** | rendered farm byte-identical; CI farm job; the fake edge renders and passes the generic-route tests |
-| S5d | **The `agent-ops` CLI.** Its own entry point, so `agent_factory/cli.py` does not grow (V3). `agent-factory farm/registry/skills/approvals` stay as aliases for **two minor releases** and print a deprecation line on stderr, exit codes unchanged. The docs, C4 and use cases move with it, using the checklist below (V10) | CLIs; systemd unit the farm renders; docs | medium | CLI tests for both names; CI uses the new names, plus one alias check |
-| S6 | **Generic extra services in the farm.** The studio is declared as a service, and the studio-specific code leaves `agent-ops` | `agent-ops` compose and edge; studio README; farm example | medium | studio farm test rewritten as a generic-service test, plus one for the studio as configured |
-| S7 | **Small cleanups.** One HTTP JSON helper per package for internal APIs, including the JWKS fetch (F9); one HTML page shell (F10); models and schemas for approvals, registry entries, the audit package manifest and skill results (left from S2); drop the `run=` parameter of `attest._docker` and `sbom(…, run=…)` in favour of `use_docker` (review of S4); a README and docs pass | several | low | whole suite |
+| S5d ✅ | **The `agent-ops` CLI.** Its own entry point, so `agent_factory/cli.py` does not grow (V3). `agent-factory farm/registry/skills/approvals` stay as aliases for **two minor releases** and print a deprecation line on stderr, exit codes unchanged. The docs, C4 and use cases move with it, using the checklist below (V10) | CLIs; systemd unit the farm renders; docs | medium | CLI tests for both names; CI uses the new names, plus one alias check |
+| S6 ✅ | **Generic extra services in the farm.** The studio is declared as a service, and the studio-specific code leaves `agent-ops` | `agent-ops` compose and edge; studio README; farm example | medium | studio farm test rewritten as a generic-service test, plus one for the studio as configured |
+| S7 ✅ | **Small cleanups.** One HTTP JSON helper per package for internal APIs, including the JWKS fetch (F9); one HTML page shell (F10); models and schemas for approvals, registry entries, the audit package manifest and skill results (left from S2); drop the `run=` parameter of `attest._docker` and `sbom(…, run=…)` in favour of `use_docker` (review of S4); a README and docs pass | several | low | whole suite |
 
 **S2 as done.**
 
@@ -170,6 +170,51 @@ class Edge(Protocol):
 - **Module ownership.** The package that renders a module ships it: `agent_ops/terraform/cloudflare-access-tunnel` and `agent_factory/terraform/cloud-run-service` are links into `infra/terraform`. `tests/test_infra.py` and the CI wheel check follow the owner.
 - **Review of S4.** `docker_runner(fake)` is a context manager that restores the previous runner in `finally`. The fixtures and `tools/pipeline_e2e.py` use it.
 - **The evidence.** I rendered two farms with main and with this branch into the same path: the example farm, and a rich one with the studio, Ollama with a GPU, a tool server, a skill catalog and two allowed users. Both are byte-identical apart from the timestamps and the interpreter name in the systemd unit, which only reflects how each was run.
+
+**S5d as done.**
+
+- **The command.** `agent-ops farm | registry | skills | approvals` comes from `agent_ops/cli.py`, which holds the factory's parser and handler code, moved unchanged. It is exported as `ops_main`.
+- **The old names.** `agent-factory farm | registry | skills | approvals` print "`agent-factory X` is now `agent-ops X`; the old name works until agentsuite 0.3" on stderr, then run the same command. The output and the exit code are the same, and `--help` lists them as moved. Tests and a CI step check this. `TEMPORARY` holds only the factory's `cli.py`, for these aliases. `agent_factory.registry_entries` is gone.
+- **What the farm renders.**
+  - The systemd unit runs `-m agent_ops.cli farm check`.
+  - The headers of `compose.yaml` and `cloudflare/main.tf` say agent-ops.
+  - The DNS comment stays "agent-factory farm <name>", because a new one would update every DNS record. That is not worth a refactoring.
+  - **For an existing farm:** re-render, then `systemctl --user daemon-reload` (or the system unit).
+- **CI, docs and messages.** CI, the docs (not the ADRs, the ideas or this plan, which are records), the examples, the READMEs and the messages in the runtime and the studio use the new names (V10).
+
+**S6 as done.**
+
+- **Generic services.** A farm file can declare web services under `services:`, each with:
+  - `name`, `image` and `hostname`, plus `port`;
+  - literal `env`, and `pass_env` by name;
+  - `volumes` inside the farm directory only;
+  - `agent_tokens` and `approver_tokens`;
+  - `identity`: the variable names under which the service receives its Access check from the edge;
+  - `gitignore`, `mem_limit` and `cpus`.
+
+  Each one gets a route behind sign-in, an Access application and no port. The edge gains `identity_env` and `identity_env_example`.
+- **No studio code in rendering.** The compose, edge and render code has no studio branches left.
+- **The studio as configured.** `studio:` remains a shorthand. It expands to the entry `agent-studio farm-service` prints, so the studio owns its definition, and a studio test keeps the farm's copy equal to it.
+- **What the rich farm renders.** Compared with before, the rich farm's `compose.yaml` and `main.tf` routes are the same, but four things differ:
+  - `farm.json` lists the studio under `services` instead of `studio`;
+  - the `studio_aud` output's description reads "The studio service's Access audience tag …";
+  - the two `.env.example` comments name it a service;
+  - the compose header names agent-ops (S5d).
+
+  The Terraform output name `studio_aud` and every resource are unchanged.
+- **Tests.** The studio farm test is now a shorthand test. There is a generic-service test, seven refusals of a wrong service, and an identity test that runs against both edges.
+
+**S7 as done.**
+
+- **One HTTP JSON client per package (F9).** The studio's `agent_studio/http.py` serves the agents' API (`_call` and `decide`) and the Access key fetch. The factory's `_get` also does the smoke task's POST. The approvals client in agent-ops and `call_agent` in the test suite were already single.
+- **One page shell (F10).** It is in `agent_ops/page.py`. The agent view uses it with or without the skill catalog's menu, so a farm without skills has the same look as one with them.
+- **Records.** `ApprovalRecord`, `BudgetRecord`, `RegistryEntry`, `AuditPackageManifest` and `SkillResult` are in `agent_spec.records`. Each has a committed schema (`agent-suite schema --kind …`), and each writer's tests check that what it writes is valid.
+- **`run=` is gone** from `attest._docker` and `sbom`; `use_docker` / `docker_runner` is the one way to replace docker (review of S4).
+- **The docs pass.** The farm, registry, skills and held-call sections moved from the factory README to the agent-ops README. Links followed them, and the agent-spec README lists the records.
+
+**The refactoring is done.** S1 to S7 are complete. What stays temporary:
+- the old `agent-factory` command names, until 0.3, with `TEMPORARY` in the architecture test;
+- the farm's `studio:` shorthand, which a test keeps equal to `agent-studio farm-service`.
 
 **Order.** S1, S2 and S4 first: they make the move safe. S3 can run in parallel with them. Then S5a to S5d in order, and S6 last.
 
