@@ -2,7 +2,8 @@
 
 A reader checks the ``format`` of a file before trusting its contents; a writer stamps it. A new
 version of a format gets a new constant here, never a second definition somewhere else
-(``tests/test_architecture.py`` checks that no other module spells a format string).
+(``packages/agent-spec/tests/test_contracts.py`` checks that no other module in ``packages/``, ``tools/`` or
+``examples/`` spells a format string).
 """
 
 BUNDLE_FORMAT = "agent-suite/bundle-v0.1"  # bundle.json (ADR 0010)

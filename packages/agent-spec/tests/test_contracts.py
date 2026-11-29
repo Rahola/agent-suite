@@ -26,7 +26,8 @@ def test_every_format_string_is_defined_once():
     """No module outside agent_spec/formats.py spells a format; a new version is a new constant there."""
     pattern = re.compile(r"[\"']agent-suite/[a-z-]+-v[0-9]+\.[0-9]+[\"']")
     found = []
-    for path in (ROOT / "packages").rglob("*.py"):
+    paths = [p for folder in ("packages", "tools", "examples") for p in (ROOT / folder).rglob("*.py")]
+    for path in paths:
         if "tests" in path.parts or path.name == "formats.py" or "__pycache__" in path.parts:
             continue
         found += [f"{path.relative_to(ROOT)}: {m.group(0)}" for m in pattern.finditer(path.read_text(encoding="utf-8"))]

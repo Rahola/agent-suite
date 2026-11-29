@@ -516,10 +516,9 @@ def check(farm_dir: str | Path, environ: dict[str, str]) -> list[tuple[str, str,
     """Check every agent on this host, record the result and refresh the portal. Returns (name, state, problems)."""
     out = Path(farm_dir).resolve()
     try:
-        read_farm(out)  # the contract readers rely on (agent_spec, ADR 0020 S2)
+        farm = read_farm(out).model_dump()  # the contract readers rely on (agent_spec, ADR 0020 S2); extras kept
     except ValueError as exc:
         raise FactoryError(str(exc)) from exc
-    farm = json.loads((out / "farm.json").read_text(encoding="utf-8"))
     results = []
     for agent in farm["agents"]:
         entry = registry.add(out / "agents" / agent["name"], out / "registry", url=f"http://127.0.0.1:{agent['port']}",
