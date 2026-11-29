@@ -15,6 +15,8 @@ a registry.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import hashlib
 import json
 import shutil
@@ -62,6 +64,16 @@ def use_docker(runner):
     global _runner
     previous, _runner = _runner, runner
     return previous
+
+
+@contextmanager
+def docker_runner(runner):
+    """``use_docker`` for the length of a ``with`` block; the previous runner is restored even if the block fails."""
+    previous = use_docker(runner)
+    try:
+        yield runner
+    finally:
+        use_docker(previous)
 
 
 def _docker(*args: str, run=subprocess.run) -> str:

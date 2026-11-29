@@ -98,3 +98,14 @@ def test_keys_that_cannot_be_fetched_refuse_the_user(key):
 
     with pytest.raises(AccessError, match="cannot fetch the Access keys"):
         AccessVerifier("team", "AUD", fetch=down, now=lambda: NOW).verify(token(key))
+
+
+def test_the_studio_checks_what_the_cloudflare_edge_says_it_should():
+    """The edge describes the identity check (ADR 0020, S5c); the studio's own verifier must agree with it."""
+    from agent_ops import CLOUDFLARE
+    from agent_studio.access import HEADER
+
+    check = CLOUDFLARE.identity({"team_name": "example-team"}, {"audience": "aud-tag"})
+    verifier = AccessVerifier("example-team", "aud-tag")
+    assert (check.header, check.issuer, check.audience) == (HEADER, verifier.issuer, verifier.audience)
+    assert check.keys_url == f"{verifier.issuer}/cdn-cgi/access/certs"

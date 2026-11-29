@@ -23,8 +23,8 @@ ALLOWED = {
     "agent_spec": set(),
     # agent_providers only in the server entry point, to resolve the configured model.
     "agent_runtime": {"agent_spec", "agent_providers"},
-    # The factory reaches runtimes through an adapter loaded by name, never by import. Until the farm and the CLI move
-    # (S5c, S5d of ADR 0020) the factory also calls agent-ops, inside functions only: see the test below.
+    # The factory reaches runtimes through an adapter loaded by name, never by import. Until the CLI moves (S5d of
+    # ADR 0020) the factory also calls agent-ops, inside functions only: see the test below.
     "agent_factory": {"agent_spec", "agent_testsuite", "agent_ops"},
     "agent_providers": {"agent_spec"},
     # Optional and imported lazily: only commands that need a real model load it.
@@ -38,8 +38,8 @@ ALLOWED = {
 }
 
 # Allowed for now, only inside functions (so that importing either package never imports the other half-made) and
-# only in the listed modules, so that the direction cannot spread. S5c and S5d remove them, and this entry with them.
-TEMPORARY = {("agent_factory", "agent_ops"): {"__init__.py", "cli.py", "farm/check.py", "farm/render.py"}}  # __init__: registry_entries
+# only in the listed modules, so that the direction cannot spread. S5d removes them, and this entry with it.
+TEMPORARY = {("agent_factory", "agent_ops"): {"__init__.py", "cli.py"}}  # __init__: registry_entries
 
 
 def imported_packages(source_dir: Path) -> dict[str, set[str]]:

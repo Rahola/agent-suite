@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_factory import keygen, use_docker
+from agent_factory import keygen, docker_runner
 from agent_factory.cli import main as factory
 from agent_factory import verify_package
 from agent_pipeline.runner import EXIT_DONE, EXIT_WAITING
@@ -36,9 +36,8 @@ def fake_docker(monkeypatch):
             return json.dumps({"python": [["pydantic", "2.0.0"]], "deb": []})
         raise AssertionError(args)
 
-    previous = use_docker(docker)
-    yield
-    use_docker(previous)
+    with docker_runner(docker):
+        yield
 
 
 @pytest.fixture

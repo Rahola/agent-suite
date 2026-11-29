@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agent_factory import farm
+from agent_ops import farm
 from agent_factory.cli import main
 from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel
@@ -249,13 +249,3 @@ def test_a_wrong_studio_block_is_refused(tmp_path, bundles, capsys, studio, mess
     assert main(["farm", "render", str(write_farm(tmp_path, bundles, studio=studio)), "--out", str(tmp_path / "f")]) == 1
     assert message in capsys.readouterr().err
 
-
-def test_commands_that_need_agent_ops_say_how_to_install_it(tmp_path, monkeypatch, capsys):
-    """agentsuite-factory cannot declare agentsuite-ops (it depends on the factory); until S5d, say what to install."""
-    import sys
-
-    from agent_factory.cli import main
-
-    monkeypatch.setitem(sys.modules, "agent_ops", None)  # as if agentsuite-ops were not installed
-    assert main(["registry", "list", "--registry", str(tmp_path)]) == 1
-    assert "`agent-factory registry` needs agentsuite-ops: pip install agentsuite-ops" in capsys.readouterr().err

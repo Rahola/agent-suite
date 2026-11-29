@@ -38,12 +38,15 @@ NOTE = """\
 MODULE = "cloud-run-service"
 
 
-def terraform_module(name: str) -> dict[str, str]:
-    """The .tf files of a module in infra/terraform/, as shipped in this package (agent_factory/terraform/)."""
-    module = resources.files("agent_factory").joinpath("terraform", name)
-    files = {item.name: item.read_text(encoding="utf-8") for item in module.iterdir() if item.name.endswith(".tf")}
+def terraform_module(name: str, package: str = "agent_factory") -> dict[str, str]:
+    """The .tf files of a module in infra/terraform/, as shipped in ``package`` (``<package>/terraform/<name>``, a link)."""
+    module = resources.files(package).joinpath("terraform", name)
+    try:
+        files = {item.name: item.read_text(encoding="utf-8") for item in module.iterdir() if item.name.endswith(".tf")}
+    except FileNotFoundError:
+        files = {}
     if not files:
-        raise FileNotFoundError(f"the Terraform module {name} is missing from agent_factory/terraform/ (a broken install or symlink)")
+        raise FileNotFoundError(f"the Terraform module {name} is missing from {package}/terraform/ (a broken install or symlink)")
     return dict(sorted(files.items()))
 
 
