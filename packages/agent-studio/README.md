@@ -37,6 +37,8 @@ cd farm/cloudflare && terraform apply && cd ..
 docker compose up -d
 ```
 
+On a server installed with `install/install.sh`, [docs/studio-build-and-define.md](../../docs/studio-build-and-define.md) turns on Build and Define in six steps, with [`examples/studio.installed.yaml`](../../examples/studio.installed.yaml).
+
 [`examples/studio.example.yaml`](../../examples/studio.example.yaml) shows the configuration:
 
 - the pipeline public key;

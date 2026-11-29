@@ -107,8 +107,8 @@ def cmd_write_config(answers_path: str, directory: str, src: str) -> None:
     if a["STUDIO"] == "yes" and not (out / "studio.yaml").exists():
         studio = {"users": {e: {"may": ["calls"], "calls": ["handbook-assistant"]} for e in emails}}
         header = ("# agent-studio's configuration (ADR 0019), written by install.sh: every allowed user may use the agents\n"
-                  "# and decide held tool calls. To build and approve in the studio, add pipelines and keys:\n"
-                  f"# see {src}/examples/studio.example.yaml and docs/install-with-an-agent.md.\n")
+                  "# and decide held tool calls. To turn on Build and Define, follow docs/studio-build-and-define.md\n"
+                  f"# with {src}/examples/studio.installed.yaml.\n")
         (out / "studio.yaml").write_text(header + yaml.safe_dump(studio, sort_keys=False), encoding="utf-8")
         written.append("studio.yaml")
     print(" ".join(written) if written else "unchanged")

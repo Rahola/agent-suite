@@ -1,0 +1,47 @@
+# agent-studio with Build and Define, for an installation made by install/install.sh (issue #59).
+# Guide: docs/studio-build-and-define.md. Put this file at ~/runtimes/agent-suite/studio.yaml (the installer copies
+# it into farm/studio/ on every run), and replace the two values marked CHANGE.
+#
+# Inside the studio's container, farm/studio/ is /studio, and the paths below are relative to it:
+#
+#   farm/studio/
+#     studio.yaml                       this file (copied by install.sh and upgrade.sh)
+#     providers.yaml                    the models' prices, so that drafts and live runs can be counted in EUR
+#     keys/pipeline.pub                 verifies every run ledger the studio shows
+#     keys/pipeline.key                 signs the ledgers of the runs the studio starts      (private, mode 600)
+#     keys/approver.key                 your approver key, held on the server (ADR 0019 d.5) (private, mode 600)
+#     pipelines/handbook/               pipeline.yaml with the spec, policy, catalog, tasks and risk assessment,
+#       keys/approver.pub               and the approver's public key the pipeline lists
+#     runs/handbook/                    the run directory: ledger.json and its signature, written by the studio
+#     workspace/                        drafts from Define
+#
+# Nothing here is secret: the private keys are named by environment variable, and those variables hold only
+# their paths inside the container. The farm passes them to the studio (farm.yaml: studio: pass_env:).
+
+pipeline_public_key: keys/pipeline.pub
+pipeline_key_env: STUDIO_PIPELINE_KEY            # in farm/.env: STUDIO_PIPELINE_KEY=/studio/keys/pipeline.key
+
+pipelines:
+  - name: handbook
+    file: pipelines/handbook/pipeline.yaml
+    run_dir: runs/handbook
+    risk: pipelines/handbook/reference-risk.yaml # for the audit package (ADR 0017)
+
+users:
+  you@example.com:                               # CHANGE: the e-mail you sign in with through Cloudflare Access
+    may: [build, approve, calls, define]
+    approver: Your Name                          # CHANGE: exactly the name under approvers: in pipeline.yaml
+    key_env: STUDIO_KEY_APPROVER                 # in farm/.env: STUDIO_KEY_APPROVER=/studio/keys/approver.key
+    calls: [handbook-assistant]
+  # colleague@example.com:                       # others: list them with only the rights they need
+  #   may: [build]
+
+define:
+  workspace: workspace
+  skills: /studio-skills                         # the skills copied into the studio image
+  catalog: pipelines/handbook/tool-catalog.yaml  # what an agent drafted here is linted against
+  model: mistral:mistral-small-latest            # needs MISTRAL_API_KEY in the studio (pass_env)
+  budget_eur: 0.50                               # per draft, checked against an upper bound before anything is sent
+  daily_budget_eur: 5.00                         # all drafts of a UTC day, counted at their upper bounds
+  max_output_tokens: 8000
+  providers: providers.yaml
