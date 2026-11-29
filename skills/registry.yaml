@@ -19,3 +19,10 @@ skills:
     category: design
     agents: [claude-code, generic]
     description: Design an agent from a stated need as an Agent Spec, acceptance tasks and design notes.
+
+  - id: local-server-install
+    path: skills/operations/local-server-install
+    version: "1.0.0"
+    category: operations
+    agents: []
+    description: Install, upgrade or remove agent-suite on a local server with its installer, stopping for the person at Cloudflare, secrets and costs.

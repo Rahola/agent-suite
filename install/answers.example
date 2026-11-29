@@ -1,0 +1,15 @@
+# Non-secret answers for install/install.sh --answers FILE. Copy, fill in, keep outside the repository.
+# Secrets (API keys, tokens) are never put here: the installer asks for them without echo, or reads them
+# from environment variables of the same name, and writes them only to farm/.env (mode 600).
+FARM_NAME=home
+DOMAIN=example.dev
+CF_ACCOUNT_ID=0123456789abcdef0123456789abcdef
+CF_ZONE_ID=fedcba9876543210fedcba9876543210
+CF_TEAM=example-team
+ALLOW=you@example.com
+PORTAL_HOSTNAME=agents
+AGENT_HOSTNAME=handbook
+MODEL=mistral:mistral-small-latest
+# OLLAMA=inside          # for an ollama:... model: inside, gpu, or http://host.docker.internal:11434
+STUDIO=yes
+STUDIO_HOSTNAME=studio

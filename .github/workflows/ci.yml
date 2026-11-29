@@ -155,3 +155,34 @@ jobs:
           terraform fmt -check -recursive
           terraform init -backend=false -input=false
           terraform validate
+
+  install:
+    # The installer (issue #59): shellcheck, a dry run that changes nothing, and a real run up to Cloudflare with
+    # the edge faked (no tunnel, no Terraform): packages, keys, farm, images, .env, start, farm check, studio health.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: shellcheck
+        run: shellcheck -x install/install.sh install/upgrade.sh install/uninstall.sh install/lib.sh
+      - name: A dry run changes nothing
+        run: |
+          install/install.sh --dir "$RUNNER_TEMP/dry" --answers install/answers.example --dry-run < /dev/null
+          test ! -e "$RUNNER_TEMP/dry"
+      - name: Install with the edge faked
+        env:
+          MISTRAL_API_KEY: ci-not-used   # read from the environment; no model is called
+        run: install/install.sh --dir "$RUNNER_TEMP/runtime" --answers install/answers.example --fake-edge --yes < /dev/null
+      - name: Run it again (idempotent), then upgrade and uninstall
+        env:
+          MISTRAL_API_KEY: ci-not-used
+        run: |
+          install/install.sh --dir "$RUNNER_TEMP/runtime" --answers install/answers.example --fake-edge --yes < /dev/null
+          install/upgrade.sh --dir "$RUNNER_TEMP/runtime" --yes < /dev/null
+          install/uninstall.sh --dir "$RUNNER_TEMP/runtime" --yes < /dev/null
+          test -f "$RUNNER_TEMP/runtime/keys/release/signing.key"   # kept without --purge
+      - name: Container logs
+        if: always()
+        run: cd "$RUNNER_TEMP/runtime/farm" 2>/dev/null && docker compose logs || true

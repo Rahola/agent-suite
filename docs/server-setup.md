@@ -82,6 +82,8 @@ My Profile → API Tokens → Create Token → **Start from scratch (Custom)**:
 - **Firewall:** no inbound ports are opened. The tunnel connects outbound from the server.
 - **Local models (Ollama):** a GPU and enough memory. Otherwise the agents use a model API.
 
+**The installer does 2.2 and 2.3 for you:** `install/install.sh`, with a coding agent if you like. See [Install on a local server](install-with-an-agent.md). The steps below are the same, by hand.
+
 ### 2.2 Setup by hand
 
 ```bash
@@ -157,6 +159,8 @@ loginctl enable-linger "$USER"
 **Check in a browser:** open `https://agents.<domain>`. Cloudflare must ask you to sign in before anything is shown, and the portal must show the agents as `verified`.
 
 ### 2.4 Setup with a coding agent (e.g. Claude Code)
+
+The shortest way with an agent is the installer and the [local-server-install skill](../skills/operations/local-server-install/SKILL.md): see [Install on a local server](install-with-an-agent.md#with-a-coding-agent). The message below is for doing the steps without the installer.
 
 A coding agent running on the server can do sections 2.2–2.3: it runs the commands, reads the errors and fixes them. The repository's instructions (`AGENTS.md`) and skills are available to it.
 

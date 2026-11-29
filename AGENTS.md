@@ -18,7 +18,7 @@ python3 -m venv .venv
 
 Run `pytest` before proposing a change. Documentation, code, identifiers and tool output are in English; some example inputs under `examples/` are deliberately in Finnish. Diagrams are Mermaid in the Markdown files; update them in the same change as the code they describe.
 
-## Skills: step-by-step procedures for two design tasks
+## Skills: step-by-step procedures
 
 The skills are plain Markdown written for any agent. Each is one self-contained `SKILL.md` under `skills/<category>/<id>/`, listed in [skills/registry.yaml](skills/registry.yaml). Nothing in the procedures depends on a particular tool or model.
 
@@ -26,6 +26,7 @@ The skills are plain Markdown written for any agent. Each is one self-contained 
 |---|---|
 | Turn governance documents (AI policy, security standard, privacy guidelines) into an organisation Policy file | [skills/governance/policy-from-governance/SKILL.md](skills/governance/policy-from-governance/SKILL.md) |
 | Design an agent from a stated need and write its Agent Spec, acceptance tasks and design notes; or revise a spec after findings | [skills/design/agent-spec-from-need/SKILL.md](skills/design/agent-spec-from-need/SKILL.md) |
+| Install, upgrade or remove agent-suite on a local server with `install/install.sh` | [skills/operations/local-server-install/SKILL.md](skills/operations/local-server-install/SKILL.md) |
 
 How each agent gets them:
 

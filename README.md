@@ -44,7 +44,8 @@ An agent's permissions, limits and quality requirements are recorded in one plac
 | Document | Read when |
 |---|---|
 | [Use cases](docs/use-cases.md) | You want to do something specific: a policy, a new agent, choosing a model, a release, a farm, the cloud, CI, monitoring |
-| [Server setup](docs/server-setup.md) | You are deploying an agent farm on your own server |
+| [Install on a local server](docs/install-with-an-agent.md) | You want the whole suite on your own server with one installer, by hand or with a coding agent |
+| [Server setup](docs/server-setup.md) | You are deploying an agent farm on your own server step by step |
 | [User guide](docs/user-guide.md) | You are running commands |
 | [Guidelines and good practices](docs/guidelines.md) | You are making choices or preparing a release (decision trees, checklists, secrets, maintenance) |
 | [Architecture](docs/architecture.md) | You want to understand the structure: diagrams of the system, the packages, the life cycle, runtime, targets and the threat model |
@@ -193,6 +194,8 @@ skills/                   Agent skills (a policy from governance documents, a sp
 tools/skills.py           Installing and checking the skills for different agents
 AGENTS.md                 Starting point for any coding agent: setup, checks and the list of skills
 docs/                     Use cases, user guide, guidelines, server setup, architecture, roadmap and decisions (ADR)
+install/                  install.sh, upgrade.sh and uninstall.sh for a local server (docs/install-with-an-agent.md)
+infra/                    Terraform modules usable without agent-suite
 tests/                    The test that enforces the package boundaries
 requirements-dev.txt      Installs every package from this checkout
 ```

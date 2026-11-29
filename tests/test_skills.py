@@ -35,6 +35,7 @@ def test_skills_are_self_contained():
 
 def test_install_claude_code_and_generic(tmp_path, capsys):
     assert skills.main(["install", "--all", "--agent", "claude-code", "--dest", str(tmp_path)]) == 0
+    assert "skipped local-server-install: not verified with claude-code yet" in capsys.readouterr().err
     for sid in ("policy-from-governance", "agent-spec-from-need"):
         installed = tmp_path / ".claude" / "skills" / sid
         assert (installed / "SKILL.md").is_file() and not (installed / "evals").exists()
