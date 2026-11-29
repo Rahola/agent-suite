@@ -164,7 +164,7 @@ build_images() {
 render_and_cloudflare() {
   step "6/9 Render the farm, then the Cloudflare side (only after you read the plan)"
   run "$(tool agent-ops)" farm render "$DIR/farm.yaml" --out "$FARM"
-  if [ -f "$DIR/studio.yaml" ]; then run mkdir -p "$FARM/studio/keys"; run cp "$DIR/studio.yaml" "$FARM/studio/studio.yaml"; fi
+  put_studio_config "$DIR/studio.yaml" "$FARM"
   if [ "$FAKE_EDGE" = 1 ]; then info "fake edge: no Cloudflare"; return 0; fi
   if [ "$SKIP_CF" = 1 ]; then info "--skip-cloudflare: run again without it to apply the Cloudflare side"; return 0; fi
   if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && [ "$DRY_RUN" = 1 ]; then

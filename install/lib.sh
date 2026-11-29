@@ -74,6 +74,21 @@ farm_check() {
   )
 }
 
+# studio.yaml into farm/studio/, which belongs to the containers' user (uid 10001) after the first run:
+# copied only when it changed, and then with sudo only after you agree.
+put_studio_config() {
+  local src=$1 farm=$2 dest=$2/studio/studio.yaml
+  [ -f "$src" ] || return 0
+  if [ -f "$dest" ] && cmp -s "$src" "$dest"; then ok "studio.yaml is current"; return 0; fi
+  if [ "$DRY_RUN" = 1 ]; then info "[dry-run] cp $src $dest"; return 0; fi
+  [ -d "$farm/studio" ] || mkdir -p "$farm/studio/keys"
+  if [ -w "$farm/studio" ] && { [ ! -e "$dest" ] || [ -w "$dest" ]; }; then run cp "$src" "$dest"
+  elif [ "$(id -u)" = 0 ]; then run cp "$src" "$dest"
+  elif confirm "Copy studio.yaml into $farm/studio (owned by the containers' user) with sudo?"; then
+    run sudo install -m 644 "$src" "$dest"
+  else die "copy it yourself: sudo install -m 644 $src $dest"; fi
+}
+
 # Systemd user units of the rendered farm, if this host has a user session manager.
 user_systemd() { command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; }
 units_dir() { printf '%s/systemd/user' "${XDG_CONFIG_HOME:-$HOME/.config}"; }

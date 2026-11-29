@@ -45,7 +45,7 @@ fi
 
 step "3/5 Re-render the farm (.env and the Terraform state stay)"
 run "$(tool agent-ops)" farm render "$DIR/farm.yaml" --out "$FARM"
-if [ -f "$DIR/studio.yaml" ]; then run cp "$DIR/studio.yaml" "$FARM/studio/studio.yaml"; fi
+put_studio_config "$DIR/studio.yaml" "$FARM"
 missing=$(grep -E '^[A-Z][A-Z0-9_]*=$' "$FARM/.env.example" | cut -d= -f1 | while read -r name; do
   grep -q "^$name=." "$FARM/.env" 2>/dev/null || printf '%s ' "$name"; done)
 [ -z "$missing" ] || die "the new render needs values that .env does not have: $missing; run install/install.sh --dir $DIR to fill them"
