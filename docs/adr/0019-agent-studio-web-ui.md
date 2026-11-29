@@ -65,7 +65,7 @@ The maintainer decided on 28 Nov 2026:
      - **Checks next to the YAML.** `validate`, `policy sources --strict`, `lint` against the approved policy and the catalog, and `spec diff` against the last approved spec.
      - **Approval.** Refused while a check fails; a widening needs a note. Editing a file clears the approval.
      - **Not a pipeline approval.** A workspace approval records who approved which sha256. It is not a signed pipeline approval, so a defined agent is built by copying it into a pipeline.
-9. **Rights come from `studio.yaml`.** A signed-in user who is not listed may only use agents. The rights `build`, `approve`, `calls` and `define` are given per user, with the approver's name and the variable naming their key.
+9. **Rights come from `studio.yaml`.** A signed-in user who is not listed may only use agents: Build and Define are neither shown nor readable for them. A user with `build` or `approve` reads Build, and a user with `define` reads Define. Every check sits in the library function as well as in the page, so no caller can skip it. The rights `build`, `approve`, `calls` and `define` are given per user, with the approver's name and the variable naming their key.
 
 ## Consequences
 

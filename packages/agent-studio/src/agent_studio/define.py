@@ -144,9 +144,11 @@ class Workspace:
         with self._spend_lock:
             try:
                 spent = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
-            except json.JSONDecodeError:
-                spent = {}
-            today = float(spent.get(day, 0.0))
+                today = float(spent.get(day, 0.0)) if isinstance(spent, dict) else float("nan")
+            except (json.JSONDecodeError, OSError, TypeError, ValueError):
+                today = float("nan")
+            if today != today or today < 0:  # unreadable: refuse rather than start the day's count again
+                raise DefineError(f"{path} cannot be read, so today's spend is unknown and no draft is sent; fix or remove it")
             limit = self.config.define.daily_budget_eur
             if today + bound > limit:
                 raise DefineError(f"today's drafts have reserved {today:.4f} EUR of the daily budget of {limit:.2f} EUR, "

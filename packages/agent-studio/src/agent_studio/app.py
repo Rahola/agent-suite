@@ -108,6 +108,12 @@ class Studio:
         with self._lock:
             return self._flash.pop(user, [])
 
+    SECTIONS = {"build": ("build", "approve"), "define": ("define",)}
+
+    def can_see(self, user: str, section: str) -> bool:
+        """Use agent is for every signed-in user; Build and Define only for users with a right in them (ADR 0019 decision 9)."""
+        return any(self.config.may(user, right) for right in self.SECTIONS.get(section, ())) if section in self.SECTIONS else True
+
     def require(self, user: str, right: str, what: str) -> None:
         if not self.config.may(user, right):
             raise Refused(f"you may not {what}: studio.yaml does not give {user} the {right!r} right", 403)
@@ -126,7 +132,7 @@ def page(studio: Studio, user: str, title: str, body: str, section: str = "use")
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)} · {esc(studio.title)}</title><link rel="stylesheet" href="/static/studio.css"></head>
 <body><header><a class="brand" href="/">{esc(studio.title)}</a>
-<nav>{link("use", "/", "Use agent")}{link("build", "/build", "Build")}{link("define", "/define", "Define")}</nav>
+<nav>{link("use", "/", "Use agent")}{link("build", "/build", "Build") if studio.can_see(user, "build") else ""}{link("define", "/define", "Define") if studio.can_see(user, "define") else ""}</nav>
 <span class="user">{esc(user)}</span></header>
 <main>{flashes}{body}</main></body></html>"""
 
@@ -268,7 +274,7 @@ def post_decision(studio: Studio, user: str, name: str, request_id: str, form: d
         raise Refused(f"you may not decide {name}'s held calls: studio.yaml gives {user} no 'calls' right for it", 403)
     decision = form.get("decision", "")
     try:
-        req = decide(studio.farm, agent, request_id, decision, user, form.get("digest", ""), form.get("note", "")[:500])
+        req = decide(studio.farm, agent, request_id, decision, user, form.get("digest", ""), form.get("note", "")[:500], studio.config)
     except AgentError as exc:
         raise Refused(str(exc)) from exc
     studio.audit(user, f"call-{decision}", agent=name, request=request_id, digest=req.get("digest"), status=req.get("status"))
@@ -566,6 +572,10 @@ def make_handler(studio: Studio):
             user = self._user()
             if user is None:
                 return
+            section = path.strip("/").split("/")[0]
+            if section in studio.SECTIONS and not studio.can_see(user, section):
+                return self._error(user, 403, f"{section.capitalize()} is for users with a right in it in studio.yaml; "
+                                              f"{user} may only use agents")
             try:
                 for pattern, handler in gets:
                     m = pattern.match(path)

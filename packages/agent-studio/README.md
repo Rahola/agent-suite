@@ -48,7 +48,7 @@ Without a configuration the studio offers only "Use agent".
 
 ## Who may do what
 
-A signed-in user who is not listed in `studio.yaml` may only use agents. These rights are given per user:
+A signed-in user who is not listed in `studio.yaml` may only use agents: Build and Define are neither shown nor readable for them. These rights are given per user; `build` or `approve` also lets a user read Build, and `define` lets them read Define:
 
 | Right | Allows |
 |---|---|

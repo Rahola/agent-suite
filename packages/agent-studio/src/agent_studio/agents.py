@@ -103,8 +103,15 @@ def approver_env(agent: str) -> str:
     return farm_approver_env(agent)
 
 
-def decide(farm: Farm, agent: Agent, request_id: str, decision: str, by: str, digest: str, note: str) -> dict[str, Any]:
-    """Approve or deny a held call with the agent's approver token, held on the server (ADR 0019 decision 5)."""
+def decide(farm: Farm, agent: Agent, request_id: str, decision: str, by: str, digest: str, note: str, config) -> dict[str, Any]:
+    """Approve or deny a held call with the agent's approver token, held on the server (ADR 0019 decision 5).
+
+    ``by`` must have the ``calls`` right for this agent in ``config`` (studio.yaml): the check is here, not
+    only in the page that calls this, so no caller can decide without it.
+    """
+    user = config.user(by)
+    if "calls" not in user.may or agent.name not in user.calls:
+        raise AgentError(f"{by} may not decide {agent.name}'s held calls: studio.yaml gives no 'calls' right for it")
     if not APPROVAL_ID.match(request_id):
         raise AgentError("not an approval request id")
     if decision not in ("approve", "deny"):

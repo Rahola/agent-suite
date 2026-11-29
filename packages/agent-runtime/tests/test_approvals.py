@@ -85,7 +85,7 @@ def test_a_request_changed_on_disk_is_refused(spec, queue, sandbox, tmp_path):
     path.write_text(json.dumps(data))
     reloaded = ApprovalQueue(spec, queue.registry, "sha256:bundle", tmp_path / "approvals")
     with pytest.raises(ApprovalError, match="changed after it was made"):
-        reloaded.decide(req.id, "approve", "Approver")
+        reloaded.decide(req.id, "approve", "Approver", digest=data["digest"])
     assert sandbox.outbox == []
 
 
@@ -93,7 +93,7 @@ def test_the_grant_is_checked_again_when_approved(spec, queue, sandbox):
     held_run(spec, queue)
     (req,) = queue.list("pending")
     queue.spec = spec.model_copy(update={"tools": [t for t in spec.tools if t.name != "send_email"]})
-    done = queue.decide(req.id, "approve", "Approver")
+    done = queue.decide(req.id, "approve", "Approver", digest=req.digest)
     assert (done.status, done.error) == ("failed", "tool_not_granted") and sandbox.outbox == []
 
 
@@ -124,7 +124,7 @@ def test_requests_survive_a_restart_and_the_log_is_chained(spec, queue, sandbox,
     held_run(spec, queue)
     (req,) = queue.list()
     again = ApprovalQueue(spec, reference_registry(sandbox), "sha256:bundle", tmp_path / "approvals")
-    assert again.decide(req.id, "approve", "Approver").status == "approved"
+    assert again.decide(req.id, "approve", "Approver", digest=req.digest).status == "approved"
     log = tmp_path / "approvals" / "approvals.log"
     assert [json.loads(line)["event"] for line in log.read_text().splitlines()] == ["requested", "approved"]
     assert verify_log(tmp_path / "approvals") == []
@@ -145,3 +145,13 @@ def test_without_a_queue_the_call_is_denied_as_before(spec, sandbox):
     trace = Agent(spec, ScriptedModel([ModelTurn(tool_calls=[ToolCall("c1", "send_email", MAIL)]), ModelTurn(text="ok")]),
                   reference_registry(sandbox)).run("x")
     assert trace.tool_calls[0].attrs["reason"] == "approval_required" and sandbox.outbox == []
+
+
+def test_approving_without_the_digest_is_refused(spec, queue, sandbox):
+    """Review of #55: the digest is required at the trust boundary, not only by the clients."""
+    held_run(spec, queue)
+    (req,) = queue.list()
+    with pytest.raises(ApprovalError, match="needs the digest"):
+        queue.decide(req.id, "approve", "Approver")
+    assert sandbox.outbox == [] and queue.get(req.id).status == "pending"
+    assert queue.decide(req.id, "deny", "Approver").status == "denied"  # denying needs no digest

@@ -74,6 +74,7 @@ def world(tmp_path, capsys):
             "you@example.com": {"may": ["build", "approve", "calls", "define"], "approver": "Example Approver",
                                 "key_env": "STUDIO_KEY_YOU", "calls": ["handbook-assistant"]},
             "viewer@example.com": {},
+            "builder@example.com": {"may": ["build"]},
         },
         "define": {"workspace": "workspace", "skills": "skills", "catalog": "pipelines/handbook/tool-catalog.yaml",
                    "budget_eur": 0.5, "max_output_tokens": 4000},
@@ -147,13 +148,31 @@ def test_the_pipeline_runs_is_approved_and_packaged_from_the_studio(you, world):
     assert actions == ["build-run", "build-approve", "build-run", "build-package"]
 
 
-def test_a_viewer_sees_but_cannot_act(viewer, you):
+def test_an_unlisted_user_only_uses_agents(viewer, you):
+    """Review of #55: ADR 0019 decision 9, an unlisted user neither acts in nor reads Build and Define."""
     run_pipeline(you)
-    _, _, page = call(viewer["url"] + "/build/handbook")
-    assert "waiting-approval" in page and "Approve the spec" not in page and "Run the pipeline" not in page
+    you["drafter"].answer = POLICY
+    call(you["url"] + "/define/policy/draft", {"name": "demo-policy", "doc1": GOVERNANCE})
+    nav = call(viewer["url"] + "/")[2]
+    assert 'href="/build"' not in nav and 'href="/define"' not in nav
+    for path in ("/build", "/build/handbook", "/define", "/define/policy/demo-policy"):
+        status, _, body = call(viewer["url"] + path)
+        assert status == 403 and "may only use agents" in body, path
     for action, data in (("run", {}), ("approve", {"which": "spec"}), ("package", {})):
         status, _, body = call(viewer["url"] + f"/build/handbook/{action}", data)
         assert status == 403 and "studio.yaml does not give viewer@example.com" in body
+
+
+def test_a_builder_reads_build_but_cannot_approve_or_define(world, you):
+    run_pipeline(you)
+    s = start(world, user="builder@example.com")
+    try:
+        _, _, page = call(s["url"] + "/build/handbook")
+        assert "waiting-approval" in page and "Run the pipeline" in page and "Approve the spec" not in page
+        assert call(s["url"] + "/build/handbook/approve", {"which": "spec"})[0] == 403
+        assert call(s["url"] + "/define")[0] == 403
+    finally:
+        s["server"].shutdown()
 
 
 def test_an_approval_is_refused_when_nothing_waits_or_the_key_is_missing(you, world):
@@ -396,3 +415,22 @@ def test_drafts_stop_at_the_daily_budget(world):
         assert sum(spent.values()) <= 0.006
     finally:
         s["server"].shutdown()
+
+
+def test_decide_checks_the_right_itself(world, farm):
+    """Review of #55: the calls right is checked in agents.decide, not only by the page that calls it."""
+    from agent_studio.agents import AgentError, decide
+
+    config = load_config(world["config"])
+    agent = farm.agent("handbook-assistant")
+    with pytest.raises(AgentError, match="may not decide"):
+        decide(farm, agent, "apr-" + "0" * 24, "deny", "viewer@example.com", "", "", config)
+
+
+def test_an_unreadable_spend_file_stops_drafts(you, world):
+    """Review of #55: the daily budget fails closed."""
+    folder = world["base"] / "workspace"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "spend.json").write_text("{not json")
+    status, _, body = draft_policy(you)
+    assert status == 400 and "spend is unknown" in body and you["drafter"].made == []
