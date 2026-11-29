@@ -15,20 +15,24 @@ from .define import Workspace
 
 DOCKERFILE = """\
 FROM python:3.12-slim
-COPY packages/agent-spec /src/agent-spec
-COPY packages/agent-providers /src/agent-providers
-COPY packages/agent-runtime /src/agent-runtime
-COPY packages/agent-testsuite /src/agent-testsuite
-COPY packages/agent-factory /src/agent-factory
-COPY packages/agent-pipeline /src/agent-pipeline
-COPY packages/agent-studio /src/agent-studio
+# The repository layout is kept under /src: agent_factory/terraform links to infra/terraform (ADR 0020).
+COPY packages/agent-spec /src/packages/agent-spec
+COPY packages/agent-providers /src/packages/agent-providers
+COPY packages/agent-runtime /src/packages/agent-runtime
+COPY packages/agent-testsuite /src/packages/agent-testsuite
+COPY packages/agent-factory /src/packages/agent-factory
+COPY packages/agent-pipeline /src/packages/agent-pipeline
+COPY packages/agent-studio /src/packages/agent-studio
+COPY infra /src/infra
 COPY skills /studio-skills
 # Behind a TLS-inspecting proxy, pass its CA as a build secret; it is not stored in the image:
 #   docker build --secret id=pip_ca,src=/path/to/ca.crt ...
 RUN --mount=type=secret,id=pip_ca,required=false \\
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi \\
-    && pip install --no-cache-dir /src/agent-spec /src/agent-providers /src/agent-runtime /src/agent-testsuite \\
-       "/src/agent-factory[sign]" /src/agent-pipeline /src/agent-studio \\
+    && cd /src/packages \\
+    && pip install --no-cache-dir ./agent-spec ./agent-providers ./agent-runtime ./agent-testsuite \\
+       "./agent-factory[sign]" ./agent-pipeline ./agent-studio \\
+    && cd / \\
     && rm -rf /src \\
     && useradd --uid 10001 --no-create-home studio
 USER 10001
