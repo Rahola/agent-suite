@@ -167,9 +167,24 @@ def _help(tool: str, *path: str) -> str:
     return subprocess.run([str(Path(sys.executable).parent / tool), *path, "--help"], capture_output=True, text=True).stdout
 
 
-def _subcommands(tool: str, *path: str) -> set[str]:
-    found = re.search(r"\{([a-z,-]+)\} \.\.\.", _help(tool, *path))  # a subparser, not an option's choices
+def _subparser_choices(usage: str) -> set[str]:
+    """The subcommands in an argparse usage: `{a,b} ...`, not an option's choices. Python 3.11 and 3.12 wrap
+    the long list onto lines of its own, so whitespace is normalised first."""
+    found = re.search(r"\{([a-z,-]+)\} \.\.\.", re.sub(r"\s+", " ", usage))
     return set(found.group(1).split(",")) if found else set()
+
+
+def _subcommands(tool: str, *path: str) -> set[str]:
+    return _subparser_choices(_help(tool, *path))
+
+
+@pytest.mark.parametrize("usage", [
+    "usage: x [-h] {build,image} ...\n",                                  # one line (Python 3.13)
+    "usage: x [-h]\n         {build,image}\n         ...\n",               # wrapped (Python 3.11, 3.12)
+])
+def test_subcommands_are_read_from_either_usage_layout(usage):
+    assert _subparser_choices(usage) == {"build", "image"}
+    assert _subparser_choices("usage: x [--domain {tasks,scope}] spec") == set()  # an option's choices
 
 
 @pytest.mark.parametrize("guide", GUIDES, ids=lambda p: p.name)
