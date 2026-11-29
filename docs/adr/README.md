@@ -23,3 +23,4 @@ Every significant decision is recorded in its own file: context, decision, conse
 | [0017](0017-risk-assessment-and-audit-package.md) | A risk assessment per agent, and an audit package for each release | Proposed |
 | [0018](0018-held-calls-and-human-approval.md) | Calls that need approval are held, and run once when a person approves them | Proposed |
 | [0019](0019-agent-studio-web-ui.md) | agent-studio, a web UI over the chain, behind Cloudflare Access | Proposed |
+| [0020](0020-module-structure.md) | Module structure: operations out of the factory, infrastructure as its own layer, public APIs only | Proposed |
