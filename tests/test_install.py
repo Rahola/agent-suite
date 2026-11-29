@@ -191,3 +191,14 @@ def test_the_guide_check_catches_a_command_that_does_not_exist(tmp_path, monkeyp
     monkeypatch.setattr(sys.modules[__name__], "GUIDES", [planted])
     with pytest.raises(AssertionError, match=r"agent-ops farm frobnicate.*install/install.sh --no-such-flag"):
         test_the_guides_name_only_commands_and_options_that_exist(planted)
+
+
+def test_an_answer_is_data_never_code(tmp_path):
+    """The answers reach the shell as NUL-separated pairs read into fixed names; no script uses eval (review of #66)."""
+    answers = tmp_path / "a"
+    answers.write_text("DOMAIN=$(touch pwned)`touch pwned2`; rm -rf /\n")
+    raw = helper("answers", answers).stdout
+    pairs = dict(zip(*[iter(raw.split("\0")[:-1])] * 2))
+    assert pairs["DOMAIN"] == "$(touch pwned)`touch pwned2`; rm -rf /" and pairs["FARM_NAME"] == "home"
+    for script in [*SCRIPTS, "lib.sh"]:
+        assert not re.search(r"^\s*eval\b|[;&|]\s*eval\b", (INSTALL / script).read_text(), re.M), script

@@ -107,9 +107,15 @@ answer_questions() {
   [ "$DRY_RUN" = 1 ] && [ ! -f "$file" ] && { info "[dry-run] would ask the questions and write $file and farm.yaml"; return 0; }
   [ -f "$file" ] || : > "$file"
   chmod 600 "$file"
-  local current key value
-  current=$(helper answers "$file")
-  eval "$current"   # helpers.py quotes every value; the answers are not secret
+  local key value
+  # The answers, read as data into the fixed set of names helpers.py knows; nothing in the file is run.
+  while IFS= read -r -d '' key && IFS= read -r -d '' value; do
+    case $key in
+      FARM_NAME|DOMAIN|CF_ACCOUNT_ID|CF_ZONE_ID|CF_TEAM|ALLOW|PORTAL_HOSTNAME|AGENT_HOSTNAME|MODEL|OLLAMA|STUDIO|STUDIO_HOSTNAME)
+        printf -v "$key" '%s' "$value" ;;
+      *) die "unexpected answer key from helpers.py: $key" ;;
+    esac
+  done < <(helper answers "$file")
   for key in FARM_NAME DOMAIN CF_ACCOUNT_ID CF_ZONE_ID CF_TEAM ALLOW PORTAL_HOSTNAME AGENT_HOSTNAME MODEL STUDIO; do
     value=${!key}
     if [ -z "$value" ] || { [ "$INTERACTIVE" = 1 ] && [ ! -s "$DIR/farm.yaml" ] && ! grep -q "^$key=" "$file"; }; then

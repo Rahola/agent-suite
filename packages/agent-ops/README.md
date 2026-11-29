@@ -20,6 +20,11 @@ Moving the operations code out of `agent-factory` takes several steps ([refactor
 - **S5b and S5c.** The farm is split into parts and moves here, with Cloudflare behind an edge interface. This package also ships the Cloudflare Terraform module.
 - **S5d.** This package has its own `agent-ops` command. The old `agent-factory farm / registry / skills / approvals` names print a deprecation line and work until agentsuite 0.3.
 
+## Upgrade notes
+
+- **Since S5d,** the farm's systemd unit runs `agent_ops.cli farm check`. After re-rendering, copy the units again and run `systemctl --user daemon-reload` (`install/upgrade.sh` does both).
+- **Since S6,** `farm.json` lists the studio, like every extra service, under `services`; the old `studio` key is gone. Readers that use `read_farm` keep working (it allows extra fields); a reader that looked for `studio` must look in `services`.
+
 ## The edge
 
 An `Edge` publishes the farm's routes. It does four things:
