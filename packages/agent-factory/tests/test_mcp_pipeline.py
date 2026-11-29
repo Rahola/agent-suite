@@ -12,8 +12,7 @@ import pytest
 import yaml
 
 from agent_factory.cli import main
-from agent_runtime.mcp_tools import close_all
-from agent_runtime.server import AgentService, serve
+from agent_runtime import close_all, AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel, ToolCall, load_manifest
 from agent_testsuite.cli import main as suite_main
 

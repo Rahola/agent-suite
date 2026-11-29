@@ -28,13 +28,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agent_factory.build import BudgetExhausted, FactoryError
-from agent_spec.ledger import Cost, DomainResult, Ledger
-from agent_spec.pipeline import Pipeline
-from agent_testsuite.behavior import BEHAVIOR_DOMAINS
-from agent_testsuite.core import DEFAULT_THRESHOLD
-from agent_testsuite.gate import RECORDINGS_FILE, key_mismatches, load_replay_key, model_access, model_price, replay_key
-from agent_testsuite.recording import ReplayMiss
+from agent_factory import BudgetExhausted, FactoryError
+from agent_spec import Cost, DomainResult, Ledger, Pipeline
+from agent_testsuite import BEHAVIOR_DOMAINS, DEFAULT_THRESHOLD
+from agent_testsuite import RECORDINGS_FILE, key_mismatches, load_replay_key, model_access, model_price, replay_key
+from agent_testsuite import ReplayMiss
 
 from . import approvals, build
 
@@ -156,7 +154,7 @@ def estimate(pipeline: Pipeline, base: Path, ledger: Ledger, providers: str | No
     input and output price. The estimate: the tokens per agent run of this run's last live revision,
     else the tokens of an earlier complete recording (even a stale one), at today's price.
     """
-    from agent_factory.build import FactoryError as _FactoryError, behaviour_case_count
+    from agent_factory import FactoryError as _FactoryError, behaviour_case_count
     from agent_spec import load_spec
 
     behaviour = pipeline.behaviour()

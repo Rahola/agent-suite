@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from agent_factory.attest import keygen, load_public_key, sign_envelope, verify_envelope
+from agent_factory import keygen, load_public_key, sign_envelope, verify_envelope
 from agent_pipeline import approvals
 from agent_pipeline.cli import main
 from agent_pipeline.runner import EXIT_USAGE, EXIT_WAITING, load
@@ -143,7 +143,7 @@ def test_a_forged_or_edited_approval_file_stops_the_run(work, go, approve, tmp_p
     assert result.code == EXIT_USAGE and "does not verify" in "\n".join(result.lines)
 
     # Signed properly, but with a key that is not the listed one.
-    from agent_factory.attest import load_private_key
+    from agent_factory import load_private_key
 
     other, _ = keygen(tmp_path / "forger")
     record["note"] = None
@@ -222,7 +222,7 @@ def test_status_shows_pending_approval_actions_minutes_and_the_identity_caveat(w
 
 
 def test_a_validly_signed_but_malformed_record_stops_the_run_with_exit_2(work, go, approve):
-    from agent_factory.attest import load_private_key
+    from agent_factory import load_private_key
 
     go(work)
     assert approve(work) == 0

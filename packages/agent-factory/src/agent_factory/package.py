@@ -30,7 +30,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from agent_spec import load_manifest, load_policy, load_risk_assessment, load_spec, manual_risk_controls, verify_bundle
-from agent_spec.ledger import LEDGER_FILE, path_sha256
+from agent_spec import LEDGER_FILE, path_sha256
 
 from . import __version__
 from .build import FactoryError, load_adapter
@@ -55,7 +55,7 @@ def _digest(files: dict[str, str], meta: dict[str, Any]) -> str:
 
 def _risk_check(bundle: Path, risk_path: Path):
     """(assessment, test names, issues) for the bundle's spec, policy and tasks."""
-    from agent_testsuite.risk import case_ids, check_risk_assessment
+    from agent_testsuite import case_ids, check_risk_assessment
 
     try:
         assessment = load_risk_assessment(risk_path)
@@ -159,7 +159,7 @@ def write_package(bundle: str | Path, risk: str | Path, out: str | Path, *, sbom
             shutil.copyfile(Path(ledger_dir) / name, out / "ledger" / name)
 
     report = _read_json(bundle / "report.json")
-    from agent_testsuite.risk import evidence
+    from agent_testsuite import evidence
 
     risks = evidence(assessment, names, report)
     (out / "summary.md").write_text(summary(manifest, assessment, risks, report, given, checks), encoding="utf-8")
@@ -345,7 +345,7 @@ def summary(manifest: dict[str, Any], assessment, risks: dict[str, dict[str, Any
     lines += ["## What still needs a person or is missing", ""] + [f"- {i}" for i in open_items or ["nothing"]] + [""]
 
     if report and report.get("frameworks"):
-        from agent_testsuite.frameworks import coverage_markdown
+        from agent_testsuite import coverage_markdown
 
         lines += coverage_markdown(report["frameworks"])
     lines += ["Check this package with `agent-factory verify-package` and the public keys you hold; "

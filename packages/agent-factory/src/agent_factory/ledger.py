@@ -11,8 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from agent_spec import load_manifest
-from agent_spec.ledger import LEDGER_FILE, Ledger, LedgerError, changed_inputs, digest, ledger_text, load_ledger
+from agent_spec import load_manifest, LEDGER_FILE, Ledger, LedgerError, changed_inputs, digest, ledger_text, load_ledger
 
 from .attest import keyid, load_public_key, verify_envelope
 from .build import FactoryError

@@ -5,7 +5,7 @@ import pytest
 
 from agent_factory import registry
 from agent_factory.cli import main
-from agent_runtime.server import AgentService, serve
+from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel
 
 

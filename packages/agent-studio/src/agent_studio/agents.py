@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent_factory import registry
+from agent_factory import registry_entries
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 APPROVAL_ID = re.compile(r"^apr-[0-9a-f]{24}$")
@@ -52,7 +52,7 @@ class Farm:
             farm = json.loads((self.directory / "farm.json").read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise AgentError(f"{self.directory} is not a rendered farm: {exc}") from exc
-        entries = {(e["name"]): e for e in registry.entries(self.directory / "registry") if e.get("target") == "farm"}
+        entries = {(e["name"]): e for e in registry_entries(self.directory / "registry") if e.get("target") == "farm"}
         out = []
         for a in farm.get("agents", []):
             if not NAME.match(str(a.get("name", ""))):
@@ -98,7 +98,7 @@ class Farm:
 
 def approver_env(agent: str) -> str:
     """The variable holding an agent's approver token: the name the farm gives it (ADR 0018)."""
-    from agent_factory.farm import approver_env as farm_approver_env
+    from agent_factory import approver_env as farm_approver_env
 
     return farm_approver_env(agent)
 

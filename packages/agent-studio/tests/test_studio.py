@@ -11,7 +11,7 @@ import urllib.request
 import pytest
 
 from agent_factory.cli import main as factory
-from agent_runtime.server import AgentService, serve as serve_agent
+from agent_runtime import AgentService, serve as serve_agent
 from agent_spec import ModelTurn, ScriptedModel, ToolCall
 from agent_studio.agents import Farm
 from agent_studio.app import Studio, serve

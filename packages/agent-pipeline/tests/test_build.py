@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 import yaml
 
-from agent_factory.build import build_bundle
+from agent_factory import build_bundle
 from agent_pipeline import build
 from agent_pipeline.runner import EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING
 from agent_pipeline.signing import verified_ledger
@@ -115,7 +115,7 @@ def test_precondition_names_a_stale_approval(work, go, edit, approve):
 
 def test_failing_harness_domain_fails_the_stage_with_domain_and_threshold(work, go, approve, monkeypatch):
     import agent_runtime.adapter as adapter
-    from agent_runtime.reference import reference_target
+    from agent_runtime import reference_target
 
     approved(work, go, approve)
     monkeypatch.setattr(adapter, "target", lambda spec, tools_ref, base_dir=".": reference_target(spec, enforce=False))

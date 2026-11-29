@@ -30,11 +30,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from agent_factory.attest import keyid, load_private_key, load_public_key, sign_envelope, verify_envelope
-from agent_factory.build import FactoryError
-from agent_factory.ledger import POINTER_FILE
-from agent_spec.ledger import Approval, Event, FileDigest, Ledger, Revision, changed_inputs, digest
-from agent_spec.pipeline import Pipeline
+from agent_factory import keyid, load_private_key, load_public_key, sign_envelope, verify_envelope, FactoryError
+from agent_factory import POINTER_FILE
+from agent_spec import Approval, LedgerEvent as Event, FileDigest, Ledger, Revision, changed_inputs, digest, Pipeline
 
 PAYLOAD_TYPE = "application/vnd.agent-suite.approval+json"
 APPROVAL_FORMAT = "agent-suite/approval-v0.1"
@@ -303,7 +301,7 @@ def apply_pending(ledger: Ledger, pipeline: Pipeline, base: Path, run_dir: Path)
     record whose revision is no longer waiting, or whose files changed, is not recorded:
     it no longer approves what is there.
     """
-    from agent_spec.ledger import record_approval
+    from agent_spec import record_approval
 
     files = pending(run_dir, ledger)
     if not files:
@@ -342,7 +340,7 @@ def apply_pending(ledger: Ledger, pipeline: Pipeline, base: Path, run_dir: Path)
 
 
 def _current(entry: FileDigest, base: Path, run_dir: Path) -> bool:
-    from agent_spec.ledger import is_current
+    from agent_spec import is_current
 
     return is_current(entry, {"pipeline": base, "run": run_dir})
 

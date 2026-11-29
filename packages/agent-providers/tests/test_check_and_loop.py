@@ -3,8 +3,7 @@ import json
 from agent_providers import check
 from agent_providers.cli import main
 from agent_providers.openai_compat import OpenAICompatModel
-from agent_runtime import Agent
-from agent_runtime.reference import reference_registry
+from agent_runtime import Agent, reference_registry
 from agent_spec import ModelTurn, ScriptedModel, ToolCall
 
 

@@ -7,7 +7,7 @@ import json
 import pytest
 import yaml
 
-from agent_runtime.reference import reference_target
+from agent_runtime import reference_target
 from agent_spec import load_risk_assessment, load_spec
 from agent_testsuite.cli import main
 from agent_testsuite.frameworks import FRAMEWORKS
