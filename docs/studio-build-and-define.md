@@ -20,6 +20,7 @@ The studio's container sees `farm/studio/` as `/studio`. Everything it needs is 
 | `pipelines/handbook/` | `pipeline.yaml`, with the spec, policy, catalog, tasks and risk assessment beside it, and `keys/approver.pub` | `examples/` in the checkout |
 | `providers.yaml` | The models' prices, so that drafts and live runs are counted in EUR | You write it, in step 3 |
 | `runs/handbook/`, `workspace/` | The run ledger and the drafts | The studio writes them |
+| `/studio-skills` (in the image, not in `farm/studio`) | The skills Define drafts with | `agent-studio dockerfile` copies `skills/` there. A studio image built another way must ship them at that path, or `define.skills` must point to where they are |
 
 **Two things to know about the keys:**
 - **Your approver key stays on the server** ([ADR 0019](adr/0019-agent-studio-web-ui.md), decision 5). Whoever controls the server can approve as you. That is fine for a demo on your own server. For real approvals, keep the key on your own machine and use `agent-pipeline approve` there.
@@ -58,7 +59,7 @@ sudo install -m 600 $R/keys/pipeline/signing.key $F/keys/pipeline.key
 sudo install -m 600 $R/keys/approver/signing.key $F/keys/approver.key
 ```
 
-**3. The prices**, so that the studio can bound every draft and the behaviour tests in EUR. The figures below are an **example only**: check them against Mistral's current price list before you rely on them. A price that is too low makes the bound too low.
+**3. The prices**, so that the studio can bound every draft and the behaviour tests in EUR. The figures below are an **example only**: check them against [Mistral's price list](https://mistral.ai/pricing) before you rely on them, and convert to EUR if it is in another currency. A price that is too low makes the bound too low.
 
 ```bash
 sudo tee $F/providers.yaml >/dev/null <<'EOF'

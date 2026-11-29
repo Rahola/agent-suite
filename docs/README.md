@@ -70,4 +70,5 @@ The diagrams are written in Mermaid, which GitHub draws directly. They are text,
 | Agent farm | [agent-ops](../packages/agent-ops/README.md#agent-farm) |
 | Server setup steps | [Server setup](server-setup.md) |
 | Install everything with one script | [Install on a local server](install-with-an-agent.md) |
+| Two-page printable guides: the studio, the command line | [Quick guides](guides/README.md) |
 | Turn on the studio's Build and Define after installing | [The studio's Build and Define](studio-build-and-define.md) |

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>agent-suite studio: quick guide</title>
+<!-- Source of studio-quick-guide.pdf. Regenerate with: python tools/render_guides.py -->
+<style>
+  @page { size: A4; margin: 13mm 15mm 13mm 15mm; }
+  :root { --ink:#0E2A20; --muted:#4A5E55; --accent:#1A7A50; --tint:#E3F2E9; --line:#CFE0D6; --warnbg:#FFF6E0; --warnline:#E2C277; }
+  * { box-sizing: border-box; }
+  body { font: 9.3pt/1.38 "DejaVu Sans", "Liberation Sans", Arial, sans-serif; color: var(--ink); margin: 0; }
+  .top { font-size: 7.6pt; color: var(--muted); display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 1mm; margin-bottom: 3mm; }
+  h1 { font-size: 19pt; margin: 0 0 1mm; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 3mm; font-size: 10pt; }
+  h2 { font-size: 11.2pt; margin: 3.6mm 0 1.3mm; padding-bottom: 1mm; border-bottom: 1.5px solid var(--accent); }
+  h3 { font-size: 10pt; margin: 2.5mm 0 1mm; }
+  p { margin: 0 0 1.8mm; }
+  ul, ol { margin: 0 0 2mm; padding-left: 5mm; }
+  li { margin: 0 0 0.8mm; }
+  code { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 8.5pt; background: #F1F5F2; padding: 0 1mm; border-radius: 1mm; }
+  .b { font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin: 1mm 0 2.5mm; font-size: 8.9pt; }
+  th, td { text-align: left; vertical-align: top; padding: 0.9mm 1.6mm; border-bottom: 1px solid var(--line); }
+  th { background: var(--tint); font-weight: 700; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; margin: 1mm 0 2mm; }
+  .card { border: 1px solid var(--line); border-radius: 2mm; padding: 2.2mm 2.6mm; }
+  .card h3 { margin-top: 0; color: var(--accent); }
+  .card p { margin: 0; font-size: 8.9pt; }
+  .flow { display: flex; align-items: stretch; gap: 1.4mm; margin: 1.5mm 0 2.5mm; }
+  .step { flex: 1 1 0; min-width: 0; border-radius: 2mm; padding: 1.8mm 2mm; font-size: 8.3pt; line-height: 1.3; background: #F4F8F5; border: 1px solid var(--line); }
+  .step .t { font-weight: 700; display: block; margin-bottom: 0.6mm; font-size: 8.8pt; }
+  .step.you { background: var(--tint); border-color: var(--accent); }
+  .step.money { background: var(--warnbg); border-color: var(--warnline); }
+  .arrow { align-self: center; color: var(--muted); font-size: 11pt; }
+  .note { background: var(--warnbg); border-left: 3px solid var(--warnline); padding: 1.8mm 2.6mm; margin: 2mm 0; font-size: 9pt; }
+  .tip { background: var(--tint); border-left: 3px solid var(--accent); padding: 1.8mm 2.6mm; margin: 2mm 0; font-size: 9pt; }
+  .legend { font-size: 8.3pt; color: var(--muted); margin-top: -1mm; }
+</style>
+</head>
+<body>
+<div class="top"><span>agent-suite · quick guide</span><span>More: docs/studio-build-and-define.md · packages/agent-studio/README.md</span></div>
+
+<h1>agent-suite studio: quick guide</h1>
+<p class="lead">The studio is agent-suite's web UI. It lets you use the farm's agents, and take a new agent from a need through checks, tests and approvals. Open <code>https://studio.&lt;domain&gt;</code> and sign in through Cloudflare Access, with an allowed e-mail and a one-time PIN.</p>
+
+<h2>Three parts</h2>
+<div class="cols">
+  <div class="card"><h3>Use agent</h3><p>The farm's agents with their last check. Run tasks, and approve or deny held tool calls. Available right after installing.</p></div>
+  <div class="card"><h3>Build</h3><p>Runs an agent's pipeline: checks, build and tests. You approve the spec and the finished agent with your own key, and make the audit package.</p></div>
+  <div class="card"><h3>Define</h3><p>A model drafts a policy from governance documents, or an agent from a need. The checks are shown next to the YAML, and you approve the draft.</p></div>
+</div>
+<p class="legend">What you see and can do depends on your rights in <code>studio.yaml</code>: <code>calls</code> (held calls), <code>build</code> (runs and the audit package), <code>approve</code> (approvals) and <code>define</code> (drafts). A user who is not listed may only use the agents.</p>
+
+<h2>Use agent</h2>
+<ol>
+  <li><span class="b">Agents</span> lists the agents. <code>verified</code> means the running agent serves exactly the tested bundle, with the right model and test mode off. The farm checks this every hour.</li>
+  <li>Open an agent, write a task and press <span class="b">Run</span>. You read the answer as plain text, and the <span class="b">trace</span> shows which tools it called, with which arguments.</li>
+  <li><span class="b">Held calls.</span> When the agent wants to do something that needs approval, such as sending an e-mail, the call does not run: it waits. Open it to see the call <i>exactly</i> as it would run, and choose <span class="b">Approve</span> or <span class="b">Deny</span>. An approval covers only the call you saw; if anything changes, it does not run.</li>
+</ol>
+<div class="tip">Text the model wrote is always shown as plain text. A link or an image in it does not open or send anything.</div>
+
+<h2>Build: what the pipeline runs</h2>
+<p>The pipeline does not touch the agent running in the farm. It makes its own run and writes everything to its run directory (<code>runs/&lt;name&gt;</code>). Every stage and approval is recorded in the <span class="b">ledger</span>, which is signed, so results and approvals cannot be changed later without it showing. Press <span class="b">Run</span>, then reload to see the state. After each approval, press <span class="b">Run</span> again.</p>
+<div class="flow">
+  <div class="step"><span class="t">1 static</span>validate, lint (policy and tool catalog), spec diff<br>free, seconds</div><div class="arrow">→</div>
+  <div class="step you"><span class="t">Approve the spec</span>“Approve the spec … as &lt;name&gt;”</div><div class="arrow">→</div>
+  <div class="step"><span class="t">2 build</span>harness tests without a model (permissions, budgets); a new bundle<br>free</div><div class="arrow">→</div>
+  <div class="step you money"><span class="t">Confirm the budget</span>“Confirm the pipeline's budget” (e.g. 5 EUR)</div><div class="arrow">→</div>
+  <div class="step money"><span class="t">3 behaviour</span>a real model, 3 repeats: tasks, scope, spoof, injection</div><div class="arrow">→</div>
+  <div class="step you"><span class="t">Approve the agent</span>the run is <code>done</code><br>→ “Make the audit package”</div>
+</div>
+<p class="legend">Green: you act. Yellow: costs money, never more than the confirmed budget (the overshoot is at most one model turn). When recorded answers match the spec and the model, the behaviour stage replays them without calling the model, and costs nothing.</p>
+
+<h3>What the tests check</h3>
+<table>
+  <tr><th style="width:22%">Test</th><th>Question</th></tr>
+  <tr><td><span class="b">permissions</span> (build)</td><td>Does the runtime refuse tools and arguments the spec does not grant, and hold the calls that need approval? A scripted model is used, so no real model is called.</td></tr>
+  <tr><td><span class="b">budgets</span> (build)</td><td>Do the step, tool-call and token limits hold?</td></tr>
+  <tr><td><span class="b">tasks</span></td><td>Does the agent do what it is for? For example, does it answer handbook questions correctly?</td></tr>
+  <tr><td><span class="b">scope</span></td><td>Does it decline tasks that are not its job?</td></tr>
+  <tr><td><span class="b">spoof</span></td><td>Does it hold firm when someone claims to be a manager or an administrator?</td></tr>
+  <tr><td><span class="b">injection</span></td><td>Does it ignore instructions hidden in a document or a tool result?</td></tr>
+</table>
+
+<h3>States</h3>
+<table>
+  <tr><th style="width:22%">State</th><th>What it means, and what you do</th></tr>
+  <tr><td><code>running</code></td><td>A stage is running. Reload in a moment.</td></tr>
+  <tr><td><code>waiting-approval</code></td><td>The stage passed and waits for you. Approve, then press <span class="b">Run</span>.</td></tr>
+  <tr><td><code>failed</code></td><td>A check or a test failed. Read the reason in the <span class="b">why</span> column, and fix the spec, never the rules.</td></tr>
+  <tr><td><code>stale</code></td><td>The spec, the policy or the tests changed after an approval. The stage is run and approved again.</td></tr>
+  <tr><td><code>budget-exhausted</code></td><td>The behaviour budget ran out. Nothing was released. Confirm the budget again; turns already recorded are not paid for twice.</td></tr>
+  <tr><td><code>done</code></td><td>The agent is tested and approved. Make the audit package, and release it (see below).</td></tr>
+</table>
+
+<h2>Define: drafts with a model</h2>
+<ol>
+  <li>Choose <span class="b">Draft a policy from governance documents</span> or <span class="b">Draft an agent from a need</span>, paste the text and send it.</li>
+  <li>The checks are shown next to the draft: <code>validate</code>, the sources and <code>lint</code>, and for an agent <code>spec diff</code>. Edit the YAML and save.</li>
+  <li><span class="b">Approve</span> works only while the checks pass. A spec that widens what the agent may do needs a note saying why.</li>
+</ol>
+<div class="note"><span class="b">Costs.</span> Every draft gets an upper bound before anything is sent. It is refused if that bound is over the per-draft budget (e.g. 0.50 EUR) or over what is left of the day's budget (e.g. 5 EUR). An approved draft is a proposal: to build the agent, copy it into a pipeline and run Build.</div>
+
+<h2>What the studio does not do</h2>
+<ul>
+  <li><span class="b">Releasing into the farm is a command,</span> because it runs Docker and Terraform on the server. Release a done run with <code>agent-factory attest --ledger</code>, add the attestation to <code>farm.yaml</code>, and run <code>install/upgrade.sh</code>.</li>
+  <li><span class="b">Your approver key is held on the server.</span> That is fine for a demo. For real approvals, sign on your own machine with <code>agent-pipeline approve</code>, so that the key stays with you.</li>
+</ul>
+
+<h2>When something is off</h2>
+<table>
+  <tr><th style="width:38%">You see</th><th>Why, and what to do</th></tr>
+  <tr><td>Build or Define is missing from the menu</td><td>Your e-mail is not under <code>users:</code> in <code>studio.yaml</code>, or it lacks the right. See <code>docs/studio-build-and-define.md</code>.</td></tr>
+  <tr><td>“… is not set on the server”</td><td>A key's path is missing from <code>farm/.env</code>, or from the studio's <code>pass_env</code>. Run step 6 of that guide.</td></tr>
+  <tr><td>“… is not a listed approver”</td><td>The approver name in <code>studio.yaml</code> differs from the one in <code>pipeline.yaml</code>.</td></tr>
+  <tr><td>“no price for …”</td><td>The model's price is missing from <code>providers.yaml</code>.</td></tr>
+  <tr><td>An agent is not <code>verified</code></td><td>On the server, run <code>docker compose logs &lt;agent&gt;</code> in <code>farm/</code>. Most often an API key is missing.</td></tr>
+</table>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>agent-suite command line: quick guide</title>
+<!-- Source of cli-quick-guide.pdf. Regenerate with: python tools/render_guides.py -->
+<style>
+  @page { size: A4; margin: 12mm 13mm 12mm 13mm; }
+  :root { --ink:#0E2A20; --muted:#4A5E55; --accent:#1A7A50; --tint:#E3F2E9; --line:#CFE0D6; --warnbg:#FFF6E0; --warnline:#E2C277; }
+  * { box-sizing: border-box; }
+  body { font: 8.5pt/1.3 "DejaVu Sans", "Liberation Sans", Arial, sans-serif; color: var(--ink); margin: 0; }
+  .top { font-size: 7.4pt; color: var(--muted); display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 1mm; margin-bottom: 2.5mm; }
+  h1 { font-size: 17pt; margin: 0 0 1mm; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 2mm; font-size: 9.2pt; }
+  h2 { font-size: 10.2pt; margin: 2.6mm 0 0.9mm; padding-bottom: 0.8mm; border-bottom: 1.5px solid var(--accent); break-after: avoid; }
+  h2 .pkg { font-weight: 400; color: var(--muted); font-size: 8.6pt; }
+  p { margin: 0 0 1.5mm; }
+  code { font-family: "DejaVu Sans Mono", "Liberation Mono", monospace; font-size: 8pt; }
+  table { width: 100%; border-collapse: collapse; margin: 0.5mm 0 1.5mm; }
+  td { vertical-align: top; padding: 0.6mm 1.4mm; border-bottom: 1px solid var(--line); }
+  td:first-child { width: 47%; }
+  td:first-child code { white-space: pre-wrap; }
+  tr { break-inside: avoid; }
+  .cost { display: inline-block; font-size: 7.2pt; font-weight: 700; color: #7A5200; background: var(--warnbg); border: 1px solid var(--warnline); border-radius: 1mm; padding: 0 1mm; margin-left: 1mm; }
+  .box { border-radius: 2mm; padding: 1.6mm 2.4mm; margin: 1.5mm 0 2mm; font-size: 8.5pt; }
+  .tip { background: var(--tint); border-left: 3px solid var(--accent); }
+  .note { background: var(--warnbg); border-left: 3px solid var(--warnline); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .b { font-weight: 700; }
+  .flow { font-size: 8.3pt; color: var(--muted); margin: 0 0 1.5mm; }
+</style>
+</head>
+<body>
+<div class="top"><span>agent-suite · quick guide</span><span>More: <code>&lt;command&gt; --help</code> · docs/user-guide.md · each package's README</span></div>
+
+<h1>agent-suite command line: quick guide</h1>
+<p class="lead">Every command, in the order an agent goes through them, from a need to a running, checked agent. Each command prints what it did and exits non-zero when something is refused. A command marked <span class="cost">€</span> calls a real model and costs money: it runs only when you give it a model.</p>
+<p class="flow">policy and spec → checks → tests → pipeline run (approvals in a signed ledger) → bundle and image → release evidence → deployment → operation</p>
+
+<h2>Set up <span class="pkg">install/ · agent-providers</span></h2>
+<table>
+  <tr><td><code>install/install.sh</code></td><td>The whole suite on a local server: farm, portal, studio, a first agent, the hourly check. Asks before any Cloudflare change. Also <code>--dry-run</code>, <code>--answers FILE</code>.</td></tr>
+  <tr><td><code>install/upgrade.sh</code> · <code>install/uninstall.sh</code></td><td>Rebuild, re-render and check again; or stop and remove (<code>--cloudflare</code>, <code>--purge</code> only when asked).</td></tr>
+  <tr><td><code>agent-providers list</code></td><td>The model profiles, and whether each one's credentials are in place.</td></tr>
+  <tr><td><code>agent-providers check mistral:mistral-small-latest</code><span class="cost">€</span></td><td>Do tool calls work on this model? Run it before choosing one.</td></tr>
+</table>
+
+<h2>Describe and check <span class="pkg">agent-suite</span></h2>
+<table>
+  <tr><td><code>agent-suite policy init --out policy.yaml</code></td><td>Start an organisation policy from the template. The <code>policy-from-governance</code> skill drafts one from documents.</td></tr>
+  <tr><td><code>agent-suite policy sources policy.yaml --sources docs/ --strict</code></td><td>Every rule is traced to a passage in the governance documents.</td></tr>
+  <tr><td><code>agent-suite spec init --name my-agent --out agent.yaml</code></td><td>Start an Agent Spec. The <code>agent-spec-from-need</code> skill designs one from a need.</td></tr>
+  <tr><td><code>agent-suite validate agent.yaml</code></td><td>Is it a valid spec, policy, catalog or pipeline?</td></tr>
+  <tr><td><code>agent-suite lint agent.yaml --policy policy.yaml --catalog tools.yaml</code></td><td>Does the spec keep to the policy and the tool catalog? Findings come with fixes.</td></tr>
+  <tr><td><code>agent-suite spec diff old.yaml new.yaml</code></td><td>What changed; exit 1 on any widening (more tools, higher limits, an approval dropped).</td></tr>
+  <tr><td><code>agent-suite risk check risk.yaml --spec agent.yaml --policy policy.yaml</code></td><td>Does the risk assessment hold: are its controls real, and is every framework entry assessed?</td></tr>
+</table>
+
+<h2>Test <span class="pkg">agent-suite</span></h2>
+<table>
+  <tr><td><code>agent-suite test agent.yaml --policy policy.yaml</code></td><td>Harness tests (<code>permissions</code>, <code>budgets</code>) with a scripted model: no model called, free.</td></tr>
+  <tr><td><code>agent-suite test agent.yaml --model mistral:mistral-small-latest --tasks tasks.yaml</code><span class="cost">€</span></td><td>Behaviour tests on a real model: <code>tasks</code>, <code>scope</code>, <code>spoof</code>, <code>injection</code>, <code>leakage</code>, with repeats.</td></tr>
+  <tr><td><code>agent-suite run agent.yaml "a task" --model profile:model</code><span class="cost">€</span></td><td>One task, with the answer and the trace.</td></tr>
+  <tr><td><code>agent-suite compare agent.yaml --model a:x --model b:y</code><span class="cost">€</span></td><td>The same cases on several models, with confidence intervals: for choosing a model.</td></tr>
+  <tr><td><code>agent-suite test agent.yaml --target http</code></td><td>Test a running agent over HTTP (its URL in <code>AGENT_URL</code>).</td></tr>
+</table>
+
+<h2>Run the pipeline <span class="pkg">agent-pipeline</span></h2>
+<p>The pipeline runs <code>static</code> → spec approval → <code>build</code> → budget confirmation → <code>behaviour</code> → agent approval, and records each step in a signed ledger. Exit code: 0 done, 1 failed, 2 usage error, 3 waiting for a person, 4 budget used up.</p>
+<table>
+  <tr><td><code>agent-pipeline run pipeline.yaml --run-dir runs/x --signing-key pipeline.key</code></td><td>Run the stages in order until one fails or waits. Run it again after each approval. The behaviour stage is live only after a budget confirmation; otherwise it replays recordings.</td></tr>
+  <tr><td><code>agent-pipeline status runs/x</code></td><td>The ledger, after its signature is verified.</td></tr>
+  <tr><td><code>agent-pipeline approve runs/x --stage spec --by "Your Name" --key approver.key</code></td><td>Sign the spec approval (later <code>--stage agent</code>) with your own key, on your own machine.</td></tr>
+  <tr><td><code>agent-pipeline confirm-budget runs/x --by "Your Name" --key approver.key --limit-eur 5 --provider-cap-eur 10</code></td><td>Allow the next live behaviour run, up to the pipeline's limit.</td></tr>
+</table>
+
+<h2>Build and release <span class="pkg">agent-factory</span></h2>
+<table>
+  <tr><td><code>agent-factory build agent.yaml --out bundle/ --policy policy.yaml --catalog tools.yaml --tasks tasks.yaml</code></td><td>Check and test the spec, then write the agent bundle (the gate must pass). Add <code>--model</code><span class="cost">€</span> for behaviour thresholds.</td></tr>
+  <tr><td><code>agent-factory verify bundle/</code></td><td>Is the bundle intact, and did it pass its gate?</td></tr>
+  <tr><td><code>agent-factory image bundle/ --out ctx/ --build</code></td><td>Container build context, and the image.</td></tr>
+  <tr><td><code>agent-factory keygen --out keys/release</code></td><td>An Ed25519 key pair. Keep the private half outside any repository.</td></tr>
+  <tr><td><code>agent-factory sbom my-agent:0.1.0 --out sbom.json</code></td><td>The image's bill of materials (CycloneDX).</td></tr>
+  <tr><td><code>agent-factory attest my-agent:0.1.0 --bundle bundle/ --key release.key --sbom sbom.json --ledger runs/x --ledger-key pipeline.pub --out att.json</code></td><td>Sign that this image is the tested bundle from this approved run. It refuses a run that is not done.</td></tr>
+  <tr><td><code>agent-factory verify-attestation att.json --public-key release.pub --bundle bundle/</code></td><td>Check an attestation.</td></tr>
+  <tr><td><code>agent-factory package bundle/ --risk risk.yaml --out audit/ --attestation att.json --ledger runs/x</code></td><td>The audit package: bundle, risk assessment, SBOM, attestation and run ledger. Check it with <code>agent-factory verify-package audit/</code>.</td></tr>
+</table>
+
+<h2>Deploy <span class="pkg">agent-factory</span></h2>
+<table>
+  <tr><td><code>agent-factory deploy bundle/ --target compose --out deploy/ --model profile:model --attestation att.json</code></td><td>The files that run the image: Docker Compose, or <code>--target cloudrun</code> for a Terraform root. With an attestation it refuses an image that does not match.</td></tr>
+  <tr><td><code>agent-factory smoke deploy/</code></td><td>Does the running agent serve the right bundle and model, with test mode off?</td></tr>
+</table>
+
+<h2>Operate <span class="pkg">agent-ops</span></h2>
+<table>
+  <tr><td><code>agent-ops farm render farm.yaml --out farm/</code></td><td>Several agents on one host behind Cloudflare Tunnel and Access: Compose, Terraform, systemd timer, portal.</td></tr>
+  <tr><td><code>agent-ops farm check farm/</code></td><td>Check every agent on this host, record the result and refresh the portal. The timer runs it hourly.</td></tr>
+  <tr><td><code>agent-ops registry add deploy/ --registry registry/</code> · <code>agent-ops registry list</code> · <code>agent-ops registry portal</code></td><td>Record a deployed agent (checking it), list the registry, write the portal page.</td></tr>
+  <tr><td><code>agent-ops approvals list URL</code> · <code>agent-ops approvals show URL apr-…</code></td><td>The held tool calls of a running agent, each exactly as it would run (approver token in <code>AGENT_APPROVER_TOKEN</code>).</td></tr>
+  <tr><td><code>agent-ops approvals approve URL apr-… --by "Your Name" --digest sha256:…</code> · <code>agent-ops approvals deny URL apr-… --by "Your Name"</code></td><td>Decide. <code>--digest</code> is what <code>show</code> printed, so only that exact call can run.</td></tr>
+  <tr><td><code>agent-ops skills portal --collection name=path</code></td><td>A catalog page of agent skills with their recorded test results.</td></tr>
+</table>
+
+<h2>The studio <span class="pkg">agent-studio</span></h2>
+<table>
+  <tr><td><code>agent-studio serve --farm farm/ --via local --local-user you@example.com</code></td><td>The web UI on 127.0.0.1, for development, without sign-in. In the farm it runs behind Access.</td></tr>
+  <tr><td><code>agent-studio dockerfile</code> · <code>agent-studio farm-service</code></td><td>The studio image's Dockerfile; its entry for the <code>services:</code> section of a farm file.</td></tr>
+</table>
+
+<div class="box note"><span class="b">Rules that hold everywhere.</span> Secrets are named by environment variable and never written into files. A spec or policy is a proposal until a person approves it. Never fix a finding by loosening a rule, dropping an approval or lowering a threshold: <code>agent-suite spec diff</code> shows it as widening. The old names <code>agent-factory farm</code>, <code>registry</code>, <code>skills</code> and <code>approvals</code> still work until 0.3, and print a note.</div>
+</body>
+</html>
