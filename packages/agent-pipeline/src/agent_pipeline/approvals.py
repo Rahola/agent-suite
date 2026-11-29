@@ -32,11 +32,10 @@ from pathlib import Path
 
 from agent_factory import keyid, load_private_key, load_public_key, sign_envelope, verify_envelope, FactoryError
 from agent_factory import POINTER_FILE
-from agent_spec import Approval, LedgerEvent as Event, FileDigest, Ledger, Revision, changed_inputs, digest, Pipeline
+from agent_spec import APPROVAL_FORMAT, BUDGET_FORMAT, Approval, LedgerEvent as Event, FileDigest, Ledger, Revision, changed_inputs, digest, Pipeline
 
 PAYLOAD_TYPE = "application/vnd.agent-suite.approval+json"
-APPROVAL_FORMAT = "agent-suite/approval-v0.1"
-BUDGET_FORMAT = "agent-suite/budget-confirmation-v0.1"
+
 BUDGET_PREFIX = "budget-"
 APPROVALS_DIR = "approvals"
 

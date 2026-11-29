@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 MANIFEST = "bundle.json"
-BUNDLE_VERSION = "agent-suite/bundle-v0.1"
+from .formats import BUNDLE_FORMAT as BUNDLE_VERSION  # noqa: E402
 
 
 def file_sha256(path: str | Path) -> str:

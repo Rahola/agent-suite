@@ -13,11 +13,11 @@ import json
 import re
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from agent_spec import load_manifest, load_spec, verify_bundle
+from agent_spec import Deployment, load_manifest, load_spec, verify_bundle
 
 from .build import FactoryError
 from .image import default_tag, image_ref
@@ -29,36 +29,6 @@ ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 MODEL_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@-]*$")
 
 
-@dataclass
-class Deployment:
-    """Everything a target needs, with nothing platform-specific in it."""
-
-    name: str
-    version: str
-    image: str
-    bundle_digest: str
-    spec_sha256: str
-    policy: str | None
-    target: str
-    model: str
-    port: int = 8080
-    bind: str = "127.0.0.1"  # which host address the port is published on
-    require_token: bool = True
-    pass_env: list[str] = field(default_factory=list)  # credentials, passed by name only
-    memory: str = "512m"
-    cpus: str = "1.0"
-    principal: str = ""
-    platform: dict[str, Any] = field(default_factory=dict)  # target-specific settings
-    card: dict[str, Any] = field(default_factory=dict)  # what the agent is and how it was tested; feeds the registry
-    attestation: dict[str, Any] | None = None  # set when deployment required a signed attestation
-
-
-def needs_approver(d: "Deployment") -> bool:
-    """The agent has a tool that requires approval, so its calls are held for a person (ADR 0018)."""
-    return any(t.get("requires_approval") for t in d.card.get("tools", []))
-
-
-APPROVALS_MOUNT = "/approvals"  # requests and the audit log; a host directory owned by uid 10001
 
 
 def describe_deployment(

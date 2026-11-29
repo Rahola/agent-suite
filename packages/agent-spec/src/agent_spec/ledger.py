@@ -30,7 +30,7 @@ from typing import Any, Iterable, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-LEDGER_FORMAT = "agent-suite/run-v0.1"
+from .formats import LEDGER_FORMAT  # noqa: E402
 LEDGER_FILE = "ledger.json"
 
 # The stages of the first slice, in order. Later slices add stages before and after them.
@@ -188,7 +188,7 @@ class Revision(_Strict):
 
 
 class Ledger(_Strict):
-    format: Literal["agent-suite/run-v0.1"] = LEDGER_FORMAT
+    format: Literal[LEDGER_FORMAT] = LEDGER_FORMAT
     run: str = Field(min_length=1)
     pipeline: FileDigest
     subject: str = Field(min_length=1)

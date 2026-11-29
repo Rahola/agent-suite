@@ -27,13 +27,15 @@ from typing import Any
 
 import yaml
 
+from agent_spec import APPROVALS_MOUNT, FARM_FORMAT, Deployment, Route, approver_env, needs_approver, read_farm, token_env
+
 from . import registry
 from .build import FactoryError
-from .deploy import APPROVALS_MOUNT, FARM, Deployment, describe_deployment, needs_approver
+from .deploy import FARM, describe_deployment
 from .targets.cloudrun import hcl
 from .targets.compose import HEALTHCHECK, LOCKED
 
-FORMAT = "agent-suite/farm-v0.1"
+FORMAT = FARM_FORMAT
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
 LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 DOMAIN = re.compile(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
@@ -61,12 +63,7 @@ NOTE = """\
 """
 
 
-def token_env(agent: str) -> str:
-    return "AGENT_TOKEN_" + agent.upper().replace("-", "_")
-
-
-def approver_env(agent: str) -> str:
-    return "AGENT_APPROVER_TOKEN_" + agent.upper().replace("-", "_")
+# Variable names of the agents' tokens are a contract with readers of farm.json (agent_spec, ADR 0020 S2).
 
 
 def _path(base: Path, value: str | None) -> Path | None:
@@ -316,10 +313,13 @@ def compose(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str, An
 
 def _terraform(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str, str]:
     cf = farm["cloudflare"]
-    routes = {farm["portal"]["hostname"]: "http://portal:8080"}
+    wanted = [Route(label=farm["portal"]["hostname"], service="http://portal:8080")]
     if farm.get("studio"):
-        routes[farm["studio"]["hostname"]] = "http://studio:8080"
-    routes.update({d.platform["hostname"].split(".", 1)[0]: f"http://{d.name}:8080" for d in deployments})
+        wanted.append(Route(label=farm["studio"]["hostname"], service="http://studio:8080"))
+    wanted += [Route(label=d.platform["hostname"].split(".", 1)[0], service=f"http://{d.name}:8080") for d in deployments]
+    if not all(r.sign_in for r in wanted):  # the Cloudflare module puts every route behind Access
+        raise FactoryError("every route of a farm needs sign-in")
+    routes = {r.label: r.service for r in wanted}
     args = {
         "account_id": cf["account_id"], "zone_id": cf["zone_id"], "domain": farm["domain"],
         "team_name": cf["team_name"], "tunnel_name": farm["name"], "routes": routes,
@@ -516,11 +516,9 @@ def check(farm_dir: str | Path, environ: dict[str, str]) -> list[tuple[str, str,
     """Check every agent on this host, record the result and refresh the portal. Returns (name, state, problems)."""
     out = Path(farm_dir).resolve()
     try:
-        farm = json.loads((out / "farm.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise FactoryError(f"{out} is not a rendered farm: {exc}") from exc
-    if farm.get("format") != FORMAT:
-        raise FactoryError(f"{out}/farm.json is not a farm description")
+        farm = read_farm(out).model_dump()  # the contract readers rely on (agent_spec, ADR 0020 S2); extras kept
+    except ValueError as exc:
+        raise FactoryError(str(exc)) from exc
     results = []
     for agent in farm["agents"]:
         entry = registry.add(out / "agents" / agent["name"], out / "registry", url=f"http://127.0.0.1:{agent['port']}",

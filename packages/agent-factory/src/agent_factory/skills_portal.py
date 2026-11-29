@@ -24,9 +24,11 @@ import yaml
 
 from agent_testsuite import package_skill, skill_digest
 
+from agent_spec import SKILL_RESULT_FORMAT
+
 from .build import FactoryError
 
-RESULT_FORMAT = "agent-suite/skill-result-v0.2"
+RESULT_FORMAT = SKILL_RESULT_FORMAT
 WORST_FIRST = ("failed", "incomplete", "stale", "passed")
 LABEL = {"passed": "Passed", "failed": "Failed", "stale": "Changed since last run", "incomplete": "Run incomplete", "untested": "Not tested yet"}
 DOMAIN_LABEL = {"triggering": "Triggering", "tasks": "Tasks", "injection": "Injection", "spoof": "Spoof"}

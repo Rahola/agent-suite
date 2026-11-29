@@ -360,6 +360,36 @@ approval: {by: <name>, date: 2026-11-28}   # absent: a draft
 
 **Where it is checked.** `agent_spec.check_risk` checks what the spec and the policy hold. The test controls and the framework coverage are checked by `agent-suite risk check`, which knows the agent's tests.
 
+## File formats and shared contracts
+
+Files that more than one package reads have their contract here, once ([ADR 0020](../../docs/adr/0020-module-structure.md), S2).
+
+**Formats.** Every format string is a constant in [`formats.py`](src/agent_spec/formats.py), and a test refuses a format spelled anywhere else.
+
+| Constant | Format | File |
+|---|---|---|
+| `BUNDLE_FORMAT` | `agent-suite/bundle-v0.1` | `bundle.json` |
+| `LEDGER_FORMAT` | `agent-suite/run-v0.1` | `ledger.json` |
+| `APPROVAL_FORMAT` | `agent-suite/approval-v0.1` | a signed spec or agent approval |
+| `BUDGET_FORMAT` | `agent-suite/budget-confirmation-v0.1` | a signed budget confirmation |
+| `AUDIT_PACKAGE_FORMAT` | `agent-suite/audit-package-v0.1` | `package.json` |
+| `REGISTRY_ENTRY_FORMAT` | `agent-suite/registry-entry-v0.1` | a registry entry |
+| `FARM_FORMAT` | `agent-suite/farm-v0.1` | `farm.json` |
+| `SKILL_RESULT_FORMAT` | `agent-suite/skill-result-v0.2` | a recorded skill-test result |
+
+**The deployment record** (`deployment.json`) is described by `Deployment`, with `load_deployment`, `needs_approver` and `APPROVALS_MOUNT`. Its schema is [`deployment.schema.json`](deployment.schema.json).
+
+**The rendered farm** (`farm.json`) is checked by `read_farm`, which refuses any other format. Its schema is [`farm.schema.json`](farm.schema.json).
+
+**Token variables.** `token_env(agent)` and `approver_env(agent)` name the farm's `.env` variables for an agent's tokens. Inside its container, an agent reads `AGENT_TOKEN` and `AGENT_APPROVER_TOKEN`.
+
+**Routes.** `Route` is what a farm asks an edge to publish: a DNS label, the service inside the farm, and whether sign-in is required.
+
+```bash
+agent-suite schema --kind farm > packages/agent-spec/farm.schema.json
+agent-suite schema --kind deployment > packages/agent-spec/deployment.schema.json
+```
+
 ## Design principles
 
 - **No vendor names.** `model.tier` gives the capability tier. The factory decides which model matches it on each platform.

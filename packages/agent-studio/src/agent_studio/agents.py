@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from agent_factory import registry_entries
+from agent_spec import approver_env, read_farm
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 APPROVAL_ID = re.compile(r"^apr-[0-9a-f]{24}$")
@@ -49,17 +50,14 @@ class Farm:
 
     def agents(self) -> list[Agent]:
         try:
-            farm = json.loads((self.directory / "farm.json").read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise AgentError(f"{self.directory} is not a rendered farm: {exc}") from exc
+            farm = read_farm(self.directory)  # refuses another format (ADR 0020 S2)
+        except ValueError as exc:
+            raise AgentError(str(exc)) from exc
         entries = {(e["name"]): e for e in registry_entries(self.directory / "registry") if e.get("target") == "farm"}
         out = []
-        for a in farm.get("agents", []):
-            if not NAME.match(str(a.get("name", ""))):
-                continue
-            base = f"http://{a['name']}:8080" if self.via == "compose" else f"http://127.0.0.1:{int(a['port'])}"
-            out.append(Agent(a["name"], a.get("hostname", ""), a.get("model", ""), base, a["token_env"],
-                             entries.get(a["name"], {})))
+        for a in farm.agents:
+            base = f"http://{a.name}:8080" if self.via == "compose" else f"http://127.0.0.1:{a.port}"
+            out.append(Agent(a.name, a.hostname, a.model, base, a.token_env, entries.get(a.name, {})))
         return out
 
     def agent(self, name: str) -> Agent | None:
@@ -94,13 +92,6 @@ class Farm:
         if not APPROVAL_ID.match(request_id):
             raise AgentError("not an approval request id")
         return self._call(agent, f"/approvals/{request_id}")
-
-
-def approver_env(agent: str) -> str:
-    """The variable holding an agent's approver token: the name the farm gives it (ADR 0018)."""
-    from agent_factory import approver_env as farm_approver_env
-
-    return farm_approver_env(agent)
 
 
 def decide(farm: Farm, agent: Agent, request_id: str, decision: str, by: str, digest: str, note: str, config) -> dict[str, Any]:
