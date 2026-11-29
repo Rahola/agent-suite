@@ -85,6 +85,7 @@ With Claude Code in this repository the skill is already available (`.claude/ski
 | Task | Command |
 |---|---|
 | Is everything running? | `cd ~/runtimes/agent-suite/farm && set -a && . ./.env && set +a && ~/runtimes/agent-suite/.venv/bin/agent-ops farm check .` |
+| What changed for readers of `farm.json` | Since ADR 0020 S6 the studio is listed under `services`, no longer under a `studio` key; `agent-ops farm render` writes it there |
 | Update to a newer agent-suite | `git -C ~/agent-suite pull && ~/agent-suite/install/upgrade.sh`: rebuilds the images, re-renders, shows any Cloudflare change for your confirmation, and checks again |
 | Stop and remove the containers and the timer | `install/uninstall.sh` (keys, `.env` and the Terraform state stay) |
 | Also remove the tunnel, DNS records and Access applications | `install/uninstall.sh --cloudflare`: shows the destroy plan, and you type `destroy` |

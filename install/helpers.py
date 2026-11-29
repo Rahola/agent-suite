@@ -5,7 +5,7 @@
     fill-env      FARM_DIR [--fake-edge]
                                       fill .env: generated tokens, the edge's outputs, typed-in credentials
     probe-access  URL...              every URL must ask for sign-in, from outside, before showing anything
-    answers       ANSWERS             print the answers as shell assignments (non-secret values only)
+    answers       ANSWERS             print the answers as NUL-separated KEY, value pairs (non-secret values only)
 
 Runs with the installation's Python, isolated (``python -I``). Standard library and PyYAML only.
 """
@@ -17,7 +17,6 @@ import json
 import os
 import re
 import secrets
-import shlex
 import subprocess
 import sys
 import urllib.error
@@ -72,8 +71,9 @@ def check_answers(a: dict[str, str]) -> list[str]:
 
 
 def cmd_answers(path: str) -> None:
+    """KEY and value pairs, each ended by NUL, for the shell to read without eval (a value cannot hold NUL)."""
     for key, value in read_answers(Path(path)).items():
-        print(f"{key}={shlex.quote(value)}")
+        sys.stdout.write(f"{key}\0{value}\0")
 
 
 def cmd_write_config(answers_path: str, directory: str, src: str) -> None:

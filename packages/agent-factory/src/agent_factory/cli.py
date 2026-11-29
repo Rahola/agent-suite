@@ -17,12 +17,13 @@ from .deploy import LOCAL, TARGETS, describe_deployment, smoke, write_deployment
 from .image import default_tag, docker_build, image_ref, runtime_dockerfile, write_image_context
 
 
-ALIASES = ("approvals", "registry", "skills", "farm")  # agent-ops commands since S5d of ADR 0020; removed in 0.3
+ALIASES = ("approvals", "registry", "skills", "farm")  # agent-ops commands since S5d of ADR 0020
+ALIAS_UNTIL = "0.3"  # the agentsuite release that removes ALIASES
 
 
 def _ops_alias(argv: list[str]) -> int:
     """The old command name: say what it is now, then run it there, with the same arguments and exit code."""
-    print(f"note: `agent-factory {argv[0]}` is now `agent-ops {argv[0]}`; the old name works until agentsuite 0.3",
+    print(f"note: `agent-factory {argv[0]}` is now `agent-ops {argv[0]}`; the old name works until agentsuite {ALIAS_UNTIL}",
           file=sys.stderr)
     try:
         from agent_ops import ops_main
@@ -163,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--require-approved", action="store_true", help="fail on a draft package")
 
     for name in ALIASES:  # listed in --help; main() hands them to agent-ops before parsing
-        sub.add_parser(name, help=f"moved: use `agent-ops {name}`; this name works until agentsuite 0.3", add_help=False)
+        sub.add_parser(name, help=f"moved: use `agent-ops {name}`; this name works until agentsuite {ALIAS_UNTIL}", add_help=False)
 
     args = parser.parse_args(argv)
     try:
