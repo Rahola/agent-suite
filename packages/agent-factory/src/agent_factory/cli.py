@@ -517,6 +517,13 @@ def main(argv: list[str] | None = None) -> int:
         for line in exc.details:
             print(f"  {line}", file=sys.stderr)
         return 1
+    except ModuleNotFoundError as exc:
+        if exc.name != "agent_ops":
+            raise
+        # agentsuite-factory cannot declare agentsuite-ops, which depends on it (ADR 0020); S5d moves these commands
+        print(f"error: `agent-factory {args.command}` needs agentsuite-ops: pip install agentsuite-ops "
+              "(from a checkout: pip install -e packages/agent-ops)", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

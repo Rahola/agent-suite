@@ -37,9 +37,9 @@ ALLOWED = {
     "agent_studio": {"agent_spec", "agent_testsuite", "agent_factory", "agent_pipeline", "agent_ops", "agent_providers"},
 }
 
-# Allowed for now, and only inside functions, so that importing either package never imports the other half-made.
-# S5d removes the factory's last call into agent-ops and this entry with it.
-TEMPORARY = {("agent_factory", "agent_ops")}
+# Allowed for now, only inside functions (so that importing either package never imports the other half-made) and
+# only in the listed modules, so that the direction cannot spread. S5c and S5d remove them, and this entry with them.
+TEMPORARY = {("agent_factory", "agent_ops"): {"__init__.py", "cli.py", "farm/check.py", "farm/render.py"}}  # __init__: registry_entries
 
 
 def imported_packages(source_dir: Path) -> dict[str, set[str]]:
@@ -75,6 +75,24 @@ def module_level_imports(source: str) -> set[str]:
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             found.add(node.module.split(".")[0])
     return found
+
+
+def imports_of(source: str) -> set[str]:
+    """Top packages imported anywhere in the source, inside functions included."""
+    found = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            found.add(node.module.split(".")[0])
+    return found
+
+
+@pytest.mark.parametrize("package, other", sorted(TEMPORARY))
+def test_a_temporary_direction_stays_in_its_listed_modules(repo_root, package, other):
+    src = repo_root / "packages" / PACKAGES[package] / "src" / package
+    users = {p.relative_to(src).as_posix() for p in src.rglob("*.py") if other in imports_of(p.read_text(encoding="utf-8"))}
+    assert users <= TEMPORARY[(package, other)], f"{package} imports {other} outside {sorted(TEMPORARY[(package, other)])}: {sorted(users - TEMPORARY[(package, other)])}"
 
 
 @pytest.mark.parametrize("package, other", sorted(TEMPORARY))

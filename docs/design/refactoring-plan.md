@@ -104,7 +104,7 @@ class Edge(Protocol):
 | S3 ✅ | **`infra/terraform/`.** Move both modules; generic names for the directory, variables and outputs; a README each. **Resource addresses stay the same** (or the README gives the `terraform state mv` lines), so an existing tunnel is not recreated (V8). Rendered projects keep **copying** the module from package data, force-included in the wheel; each release is tagged for outside `git::…?ref=` use (V9) | `infra/`; `farm._terraform`; `targets/cloudrun.py`; `pyproject.toml`; CI | medium | CI runs `fmt -check` and `validate` on `infra/terraform/` itself (V1); the rendered `main.tf` is the same apart from the module path; a test compares the module's resource addresses before and after |
 | S4 ✅ | **Signing primitives in one place.** DSSE sign and verify, key loading and key ids in `agent_factory.signing`, exported; remove the duplicate `attest.verify`; `agent_pipeline.signing` stops being a second import path for them; give the Docker call an exported injection point and delete the `agent_factory.attest` seam from `tests/test_architecture.py` (review of S1) | `attest.py`; `agent_pipeline/signing.py`; pipeline, studio and tools imports | low | existing signing, attestation and ledger tests |
 | S5a ✅ | **`agent-ops` exists.** New package with `pyproject`, requirements and architecture rows. Move `registry`, `skills_portal` and `approvals`, re-exported from `agent_factory` for now | new package; their tests' imports | low | their tests with only import changes; architecture test |
-| S5b | **Split `farm.py` in place.** `config`, `compose`, `edge`, `systemd`, `check`, still inside `agent_factory` | `farm.py` → `farm/` | medium | `test_farm.py` unchanged; a rendered farm byte-identical to one from before |
+| S5b ✅ | **Split `farm.py` in place.** `config`, `compose`, `edge`, `systemd`, `check`, still inside `agent_factory` | `farm.py` → `farm/` | medium | `test_farm.py` unchanged; a rendered farm byte-identical to one from before |
 | S5c | **Move the farm to `agent-ops`.** Cloudflare behind `Edge`, with the fake second edge in the tests (V12); a route with `sign_in: false` is refused at the edge layer, with a test (review of S2); the studio imports top-level names only; `use_docker` gets a context manager that restores the previous runner in `finally` (review of S4) | `agent-ops`; studio; CI farm job | **high** | rendered farm byte-identical; CI farm job; the fake edge renders and passes the generic-route tests |
 | S5d | **The `agent-ops` CLI.** Its own entry point, so `agent_factory/cli.py` does not grow (V3). `agent-factory farm/registry/skills/approvals` stay as aliases for **two minor releases** and print a deprecation line on stderr, exit codes unchanged. The docs, C4 and use cases move with it, using the checklist below (V10) | CLIs; systemd unit the farm renders; docs | medium | CLI tests for both names; CI uses the new names, plus one alias check |
 | S6 | **Generic extra services in the farm.** The studio is declared as a service, and the studio-specific code leaves `agent-ops` | `agent-ops` compose and edge; studio README; farm example | medium | studio farm test rewritten as a generic-service test, plus one for the studio as configured |
@@ -134,6 +134,25 @@ class Edge(Protocol):
 - **Its public API.** `registry_add`, `registry_entries`, `registry_remove`, `registry_portal`, `load_skill_catalog`, `skills_page`, `list_approval_requests`, `get_approval_request`, `decide_approval` and `describe_approval`.
 - **Direction.** `agent-ops` may import `agent-spec`, `agent-testsuite` (for the skill digests, which the plan's diagram left out) and `agent-factory`. Until S5d the factory's farm and CLI call `agent-ops` too. Since that is a cycle between the two packages, the factory imports `agent-ops` **inside functions only**, and `tests/test_architecture.py` checks it (`TEMPORARY`). The studio now takes `registry_entries` from `agent_ops`. `agent_factory.registry_entries` stays, lazily, until S5d.
 - **Installing.** `requirements-dev.txt` and the studio image install `agent-ops`. `agentsuite-factory` does not declare `agentsuite-ops`, because that would be a circular dependency. Its registry, skills, approvals and farm commands need it installed until S5d moves them.
+
+**S5b as done.**
+
+- **The split.** `agent_factory/farm.py` is now a package, and the code was moved without editing it:
+
+  | Module | Holds |
+  |---|---|
+  | `farm/config.py` | `load` and the farm file's checks |
+  | `farm/compose.py` | the Compose project |
+  | `farm/edge.py` | the Cloudflare Terraform root |
+  | `farm/systemd.py` | the systemd timer |
+  | `farm/check.py` | `check` and the portal refresh |
+  | `farm/render.py` | `render`, which writes the directory |
+
+  `render` got a module of its own because both `render` and `check` write the portal, and putting it in `__init__` would hide it. `agent_factory.farm` still exports `load`, `compose`, `render`, `check` and `FORMAT`. `test_farm.py` is unchanged apart from one new test.
+- **The evidence.** The example farm was rendered with main and with this branch into the same path. The two are byte-identical apart from the timestamps and the interpreter name in the systemd unit, which only reflects how each was run.
+- **Review of S5a.**
+  - A factory-only install now gets "`agent-factory <command>` needs agentsuite-ops: pip install …" instead of a bare `ModuleNotFoundError`.
+  - The temporary direction may be used only in the modules `TEMPORARY` lists: `__init__.py`, for the lazy `registry_entries`; `cli.py`; `farm/check.py` and `farm/render.py`.
 
 **Order.** S1, S2 and S4 first: they make the move safe. S3 can run in parallel with them. Then S5a to S5d in order, and S6 last.
 

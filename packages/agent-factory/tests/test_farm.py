@@ -248,3 +248,14 @@ def test_the_studio_gets_its_own_access_application_and_no_ports(tmp_path, bundl
 def test_a_wrong_studio_block_is_refused(tmp_path, bundles, capsys, studio, message):
     assert main(["farm", "render", str(write_farm(tmp_path, bundles, studio=studio)), "--out", str(tmp_path / "f")]) == 1
     assert message in capsys.readouterr().err
+
+
+def test_commands_that_need_agent_ops_say_how_to_install_it(tmp_path, monkeypatch, capsys):
+    """agentsuite-factory cannot declare agentsuite-ops (it depends on the factory); until S5d, say what to install."""
+    import sys
+
+    from agent_factory.cli import main
+
+    monkeypatch.setitem(sys.modules, "agent_ops", None)  # as if agentsuite-ops were not installed
+    assert main(["registry", "list", "--registry", str(tmp_path)]) == 1
+    assert "`agent-factory registry` needs agentsuite-ops: pip install agentsuite-ops" in capsys.readouterr().err
