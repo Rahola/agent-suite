@@ -88,8 +88,9 @@ flowchart BT
     runtime[agent-runtime<br/>loop, PolicyEnforcer,<br/>MCP tools, HTTP server]
     providers[agent-providers<br/>model adapters and profiles]
     testsuite[agent-testsuite<br/>domains, report, compare,<br/>http target]
-    factory[agent-factory<br/>build, image, deploy, farm,<br/>attest, registry]
+    factory[agent-factory<br/>build, image, deploy, farm,<br/>attest, audit package]
     pipeline[agent-pipeline<br/>runner, signed run ledger]
+    ops[agent-ops<br/>registry and portal, skill catalog,<br/>approvals client]
 
     runtime --> spec
     providers --> spec
@@ -102,7 +103,12 @@ flowchart BT
     pipeline --> spec
     pipeline --> testsuite
     pipeline -->|build, signing| factory
+    ops --> spec
+    ops -->|skill digests| testsuite
+    ops -->|smoke test| factory
+    factory -.->|until S5d: farm and CLI,<br/>inside functions only| ops
     studio[agent-studio<br/>web UI, Access JWT check] --> factory
+    studio -->|registry| ops
     studio -.->|PR 2, PR 3| pipeline
     studio -.->|HTTP API| runtime
 ```
@@ -113,9 +119,10 @@ flowchart BT
 | `agent-runtime` | The reference agent: loop, enforcement, tools (including MCP), HTTP server | `agent-spec`, `agent-providers` |
 | `agent-providers` | Model adapters: the Claude API, OpenAI-compatible APIs (OpenAI, Mistral, Ollama), the subscription command-line bridge | `agent-spec` |
 | `agent-testsuite` | Deriving tests from the spec, running, scoring, reporting, comparing models | `agent-spec` (and `agent-providers` only in commands that need a model) |
-| `agent-factory` | Bundle, image, release evidence, deployment, farm, registry and portal | `agent-spec`, `agent-testsuite`; the runtime is loaded as an adapter by name |
+| `agent-factory` | Bundle, image, release evidence, audit package, deployment, farm | `agent-spec`, `agent-testsuite`; the runtime is loaded as an adapter by name. Until S5d of [ADR 0020](adr/0020-module-structure.md), also `agent-ops`, inside functions only |
+| `agent-ops` ([ADR 0020](adr/0020-module-structure.md)) | Operating deployed agents: the registry and its portal, the skill catalog page, the approvals client. The farm follows in S5c | `agent-spec`, `agent-testsuite`, `agent-factory` |
 | `agent-pipeline` ([ADR 0015](adr/0015-pipeline-and-run-ledger.md); stages 4-6) | The runner: runs a `pipeline.yaml`, writes and signs the run ledger, records approvals | `agent-spec`, `agent-testsuite`, `agent-factory`; nothing imports it |
-| `agent-studio` ([ADR 0019](adr/0019-agent-studio-web-ui.md)) | The web UI: use the farm's agents now; build and define in later PRs. Checks the Access JWT itself | `agent-spec`, `agent-testsuite`, `agent-factory`, `agent-pipeline`, `agent-providers`; nothing imports it |
+| `agent-studio` ([ADR 0019](adr/0019-agent-studio-web-ui.md)) | The web UI: use the farm's agents now; build and define in later PRs. Checks the Access JWT itself | `agent-spec`, `agent-testsuite`, `agent-factory`, `agent-pipeline`, `agent-ops`, `agent-providers`; nothing imports it |
 
 `agent-runtime` and `agent-testsuite` do not know each other. They meet only in the contract: the runtime produces a `Target` and a `Trace`, and the test suite consumes them. That is why the test suite can test any agent that fulfils the contract, also over HTTP.
 

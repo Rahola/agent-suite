@@ -26,7 +26,7 @@ from agent_testsuite import package_skill, skill_digest
 
 from agent_spec import SKILL_RESULT_FORMAT
 
-from .build import FactoryError
+from agent_factory import FactoryError
 
 RESULT_FORMAT = SKILL_RESULT_FORMAT
 WORST_FIRST = ("failed", "incomplete", "stale", "passed")

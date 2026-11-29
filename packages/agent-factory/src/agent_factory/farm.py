@@ -29,7 +29,6 @@ import yaml
 
 from agent_spec import APPROVALS_MOUNT, FARM_FORMAT, Deployment, Route, approver_env, needs_approver, read_farm, token_env
 
-from . import registry
 from .build import FactoryError
 from .deploy import FARM, describe_deployment
 from .targets.cloudrun import hcl, terraform_module
@@ -407,6 +406,8 @@ WantedBy=timers.target
 
 def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list[Deployment], list[str]]:
     """Write the farm directory. Returns the farm, its deployments and the files written."""
+    from agent_ops import registry_add  # imported here: agent-ops imports the factory (ADR 0020, until S5c)
+
     farm, deployments = load(farm_file)
     out = Path(out).resolve()
     files: dict[str, str] = {}
@@ -444,7 +445,7 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
         (out / name).write_text(text, encoding="utf-8")
     # A first portal page, so the portal has something to serve before the first check.
     for d in deployments:
-        registry.add(out / "agents" / d.name, out / "registry", check=False)
+        registry_add(out / "agents" / d.name, out / "registry", check=False)
     _write_portal(farm, out)
     return farm, deployments, sorted(files) + ["portal/index.html"]
 
@@ -499,16 +500,18 @@ def _skills(raw: dict[str, Any], base: Path, problems: list[str]) -> dict[str, A
 
 
 def _write_portal(farm: dict[str, Any], out: Path) -> None:
+    from agent_ops import registry_entries, registry_portal  # imported here: agent-ops imports the factory (ADR 0020, until S5c)
+
     portal_dir = out / "portal"
     portal_dir.mkdir(parents=True, exist_ok=True)
     title, skills = farm["portal"]["title"], farm.get("skills")
-    pages = {"index.html": registry.portal(out / "registry", title)}
+    pages = {"index.html": registry_portal(out / "registry", title)}
     if skills:
-        from .skills_portal import load_catalog, skills_page
+        from agent_ops import load_skill_catalog as load_catalog, skills_page
 
         catalog = load_catalog(skills["collections"], skills["results"], portal_dir / "downloads")
-        pages = {"index.html": skills_page(catalog, skills["collections"], len(registry.entries(out / "registry")), title),
-                 "agents.html": registry.portal(out / "registry", "Agents", nav=True)}
+        pages = {"index.html": skills_page(catalog, skills["collections"], len(registry_entries(out / "registry")), title),
+                 "agents.html": registry_portal(out / "registry", "Agents", nav=True)}
     for name, text in pages.items():
         (portal_dir / name).write_text(text, encoding="utf-8")
         (portal_dir / name).chmod(0o644)
@@ -516,6 +519,8 @@ def _write_portal(farm: dict[str, Any], out: Path) -> None:
 
 def check(farm_dir: str | Path, environ: dict[str, str]) -> list[tuple[str, str, list[str]]]:
     """Check every agent on this host, record the result and refresh the portal. Returns (name, state, problems)."""
+    from agent_ops import registry_add  # imported here: agent-ops imports the factory (ADR 0020, until S5c)
+
     out = Path(farm_dir).resolve()
     try:
         farm = read_farm(out).model_dump()  # the contract readers rely on (agent_spec, ADR 0020 S2); extras kept
@@ -523,7 +528,7 @@ def check(farm_dir: str | Path, environ: dict[str, str]) -> list[tuple[str, str,
         raise FactoryError(str(exc)) from exc
     results = []
     for agent in farm["agents"]:
-        entry = registry.add(out / "agents" / agent["name"], out / "registry", url=f"http://127.0.0.1:{agent['port']}",
+        entry = registry_add(out / "agents" / agent["name"], out / "registry", url=f"http://127.0.0.1:{agent['port']}",
                              token=environ.get(agent["token_env"], ""))
         results.append((agent["name"], entry["status"]["state"], entry["status"]["problems"]))
     _write_portal(farm, out)

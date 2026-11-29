@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from agent_factory import registry_entries
+from agent_ops import registry_entries
 from agent_spec import approver_env, read_farm
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")

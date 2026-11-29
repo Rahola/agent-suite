@@ -22,6 +22,7 @@ COPY packages/agent-runtime /src/packages/agent-runtime
 COPY packages/agent-testsuite /src/packages/agent-testsuite
 COPY packages/agent-factory /src/packages/agent-factory
 COPY packages/agent-pipeline /src/packages/agent-pipeline
+COPY packages/agent-ops /src/packages/agent-ops
 COPY packages/agent-studio /src/packages/agent-studio
 COPY infra /src/infra
 COPY skills /studio-skills
@@ -31,7 +32,7 @@ RUN --mount=type=secret,id=pip_ca,required=false \\
     if [ -f /run/secrets/pip_ca ]; then export PIP_CERT=/run/secrets/pip_ca; fi \\
     && cd /src/packages \\
     && pip install --no-cache-dir ./agent-spec ./agent-providers ./agent-runtime ./agent-testsuite \\
-       "./agent-factory[sign]" ./agent-pipeline ./agent-studio \\
+       "./agent-factory[sign]" ./agent-pipeline ./agent-ops ./agent-studio \\
     && cd / \\
     && rm -rf /src \\
     && useradd --uid 10001 --no-create-home studio

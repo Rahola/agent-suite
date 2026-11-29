@@ -401,24 +401,24 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "approvals":
-            from . import approvals
+            from agent_ops import decide_approval, describe_approval, get_approval_request, list_approval_requests
 
             token = os.environ.get(args.token_env, "")
             if not token:
                 raise FactoryError(f"set the approver token in ${args.token_env}")
             if args.approvals_command == "list":
-                found = approvals.list_requests(args.url, token, None if args.status == "all" else args.status)
+                found = list_approval_requests(args.url, token, None if args.status == "all" else args.status)
                 for r in found:
                     print(f"{r['id']}  {r['status']:<8} {r['tool']:<20} {json.dumps(r['arguments'], ensure_ascii=False)[:80]}")
                 print(f"{len(found)} request(s)")
                 return 0
             if args.approvals_command == "show":
-                print(approvals.describe(approvals.get_request(args.url, token, args.id)))
+                print(describe_approval(get_approval_request(args.url, token, args.id)))
                 return 0
             decision = "approve" if args.approvals_command == "approve" else "deny"
-            req = approvals.decide(args.url, token, args.id, decision, args.by,
+            req = decide_approval(args.url, token, args.id, decision, args.by,
                                    args.digest if decision == "approve" else None, args.note)
-            print(approvals.describe(req))
+            print(describe_approval(req))
             return 0 if req["status"] in ("approved", "denied") else 1
 
         if args.command == "farm":
@@ -443,10 +443,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if all(state == "verified" for _, state, _ in results) else 1
 
         if args.command == "registry":
-            from . import registry
+            from agent_ops import registry_add, registry_entries, registry_portal, registry_remove
 
             if args.registry_command == "add":
-                entry = registry.add(args.deployment, args.registry, args.url, os.environ.get(args.token_env, ""),
+                entry = registry_add(args.deployment, args.registry, args.url, os.environ.get(args.token_env, ""),
                                      check=not args.no_check)
                 status = entry["status"]
                 print(f"{entry['name']} {entry['version']}: {status['state']}")
@@ -454,22 +454,22 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"  FAIL {problem}")
                 return 1 if status["state"] == "failed" else 0
             if args.registry_command == "list":
-                for e in registry.entries(args.registry):
+                for e in registry_entries(args.registry):
                     print(f"{e['name']:<24} {e['version']:<8} {e['target']:<9} {e['status']['state']:<10} {e['model']}")
                 return 0
             if args.registry_command == "remove":
-                removed = registry.remove(args.name, args.registry, args.target)
+                removed = registry_remove(args.name, args.registry, args.target)
                 print(f"removed {args.name} from {', '.join(removed)}" if removed else f"{args.name} is not registered")
                 return 0 if removed else 1
             out = Path(args.out)
             out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text(registry.portal(args.registry, args.title), encoding="utf-8")
-            print(f"wrote {out}: {len(registry.entries(args.registry))} agent(s)")
+            out.write_text(registry_portal(args.registry, args.title), encoding="utf-8")
+            print(f"wrote {out}: {len(registry_entries(args.registry))} agent(s)")
             return 0
 
         if args.command == "skills":
-            from . import registry
-            from .skills_portal import load_catalog, skills_page
+            from agent_ops import registry_add, registry_entries, registry_portal, registry_remove
+            from agent_ops import load_skill_catalog as load_catalog, skills_page
 
             collections = []
             for spec_ in args.collection:
@@ -483,7 +483,7 @@ def main(argv: list[str] | None = None) -> int:
             out = Path(args.out)
             downloads = Path(args.downloads) if args.downloads else None
             catalog = load_catalog(collections, args.results, downloads)
-            agents = len(registry.entries(args.registry)) if args.registry else 0
+            agents = len(registry_entries(args.registry)) if args.registry else 0
             href = os.path.relpath(downloads, out.parent).replace(os.sep, "/") if downloads else "downloads"
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text(skills_page(catalog, collections, agents, args.title, href), encoding="utf-8")

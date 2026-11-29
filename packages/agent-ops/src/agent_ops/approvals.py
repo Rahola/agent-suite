@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from .build import FactoryError
+from agent_factory import FactoryError
 
 
 def _call(url: str, token: str, body: dict[str, Any] | None = None, timeout: float = 30.0) -> Any:
