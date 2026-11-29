@@ -145,7 +145,7 @@ def make_synthetic_recordings(ws: dict, check: Check) -> None:
 
 
 def slice_run(ws: dict, check: Check, attempts: list[str]) -> Path:
-    from agent_pipeline import verified_ledger
+    from agent_factory import verified_ledger
 
     run_dir = ws["root"] / "run"
     print("the slice: static, spec approval, build + behaviour (replay), agent approval")
@@ -181,13 +181,12 @@ def release(ws: dict, run_dir: Path, check: Check) -> None:
 
     The image's digest comes from a stand-in for Docker; the container job tests a real image.
     """
-    from agent_factory import attest as attest_module, check_release, keygen
+    from agent_factory import check_release, keygen, use_docker
     from agent_factory.cli import main as factory
-    from agent_pipeline import verified_ledger
+    from agent_factory import verified_ledger
 
     print("release: attest the approved run's bundle, verify it, and deploy requiring the run (image digest faked)")
-    docker = attest_module._docker
-    attest_module._docker = lambda *args, run=None: json.dumps([{"Id": "sha256:" + "1" * 64, "RepoDigests": []}])
+    docker = use_docker(lambda *args: json.dumps([{"Id": "sha256:" + "1" * 64, "RepoDigests": []}]))
     try:
         key, pub = keygen(ws["root"] / "keys" / "release")
         ledger = verified_ledger(run_dir, public_key_path=ws["pub"])
@@ -209,12 +208,12 @@ def release(ws: dict, run_dir: Path, check: Check) -> None:
                         "--image", "e2e:0", "--attestation", str(att), "--public-key", str(pub), "--require-ledger"])
         check(code == 0, "deploy --require-ledger accepts it")
     finally:
-        attest_module._docker = docker
+        use_docker(docker)
 
 
 def negative_cases(ws: dict, run_dir: Path, check: Check) -> None:
     from agent_pipeline.cli import main
-    from agent_pipeline import verified_ledger
+    from agent_factory import verified_ledger
 
     print("negative: a spec changed after its approval stops the run at the spec approval")
     spec = ws["src"] / "reference-agent.yaml"

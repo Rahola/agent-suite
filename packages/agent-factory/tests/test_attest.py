@@ -7,7 +7,7 @@ import stat
 
 import pytest
 
-from agent_factory import attest
+from agent_factory import attest, use_docker
 from agent_factory.cli import main
 
 IMAGE_ID = "sha256:" + "1" * 64
@@ -24,7 +24,9 @@ def fake_docker(monkeypatch):
                                "deb": [["libc6", "2.36-9", "amd64"]]})
         raise AssertionError(args)
 
-    monkeypatch.setattr(attest, "_docker", docker)
+    previous = use_docker(docker)
+    yield
+    use_docker(previous)
 
 
 @pytest.fixture

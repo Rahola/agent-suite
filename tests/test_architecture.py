@@ -69,8 +69,6 @@ ENTRY_POINTS = {  # tests and tools only: importing ``main`` from these is using
 }
 TEST_SEAMS = {  # tests and tools only; a module, however it is imported (``import a.b``, ``from a import b``, ``from a.b import x``)
     "agent_runtime.adapter": "the factory loads the runtime adapter by name (ADR 0010); tests load it the same way",
-    "agent_factory.attest": "tests replace the Docker call in the attest module to get image digests without Docker; "
-                            "S4 gives it an exported injection point and removes this seam",
 }
 
 
@@ -144,6 +142,7 @@ def test_packages_use_only_each_others_public_api(repo_root):
     ("import agent_pipeline.runner", "tools", True, "import agent_pipeline.runner"),
     ("from agent_factory.cli import main", "agent_studio", False, "import from agent_factory instead"),  # entry points: tests only
     ("from agent_testsuite import __nothing__", "agent_factory", False, "does not exist"),
+    ("from agent_factory import attest as attest_module", "agent_pipeline", True, "not in agent_factory.__all__"),  # seam gone (S4)
 ])
 def test_the_rule_catches_a_planted_deep_import(source, owner, is_test, expected):
     assert any(expected in p for p in public_api_violations(source, owner, is_test))
@@ -153,8 +152,7 @@ def test_the_rule_catches_a_planted_deep_import(source, owner, is_test, expected
     ("from agent_pipeline import run", "agent_studio", False),
     ("from agent_factory.cli import main", "agent_pipeline", True),
     ("from agent_testsuite import __version__", "agent_factory", False),
-    ("from agent_factory import attest as attest_module", "agent_pipeline", True),  # a listed test seam
-    ("import agent_factory.attest", "tools", True),  # the same seam, imported the other way
+    ("import agent_runtime.adapter", "agent_pipeline", True),  # a listed test seam
     ("from agent_pipeline.runner import run", "agent_pipeline", False),  # inside its own package
 ])
 def test_the_rule_allows_public_names_entry_points_and_listed_seams(source, owner, is_test):

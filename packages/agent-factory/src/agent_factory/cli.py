@@ -315,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "keygen":
-            from .attest import keygen
+            from .signing import keygen
 
             private, public = keygen(args.out, args.name)
             print(f"wrote {private} (keep it secret, mode 600) and {public} (share it with whoever verifies)")

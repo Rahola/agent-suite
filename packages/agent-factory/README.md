@@ -340,6 +340,10 @@ The portal is a single static HTML page without JavaScript. For every agent it s
 
 ## Signing and bill of materials
 
+Every signed file in agent-suite is a DSSE envelope signed with Ed25519, made and checked in one module, [`signing.py`](src/agent_factory/signing.py). That covers release attestations, run ledgers, pipeline approvals, budget confirmations and audit packages. Other packages use it through `agent_factory`'s public names: `keygen`, `load_private_key`, `load_public_key`, `keyid`, `sign_envelope` and `verify_envelope`.
+
+`use_docker(runner)` replaces how `docker` is called, for tests that fake image digests and for another container engine. It returns the runner it replaces ([ADR 0020](../../docs/adr/0020-module-structure.md), S4).
+
 ```bash
 agent-factory keygen --out keys/                      # Ed25519 key pair; the private key in mode 600
 agent-factory sbom handbook-assistant:0.1.0 --out dist/sbom.json

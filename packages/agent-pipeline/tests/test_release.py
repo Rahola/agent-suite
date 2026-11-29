@@ -13,7 +13,7 @@ import pytest
 import yaml
 
 import agent_providers
-from agent_factory import attest as attest_module, check_release, keygen, release_record, FactoryError, build_bundle
+from agent_factory import use_docker, check_release, keygen, release_record, FactoryError, build_bundle
 from agent_factory.cli import main as factory
 from agent_pipeline.runner import EXIT_DONE, EXIT_WAITING
 from agent_pipeline.signing import verified_ledger
@@ -29,7 +29,9 @@ def fake_docker(monkeypatch):
             return json.dumps([{"Id": IMAGE_ID, "RepoDigests": []}])
         raise AssertionError(args)
 
-    monkeypatch.setattr(attest_module, "_docker", docker)
+    previous = use_docker(docker)
+    yield
+    use_docker(previous)
 
 
 @pytest.fixture
