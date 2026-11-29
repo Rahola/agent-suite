@@ -76,12 +76,12 @@ def docker_runner(runner):
         use_docker(previous)
 
 
-def _docker(*args: str, run=subprocess.run) -> str:
+def _docker(*args: str) -> str:
     if _runner is not None:
         return _runner(*args)
     if shutil.which("docker") is None:
         raise FactoryError("docker is not installed")
-    done = run(["docker", *args], capture_output=True, text=True)
+    done = subprocess.run(["docker", *args], capture_output=True, text=True)
     if done.returncode != 0:
         raise FactoryError(f"docker {args[0]} failed: {(done.stderr or done.stdout).strip()[-300:]}")
     return done.stdout
@@ -96,9 +96,10 @@ def image_digests(image: str) -> dict[str, Any]:
 # --- SBOM -------------------------------------------------------------------------------
 
 
-def sbom(image: str, run=subprocess.run) -> dict[str, Any]:
+def sbom(image: str) -> dict[str, Any]:
+    """A CycloneDX SBOM of ``image``, read inside it without network. ``use_docker`` replaces how docker is called."""
     digests = image_digests(image)
-    raw = _docker("run", "--rm", "--network", "none", "--entrypoint", "python", image, "-c", SBOM_SCRIPT, run=run)
+    raw = _docker("run", "--rm", "--network", "none", "--entrypoint", "python", image, "-c", SBOM_SCRIPT)
     found = json.loads(raw.strip().splitlines()[-1])
     components = [
         {"type": "library", "name": n, "version": v, "purl": f"pkg:pypi/{n.lower().replace('_', '-')}@{v}"}

@@ -66,5 +66,5 @@ The diagrams are written in Mermaid, which GitHub draws directly. They are text,
 | [Use cases](use-cases.md) |
 | Where to deploy, which model access (decision trees) | [Guidelines](guidelines.md#making-choices) |
 | How the test suite works | [agent-testsuite](../packages/agent-testsuite/README.md) |
-| Agent farm | [agent-factory](../packages/agent-factory/README.md#agent-farm) |
+| Agent farm | [agent-ops](../packages/agent-ops/README.md#agent-farm) |
 | Server setup steps | [Server setup](server-setup.md) |

@@ -4,7 +4,7 @@ This file is the entry point for AI coding agents, whichever tool runs them. Hum
 
 ## What this is
 
-A monorepo for describing, testing, building and deploying AI agents: Agent Spec, organisation Policy, tool catalog, test suite, model providers, runtime and factory. Package boundaries are one-way and enforced by `tests/test_architecture.py`; read [docs/architecture.md](docs/architecture.md) before moving code between packages.
+A monorepo for describing, testing, building, deploying and operating AI agents: Agent Spec, organisation Policy, tool catalog, test suite, model providers, runtime, factory, pipeline, operations (`agent-ops`: farm, registry, portal, approvals) and the studio UI; reusable Terraform modules are in `infra/terraform/`. Package boundaries are one-way and enforced by `tests/test_architecture.py`; read [docs/architecture.md](docs/architecture.md) before moving code between packages.
 
 Across packages, import only the names a package exports in its `__all__`, from the package itself (`from agent_factory import build_bundle`, not `from agent_factory.build import ...`). This holds in `src/`, `tests/` and `tools/`; the few exceptions are listed with their reasons in `tests/test_architecture.py` ([ADR 0020](docs/adr/0020-module-structure.md)).
 

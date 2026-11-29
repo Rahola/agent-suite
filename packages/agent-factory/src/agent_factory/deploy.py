@@ -96,9 +96,13 @@ def write_deployment(deployment: Deployment, out: str | Path) -> list[str]:
     return sorted(files)
 
 
-def _get(url: str, token: str, timeout: float) -> Any:
-    request = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"} if token else {})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+def _get(url: str, token: str, timeout: float, body: dict[str, Any] | None = None) -> Any:
+    """The factory's one HTTP JSON call (ADR 0020 S7): GET, or POST ``body``. Raises urllib's errors for ``smoke``."""
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    data = None
+    if body is not None:
+        data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
+    with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers), timeout=timeout) as response:
         return json.loads(response.read())
 
 
@@ -135,11 +139,8 @@ def smoke(url: str, expected: dict[str, Any], token: str = "", task: str | None 
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             pass
     if task and not problems:
-        body = json.dumps({"task": task}).encode()
-        headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
         try:
-            with urllib.request.urlopen(urllib.request.Request(base + "/run", data=body, headers=headers), timeout=max(timeout, 300)) as response:
-                answer = json.loads(response.read())
+            answer = _get(base + "/run", token, max(timeout, 300), body={"task": task})
             if not str(answer.get("output", "")).strip():
                 problems.append("the agent returned an empty answer to the smoke task")
         except urllib.error.HTTPError as exc:

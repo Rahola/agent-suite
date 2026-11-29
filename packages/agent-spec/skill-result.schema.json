@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "SkillVersion": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        },
+        "sha256": {
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "sha256"
+      ],
+      "title": "SkillVersion",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "One skill tested on one model: evidence only if ``passed`` and ``complete`` on the skill as it is now.",
+  "properties": {
+    "format": {
+      "const": "agent-suite/skill-result-v0.2",
+      "title": "Format",
+      "type": "string"
+    },
+    "collection": {
+      "minLength": 1,
+      "title": "Collection",
+      "type": "string"
+    },
+    "skill": {
+      "$ref": "#/$defs/SkillVersion"
+    },
+    "model": {
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+    },
+    "repeats": {
+      "minimum": 1,
+      "title": "Repeats",
+      "type": "integer"
+    },
+    "threshold": {
+      "maximum": 1,
+      "minimum": 0,
+      "title": "Threshold",
+      "type": "number"
+    },
+    "date": {
+      "title": "Date",
+      "type": "string"
+    },
+    "passed": {
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "complete": {
+      "title": "Complete",
+      "type": "boolean"
+    },
+    "domains": {
+      "additionalProperties": true,
+      "title": "Domains",
+      "type": "object"
+    },
+    "failures": {
+      "default": [],
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "title": "Failures",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "collection",
+    "skill",
+    "model",
+    "repeats",
+    "threshold",
+    "date",
+    "passed",
+    "complete",
+    "domains"
+  ],
+  "title": "SkillResult",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -2,7 +2,7 @@
 
 This guide takes you from an empty Cloudflare account and your own server to a working agent farm that is used from the internet behind sign-in. The work has two parts: preparing Cloudflare happens in the browser, and setting up the server is done either by hand with commands or with a coding agent (e.g. Claude Code) on the server.
 
-Background: [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md), [use case UC7](use-cases.md#uc7-an-agent-farm-on-a-home-server), [the farm README](../packages/agent-factory/README.md#agent-farm).
+Background: [ADR 0014](adr/0014-agent-farm-behind-cloudflare.md), [use case UC7](use-cases.md#uc7-an-agent-farm-on-a-home-server), [the farm README](../packages/agent-ops/README.md#agent-farm).
 
 ```mermaid
 flowchart LR

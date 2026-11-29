@@ -544,7 +544,7 @@ set -a; . ./.env; set +a; agent-ops farm check .
 ```
 
 3. Open the portal in a browser (e.g. `https://agents.<domain>`). Cloudflare asks you to sign in with a code sent to your e-mail.
-4. Turn on the hourly check: instructions in the [agent-factory package README](../packages/agent-factory/README.md#agent-farm).
+4. Turn on the hourly check: instructions in the [agent-ops package README](../packages/agent-ops/README.md#agent-farm).
 
 `farm check` prints every agent's state (`verified`, or `failed` with the reasons) and refreshes the portal.
 

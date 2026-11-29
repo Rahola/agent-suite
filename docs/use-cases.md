@@ -437,7 +437,7 @@ sequenceDiagram
    set -a; . ./.env; set +a; agent-ops farm check .
    ```
 
-4. Turn on the scheduled check ([guide](../packages/agent-factory/README.md#agent-farm)).
+4. Turn on the scheduled check ([guide](../packages/agent-ops/README.md#agent-farm)).
 5. Open `https://agents.<domain>`: Cloudflare asks you to sign in, and the portal shows the agents with their state.
 6. Call an agent from the command line:
 
@@ -831,7 +831,7 @@ flowchart LR
 
 The recorded result is the only evidence the [portal](design/portal/README.md) shows for a skill: a skill is marked as passed there only after such a run.
 
-Implemented in part: `agent-suite skill-test` runs **triggering** and **tasks** from a cases file and records a result per skill; injection and spoof are still missing. `agent-ops skills portal` shows the results ([skill catalog](../packages/agent-factory/README.md#skill-catalog)). A changed skill (version or `SKILL.md`) counts as untested again.
+Implemented in part: `agent-suite skill-test` runs **triggering** and **tasks** from a cases file and records a result per skill; injection and spoof are still missing. `agent-ops skills portal` shows the results ([skill catalog](../packages/agent-ops/README.md#skill-catalog)). A changed skill (version or `SKILL.md`) counts as untested again.
 
 ### Agent calls agent
 

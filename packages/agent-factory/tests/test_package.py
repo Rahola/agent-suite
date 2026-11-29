@@ -16,7 +16,7 @@ IMAGE_ID = "sha256:" + "1" * 64
 
 @pytest.fixture
 def fake_docker(monkeypatch):
-    def docker(*args, run=None):
+    def docker(*args):
         if args[:2] == ("image", "inspect"):
             return json.dumps([{"Id": IMAGE_ID, "RepoDigests": []}])
         if args[0] == "run":
@@ -62,6 +62,9 @@ def test_a_package_holds_every_artefact_and_verifies(release, capsys):
                  "attestation.json", "bundle/bundle.json", "bundle/agent.yaml"):
         assert (out / name).is_file(), name
     manifest = json.loads((out / "package.json").read_text())
+    from agent_spec import AuditPackageManifest
+
+    AuditPackageManifest.model_validate(manifest)  # the contract readers rely on (agent_spec.records)
     assert manifest["agent"] == "handbook-assistant" and manifest["draft"] is False
     assert manifest["contents"] == {"sbom": True, "attestation": True, "ledger": False}
     assert manifest["risk_assessment"]["risks"]["R1"] == {"inherent": "high", "residual": "medium"}

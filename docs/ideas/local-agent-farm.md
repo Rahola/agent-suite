@@ -91,7 +91,7 @@ The tunnel, the DNS records and the Access applications are **not** created by h
 | The registry's `verified` is momentary | A scheduled check (systemd timer): the registry is checked e.g. every hour and the portal refreshed |
 | The Ollama adapter not run against a real service | Run `agent-suite compare` with local models on the server and record the results |
 
-Implemented: the agents, the portal and the check have been run with real Docker. The Cloudflare module has been checked with `terraform validate`; `apply` is run in your own installation. Usage: [the agent-factory package README](../../packages/agent-factory/README.md#agent-farm).
+Implemented: the agents, the portal and the check have been run with real Docker. The Cloudflare module has been checked with `terraform validate`; `apply` is run in your own installation. Usage: [the agent-ops package README](../../packages/agent-ops/README.md#agent-farm).
 
 ## Use cases
 

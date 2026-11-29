@@ -1,0 +1,47 @@
+{
+  "additionalProperties": true,
+  "description": "The exact statement an approver signs to confirm the behaviour budget, without the signature.",
+  "properties": {
+    "format": {
+      "const": "agent-suite/budget-confirmation-v0.1",
+      "title": "Format",
+      "type": "string"
+    },
+    "run": {
+      "minLength": 1,
+      "title": "Run",
+      "type": "string"
+    },
+    "action": {
+      "const": "confirm-budget",
+      "title": "Action",
+      "type": "string"
+    },
+    "by": {
+      "minLength": 1,
+      "title": "By",
+      "type": "string"
+    },
+    "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+    },
+    "stage": {
+      "const": "behaviour",
+      "title": "Stage",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "run",
+    "action",
+    "by",
+    "at",
+    "stage"
+  ],
+  "title": "BudgetRecord",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

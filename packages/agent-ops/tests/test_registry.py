@@ -38,6 +38,9 @@ def test_add_verified_and_failed(deployment, running, tmp_path, monkeypatch, cap
     entry = json.loads((reg / "agents" / "handbook-assistant@compose.json").read_text())
     assert entry["status"]["state"] == "verified" and entry["card"]["tools"][2] == {"name": "send_email", "requires_approval": True}
     assert entry["url"] == running and entry["policy"] is None
+    from agent_spec import RegistryEntry
+
+    RegistryEntry.model_validate(entry)  # the contract readers rely on (agent_spec.records)
 
     monkeypatch.setenv("AGENT_TOKEN", "wrong")
     assert main(["registry", "add", str(out), "--registry", str(reg), "--url", running]) == 1

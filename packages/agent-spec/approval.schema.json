@@ -1,0 +1,116 @@
+{
+  "$defs": {
+    "FileDigest": {
+      "additionalProperties": false,
+      "description": "A file or directory and its sha256. ``base`` says what the path is relative to.",
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "base": {
+          "default": "pipeline",
+          "enum": [
+            "pipeline",
+            "run"
+          ],
+          "title": "Base",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "title": "FileDigest",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "description": "The exact statement an approver signs (``payload`` in agent_pipeline.approvals), without the signature.",
+  "properties": {
+    "format": {
+      "const": "agent-suite/approval-v0.1",
+      "title": "Format",
+      "type": "string"
+    },
+    "run": {
+      "minLength": 1,
+      "title": "Run",
+      "type": "string"
+    },
+    "stage": {
+      "enum": [
+        "static",
+        "behaviour"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 1,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "by": {
+      "minLength": 1,
+      "title": "By",
+      "type": "string"
+    },
+    "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+    },
+    "approved": {
+      "items": {
+        "$ref": "#/$defs/FileDigest"
+      },
+      "minItems": 1,
+      "title": "Approved",
+      "type": "array"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "minutes": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Minutes"
+    }
+  },
+  "required": [
+    "format",
+    "run",
+    "stage",
+    "revision",
+    "by",
+    "at",
+    "approved"
+  ],
+  "title": "ApprovalRecord",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

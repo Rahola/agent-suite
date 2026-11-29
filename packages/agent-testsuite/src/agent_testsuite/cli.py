@@ -39,6 +39,8 @@ from agent_spec import (
     manual_risk_controls,
     risk_json_schema,
     farm_json_schema,
+    RECORDS,
+    record_json_schema,
     deployment_json_schema,
     spec_changes,
     manual_controls,
@@ -483,7 +485,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("spec")
 
     p = sub.add_parser("schema", help="print a JSON Schema")
-    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run", "pipeline", "risk", "farm", "deployment"], default="agent")
+    p.add_argument("--kind", choices=["agent", "policy", "catalog", "run", "pipeline", "risk", "farm", "deployment", "approval",
+                                      "budget-confirmation", "registry-entry", "audit-package", "skill-result"], default="agent")
 
     p = sub.add_parser("lint", help="check a spec against a policy and/or a tool catalog (static, no agent needed)")
     p.add_argument("spec")
@@ -573,6 +576,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "skill-test":
         return _skill_test(args)
     if args.command == "schema":
+        if args.kind in RECORDS:
+            print(json.dumps(record_json_schema(args.kind), indent=2))
+            return 0
         schema = {"policy": policy_json_schema, "catalog": catalog_json_schema, "run": ledger_json_schema, "pipeline": pipeline_json_schema, "risk": risk_json_schema,
                   "farm": farm_json_schema, "deployment": deployment_json_schema}.get(args.kind, json_schema)
         print(json.dumps(schema(), indent=2))

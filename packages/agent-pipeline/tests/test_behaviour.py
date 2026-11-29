@@ -115,6 +115,10 @@ def test_a_confirmed_live_run_records_both_stages_and_waits_for_the_agent_approv
     assert rev.evidence and (paid["run"] / rev.evidence[0].path).is_dir()  # the saved answers
     (event,) = [e for e in ledger.events if e.action == "confirm-budget"]
     assert (event.by, event.limit_eur, event.provider_cap_eur) == ("Example Approver", 5.0, 10.0)
+    from agent_pipeline.approvals import budget_payload
+    from agent_spec import BudgetRecord
+
+    BudgetRecord.model_validate_json(budget_payload(ledger.run, event))  # the statement signed (agent_spec.records)
 
 
 def test_approving_the_agent_finishes_the_run(paid, go, approve, monkeypatch):

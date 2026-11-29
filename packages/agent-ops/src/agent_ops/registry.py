@@ -20,6 +20,8 @@ from agent_spec import REGISTRY_ENTRY_FORMAT
 
 from agent_factory import LOCAL_TARGETS as LOCAL, FactoryError, smoke
 
+from .page import shell
+
 ENTRY_FORMAT = REGISTRY_ENTRY_FORMAT
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
@@ -92,21 +94,6 @@ def remove(name: str, registry: str | Path, target: str | None = None) -> list[s
     return removed
 
 
-STYLE = """
-:root{--bg:#f6f7f9;--card:#fff;--text:#1d2329;--muted:#5b6670;--line:#dde2e7;--ok:#1b7f45;--bad:#b42318;--warn:#8a5a00}
-@media (prefers-color-scheme:dark){:root{--bg:#14181c;--card:#1d2329;--text:#e7ebee;--muted:#9aa5ae;--line:#2e363d;--ok:#4cc38a;--bad:#ff8a80;--warn:#f0c060}}
-*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--text)}
-main{max-width:1100px;margin:0 auto;padding:24px 16px}h1{font-size:22px;margin:0 0 4px}p.sub{color:var(--muted);margin:0 0 20px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
-article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
-h2{font-size:17px;margin:0}.meta{color:var(--muted);font-size:13px;margin:2px 0 10px}
-.state{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px;border:1px solid currentColor}
-.verified{color:var(--ok)}.failed{color:var(--bad)}.unverified{color:var(--warn)}
-dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 10px;margin:10px 0;font-size:13px}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
-ul{margin:4px 0 0;padding-left:18px;font-size:13px}code{font-size:12px}
-"""
-
-
 def _list(items: list[str]) -> str:
     return "<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>" if items else "<span>none</span>"
 
@@ -143,18 +130,10 @@ def _card(e: dict[str, Any]) -> str:
 
 
 def portal(registry: str | Path, title: str = "Agents", *, nav: bool = False) -> str:
-    """The agent view. With ``nav`` it is a page of the combined portal (skills first), in its visual language."""
+    """The agent view. With ``nav`` it is a page of the combined portal (skills first), with its menu."""
     found = entries(registry)
     verified = sum(e.get("status", {}).get("state") == "verified" for e in found)
     cards = "".join(_card(e) for e in found) or "<p>No agents registered.</p>"
-    if nav:
-        from .skills_portal import shell
-
-        body = (f'<main><div class="wrap sect"><h2 class="t">{html.escape(title)}</h2><p class="sub">{len(found)} agent(s), {verified} verified against '
-                f'the running service. Generated {_now()} from the agent registry.</p><div class="agents">{cards}</div></div></main>')
-        return shell(title, body, "agents")
-    return ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            f"<title>{html.escape(title)}</title><style>{STYLE}</style></head><body><main>"
-            f"<h1>{html.escape(title)}</h1><p class=\"sub\">{len(found)} agent(s), {verified} verified against the running service. "
-            f"Generated {_now()} from the agent registry.</p><div class=\"grid\">{cards}</div></main></body></html>\n")
+    body = (f'<main><div class="wrap sect"><h2 class="t">{html.escape(title)}</h2><p class="sub">{len(found)} agent(s), {verified} verified against '
+            f'the running service. Generated {_now()} from the agent registry.</p><div class="agents">{cards}</div></div></main>')
+    return shell(title, body, "agents", nav=nav)

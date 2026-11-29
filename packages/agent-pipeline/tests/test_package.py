@@ -29,7 +29,7 @@ def done_run(work, go, approve):
 
 @pytest.fixture(autouse=True)
 def fake_docker(monkeypatch):
-    def docker(*args, run=None):
+    def docker(*args):
         if args[:2] == ("image", "inspect"):
             return json.dumps([{"Id": IMAGE_ID, "RepoDigests": []}])
         if args[0] == "run":
