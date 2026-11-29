@@ -35,7 +35,7 @@ flowchart LR
         a1[Architecture] --> a2[Use cases<br/>UC2–UC5, UC11–UC12] --> a3[Guidelines: writing<br/>the spec] --> a4[ADRs]
     end
     subgraph ops[Operator]
-        o1[Use cases<br/>UC6–UC10, UC13] --> o2[Guidelines: checklist<br/>and maintenance] --> o3[agent-factory<br/>README]
+        o1[Use cases<br/>UC6–UC10, UC13] --> o2[Guidelines: checklist<br/>and maintenance] --> o3[Install on a<br/>local server] --> o4[agent-factory and<br/>agent-ops READMEs]
     end
     subgraph dev[Developer]
         d1[User guide] --> d2[Architecture:<br/>packages and seams] --> d3[Package<br/>READMEs]

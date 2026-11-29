@@ -45,8 +45,12 @@ flowchart TB
     subgraph suite[agent-suite]
         skills[Skills<br/>policy and spec drafts]
         cli[agent-suite<br/>lint, test, compare, spec diff]
-        factory[agent-factory<br/>build, image, attest, deploy, farm, registry]
+        pipeline[agent-pipeline<br/>signed run ledger, approvals]
+        factory[agent-factory<br/>build, image, attest, audit package,<br/>deploy: compose, Cloud Run]
+        agentops[agent-ops<br/>farm and edge, registry, portal,<br/>approvals client]
+        studio[agent-studio<br/>web UI: use, build, define]
         runtime[Agent runtime<br/>in a container]
+        installer[install/<br/>install, upgrade, uninstall]
         infra[infra/terraform<br/>generic modules, no agent-suite concepts]
     end
 
@@ -63,19 +67,29 @@ flowchart TB
     arch -->|need| skills
     skills -->|policy.yaml, agent.yaml| cli
     arch --> cli
-    cli -->|spec that passed| factory
+    cli -->|spec that passed| pipeline
+    pipeline -->|build, signing| factory
     ops --> factory
+    ops --> agentops
+    ops -->|a local server in one go| installer
+    installer --> factory & agentops
     factory -->|image| reg
-    factory -->|copies a module into the rendered root| infra
+    factory -->|copies cloud-run-service| infra
+    agentops -->|copies cloudflare-access-tunnel| infra
     infra -->|Terraform| cf
     infra -->|Terraform| gcp
     factory -->|compose| runtime
+    agentops -->|farm: compose| runtime
     runtime --> models
     runtime --> mcp
     cli --> models
     user -->|sign-in| cf --> runtime
+    cf --> studio
+    studio -->|Build| pipeline
+    studio -->|runs, held calls| runtime
     ci --> cli
     ci --> factory
+    ci --> installer
 ```
 
 ## Packages and dependencies
@@ -109,7 +123,9 @@ flowchart BT
     factory -.->|old command names until 0.3,<br/>inside one function| ops
     studio[agent-studio<br/>web UI, Access JWT check] --> factory
     studio -->|registry| ops
-    studio -.->|PR 2, PR 3| pipeline
+    studio -->|Build: run, approve,<br/>budget, audit package| pipeline
+    studio -->|Define: checks,<br/>draft prices| testsuite
+    studio -->|Define: the drafting model| providers
     studio -.->|HTTP API| runtime
 ```
 
@@ -331,7 +347,7 @@ The same image runs on every target. A target is an adapter that writes the file
 ```mermaid
 flowchart LR
     d[describe_deployment<br/>platform-neutral description] --> compose[compose<br/>one agent]
-    d --> farm[farm<br/>several agents +<br/>Cloudflare]
+    d --> farm[farm, in agent-ops<br/>several agents and services<br/>behind an Edge: Cloudflare]
     d --> cloudrun[cloudrun<br/>Terraform]
     d -.-> k8s[kubernetes<br/>planned]
     d -.-> azure[Azure Container Apps<br/>planned]
@@ -363,6 +379,9 @@ flowchart LR
         cf[cloudflared<br/>requires the Access token] --> portal[portal<br/>Caddy, static]
         cf --> a1[agent 1]
         cf --> a2[agent 2]
+        cf --> studio[studio<br/>checks the Access JWT itself]
+        cf --> svc[other services<br/>services: in farm.yaml]
+        studio -->|run and approver tokens| a1
         a1 -.-> ollama[(Ollama<br/>no ports)]
         a2 -.-> api[(Model API)]
         timer[systemd timer<br/>farm check] -->|127.0.0.1| a1
