@@ -13,7 +13,7 @@ from ..registry import add as registry_add
 from .check import _write_portal
 from .compose import NOTE, compose
 from .config import load
-from .edge import CLOUDFLARE, farm_routes, render_edge
+from .edge import CLOUDFLARE, check_routes, farm_routes, render_edge
 from .systemd import _systemd
 
 
@@ -23,6 +23,7 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
     out = Path(out).resolve()
     files: dict[str, str] = {}
     edge, routes = CLOUDFLARE, farm_routes(farm, deployments)
+    check_routes(routes)  # before any edge method runs: compose_services and env_example rely on it too
     files["compose.yaml"] = NOTE.format(name=farm["name"]) + json.dumps(compose(farm, deployments, edge), indent=2) + "\n"
     env = ["# Copy to .env, chmod 600, and fill in. Do not commit .env.", *edge.env_example(farm, routes)]
     for d in deployments:
