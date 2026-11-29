@@ -123,7 +123,7 @@ def write_package(bundle: str | Path, risk: str | Path, out: str | Path, *, sbom
             att_problems = [f"{exc}"] + exc.details
         problems += [f"attestation: {p}" for p in att_problems]
         if statement:
-            from .attest import keyid, load_public_key
+            from .signing import keyid, load_public_key
 
             checks["attestation_keyid"] = keyid(load_public_key(attestation_key))
             bound = statement["predicate"].get("sbom")
@@ -182,7 +182,7 @@ def write_package(bundle: str | Path, risk: str | Path, out: str | Path, *, sbom
     text = json.dumps(package, indent=2, ensure_ascii=False) + "\n"
     (out / MANIFEST).write_text(text, encoding="utf-8")
     if key:
-        from .attest import load_private_key, sign_envelope
+        from .signing import load_private_key, sign_envelope
 
         envelope = sign_envelope(text.encode("utf-8"), PAYLOAD_TYPE, load_private_key(key))
         (out / SIGNATURE).write_text(json.dumps(envelope, indent=2) + "\n", encoding="utf-8")
@@ -234,7 +234,7 @@ def verify_package(directory: str | Path, *, key: str | Path | None = None, atte
 
     if (directory / SIGNATURE).is_file():
         if need(f"{MANIFEST} (--key)", key):
-            from .attest import load_public_key, verify_envelope
+            from .signing import load_public_key, verify_envelope
 
             try:
                 payload = verify_envelope(json.loads((directory / SIGNATURE).read_text(encoding="utf-8")),

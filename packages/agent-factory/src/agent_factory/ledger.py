@@ -13,7 +13,7 @@ from typing import Any
 
 from agent_spec import load_manifest, LEDGER_FILE, Ledger, LedgerError, changed_inputs, digest, ledger_text, load_ledger
 
-from .attest import keyid, load_public_key, verify_envelope
+from .signing import keyid, load_public_key, verify_envelope
 from .build import FactoryError
 
 PAYLOAD_TYPE = "application/vnd.agent-suite.run-ledger+json"

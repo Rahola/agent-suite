@@ -54,7 +54,8 @@ class Builds:
 
     def status(self, p: PipelineEntry) -> dict[str, Any]:
         """The verified ledger as text, what waits for a person, and the studio's own run state."""
-        from agent_pipeline import describe_pending, SignatureError, verified_ledger, render_status as render
+        from agent_factory import LedgerSignatureError as SignatureError, verified_ledger
+        from agent_pipeline import describe_pending, render_status as render
         from agent_spec import LEDGER_FILE, LedgerError
 
         _, run_dir = self._paths(p)
@@ -135,7 +136,8 @@ class Builds:
 
     def _ledger_for_action(self, p: PipelineEntry):
         from agent_pipeline import ApprovalError, check_pipeline_digest, load_pipeline_file as load
-        from agent_pipeline import SignatureError, check_key_location, verified_ledger
+        from agent_factory import LedgerSignatureError as SignatureError, verified_ledger
+        from agent_pipeline import check_key_location
         from agent_spec import LedgerError
 
         pipeline_path, run_dir = self._paths(p)
@@ -154,7 +156,8 @@ class Builds:
 
     def approve(self, p: PipelineEntry, user: str, which: str, note: str, minutes: int | None) -> Path:
         """Sign the spec or agent approval with the user's server-side key. The next run records it."""
-        from agent_pipeline import ApprovalError, SignatureError, confirm_budget, create_approval
+        from agent_factory import LedgerSignatureError as SignatureError
+        from agent_pipeline import ApprovalError, confirm_budget, create_approval
 
         u = self.config.user(user)
         if "approve" not in u.may:
@@ -169,7 +172,8 @@ class Builds:
             raise BuildError(str(exc)) from exc
 
     def confirm_budget(self, p: PipelineEntry, user: str, provider_cap: float, note: str, minutes: int | None) -> Path:
-        from agent_pipeline import ApprovalError, SignatureError, confirm_budget, create_approval
+        from agent_factory import LedgerSignatureError as SignatureError
+        from agent_pipeline import ApprovalError, confirm_budget, create_approval
 
         u = self.config.user(user)
         if "approve" not in u.may:

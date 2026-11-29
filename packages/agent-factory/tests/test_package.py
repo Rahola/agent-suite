@@ -7,7 +7,7 @@ import json
 import pytest
 import yaml
 
-from agent_factory import attest
+from agent_factory import use_docker
 from agent_factory.cli import main
 from agent_factory.package import verify_package
 
@@ -23,7 +23,9 @@ def fake_docker(monkeypatch):
             return json.dumps({"python": [["pydantic", "2.0.0"]], "deb": []})
         raise AssertionError(args)
 
-    monkeypatch.setattr(attest, "_docker", docker)
+    previous = use_docker(docker)
+    yield
+    use_docker(previous)
 
 
 @pytest.fixture
