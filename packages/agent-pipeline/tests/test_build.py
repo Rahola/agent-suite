@@ -11,7 +11,7 @@ import yaml
 from agent_factory import build_bundle
 from agent_pipeline import build
 from agent_pipeline.runner import EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING
-from agent_pipeline.signing import verified_ledger
+from agent_factory import verified_ledger
 from agent_spec import load_manifest, verify_bundle
 
 

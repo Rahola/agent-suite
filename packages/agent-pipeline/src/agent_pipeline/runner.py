@@ -20,6 +20,7 @@ from typing import Callable
 
 import yaml
 
+from agent_factory import LedgerSignatureError as SignatureError
 from agent_spec import (
     LEDGER_FILE,
     Check,
@@ -37,7 +38,7 @@ from agent_spec import Pipeline, PipelineError, check_pipeline, parse_pipeline
 
 from . import approvals, behaviour, build, static
 from .approvals import ApprovalError
-from .signing import LedgerSigner, SignatureError, check_key_location
+from .signing import LedgerSigner, check_key_location
 
 EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING, EXIT_BUDGET = 0, 1, 2, 3, 4
 

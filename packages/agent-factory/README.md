@@ -175,7 +175,7 @@ cd deploy/handbook-cr && terraform init && terraform apply
 AGENT_TOKEN=$(gcloud auth print-identity-token) agent-factory smoke . --url "$(terraform output -raw url)"
 ```
 
-`deploy` writes a Terraform root (`main.tf`) and a copy of the module (`modules/cloud-run/`). The module creates:
+`deploy` writes a Terraform root (`main.tf`) and a copy of the module [`infra/terraform/cloud-run-service`](../../infra/terraform/cloud-run-service/README.md) (`modules/cloud-run-service/`). The module is generic; the root passes the agent's specifics (`AGENT_MODEL`, labels, the bundle digest). It creates:
 
 | Resource | What |
 |---|---|
@@ -261,7 +261,7 @@ loginctl enable-linger "$USER"           # the timer also runs while you are log
 | `compose.yaml` | The agents, `portal` (Caddy, a static page), `cloudflared` and optionally `ollama` |
 | `.env.example` | `TUNNEL_TOKEN`, the agents' tokens (`AGENT_TOKEN_<AGENT>`) and credentials by name |
 | `agents/<agent>/deployment.json` | The deployment description; read by `smoke` and the registry |
-| `cloudflare/` | Terraform root and the module `cloudflare-tunnel`: tunnel, DNS records, Access applications and policy |
+| `cloudflare/` | Terraform root and a copy of the module [`cloudflare-access-tunnel`](../../infra/terraform/cloudflare-access-tunnel/README.md): tunnel, DNS records, Access applications and policy |
 | `systemd/` | A service and a timer that run `farm check` |
 | `registry/`, `portal/` | The registry and the portal page; not committed |
 

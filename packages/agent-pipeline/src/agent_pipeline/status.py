@@ -6,11 +6,11 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
+from agent_factory import PUBLIC_KEY_FILE, SIGNATURE_FILE, verified_ledger
 from agent_spec import STAGE_ORDER, Ledger, Revision
 
 from .approvals import describe_pending
 from .runner import check_name
-from .signing import PUBLIC_KEY_FILE, SIGNATURE_FILE, verified_ledger
 
 
 def _why(stage: str, rev: Revision | None) -> str:

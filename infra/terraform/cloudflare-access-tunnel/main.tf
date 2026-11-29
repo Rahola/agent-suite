@@ -1,6 +1,11 @@
-# A Cloudflare Tunnel into the farm. Every hostname is an Access application that
-# admits only the allowed e-mail addresses, and cloudflared refuses requests that
-# do not carry that application's Access token, so a route can never be public.
+# A Cloudflare Tunnel to a set of origin services. Every hostname is an Access
+# application that admits only the allowed e-mail addresses, and cloudflared refuses
+# requests that do not carry that application's Access token, so a route can never
+# be public.
+#
+# The resource names (`farm`, `route`, `allowed`) are part of the Terraform state:
+# renaming one makes Terraform destroy and recreate it, which for the tunnel issues a
+# new token. See README.md before changing them.
 
 locals {
   hostnames = { for label, service in var.routes : label => "${label}.${var.domain}" }
@@ -63,7 +68,7 @@ resource "cloudflare_dns_record" "route" {
   content = "${cloudflare_zero_trust_tunnel_cloudflared.farm.id}.cfargotunnel.com"
   proxied = true
   ttl     = 1
-  comment = "agent-factory farm ${var.tunnel_name}"
+  comment = coalesce(var.dns_comment, "tunnel ${var.tunnel_name}")
 }
 
 data "cloudflare_zero_trust_tunnel_cloudflared_token" "farm" {

@@ -16,7 +16,7 @@ import yaml
 import agent_providers
 from agent_pipeline.cli import main
 from agent_pipeline.runner import EXIT_BUDGET, EXIT_DONE, EXIT_FAILED, EXIT_USAGE, EXIT_WAITING
-from agent_pipeline.signing import verified_ledger
+from agent_factory import verified_ledger
 from agent_spec import ModelTurn, ScriptedModel
 
 MODEL = "fake:model"

@@ -36,7 +36,7 @@ variable "tunnel_name" {
 }
 
 variable "routes" {
-  description = "Hostname label => service inside the farm, e.g. { portal = \"http://portal:8080\" }. Every route gets an Access application."
+  description = "Hostname label => origin service as cloudflared reaches it, e.g. { portal = \"http://portal:8080\" }. Every route gets an Access application."
   type        = map(string)
   validation {
     condition     = length(var.routes) > 0 && alltrue([for label in keys(var.routes) : can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", label))])
@@ -49,7 +49,7 @@ variable "allowed_emails" {
   type        = list(string)
   validation {
     condition     = length(var.allowed_emails) > 0 && alltrue([for e in var.allowed_emails : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", e))])
-    error_message = "allowed_emails needs at least one valid address; an empty list would leave the farm unprotected or unreachable."
+    error_message = "allowed_emails needs at least one valid address; an empty list would leave every route unprotected or unreachable."
   }
 }
 
@@ -57,4 +57,10 @@ variable "session_duration" {
   description = "How long a sign-in lasts."
   type        = string
   default     = "24h"
+}
+
+variable "dns_comment" {
+  description = "Comment on each DNS record. Default: \"tunnel <tunnel_name>\"."
+  type        = string
+  default     = null
 }

@@ -114,6 +114,22 @@ jobs:
         with:
           terraform_wrapper: false
       - run: pip install -r requirements-dev.txt
+      - name: Check formatting and validate each module in infra/terraform
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          for module in infra/terraform/*/; do
+            terraform -chdir="$module" init -backend=false -input=false
+            terraform -chdir="$module" validate
+          done
+      - name: The factory wheel ships the modules (agent_factory/terraform links to infra/terraform)
+        run: |
+          pip wheel --no-deps -w /tmp/wheel packages/agent-factory
+          for module in infra/terraform/*/; do
+            for file in "$module"*.tf; do
+              python -m zipfile -l /tmp/wheel/agentsuite_factory-*.whl | grep -q "agent_factory/terraform/$(basename "$module")/$(basename "$file")" \
+                || { echo "missing from the wheel: $file"; exit 1; }
+            done
+          done
       - name: Render a Cloud Run deployment
         run: |
           agent-factory build examples/reference-agent.yaml --out dist/handbook --policy examples/org-policy.yaml

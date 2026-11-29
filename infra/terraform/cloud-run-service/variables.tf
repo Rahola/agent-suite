@@ -1,8 +1,5 @@
-# The interface every agent-factory deployment module shares. Values come from the
-# platform-neutral deployment record (deployment.json); platform specifics are below.
-
 variable "name" {
-  description = "Agent name (lowercase letters, digits and hyphens)."
+  description = "Service name (lowercase letters, digits and hyphens)."
   type        = string
   validation {
     condition     = can(regex("^[a-z]([a-z0-9-]{0,47}[a-z0-9])?$", var.name))
@@ -11,18 +8,14 @@ variable "name" {
 }
 
 variable "image" {
-  description = "Agent image. Use a digest (…@sha256:…) so the service runs exactly what was tested."
+  description = "Container image. Use a digest (…@sha256:…) so the service runs exactly what was tested."
   type        = string
 }
 
-variable "model" {
-  description = "Model reference passed to the agent as AGENT_MODEL ('profile:model')."
-  type        = string
-}
-
-variable "bundle_digest" {
-  description = "Digest of the tested agent bundle; recorded on the service for traceability."
-  type        = string
+variable "env" {
+  description = "Plain environment variables (name => value). Put secrets in secret_env instead."
+  type        = map(string)
+  default     = {}
 }
 
 variable "secret_env" {
@@ -41,6 +34,30 @@ variable "cpu" {
   default = "1"
 }
 
+variable "port" {
+  description = "Port the container listens on."
+  type        = number
+  default     = 8080
+}
+
+variable "health_path" {
+  description = "HTTP path of the startup and liveness probes."
+  type        = string
+  default     = "/healthz"
+}
+
+variable "labels" {
+  description = "Labels on the service and its revisions."
+  type        = map(string)
+  default     = {}
+}
+
+variable "annotations" {
+  description = "Annotations on the service."
+  type        = map(string)
+  default     = {}
+}
+
 # --- Google Cloud Run specifics ---------------------------------------------------------
 
 variable "project" {
@@ -52,12 +69,23 @@ variable "region" {
 }
 
 variable "service_account_id" {
-  description = "Account id of the service account the agent runs as (6-30 characters)."
+  description = "Account id of the service account the service runs as (6-30 characters)."
   type        = string
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]{4,28}[a-z0-9]$", var.service_account_id))
     error_message = "service_account_id must be 6-30 lowercase letters, digits or hyphens, starting with a letter."
   }
+}
+
+variable "service_account_display_name" {
+  description = "Display name of the service account. Default: the service name."
+  type        = string
+  default     = null
+}
+
+variable "service_account_description" {
+  type    = string
+  default = null
 }
 
 variable "ingress" {
@@ -71,7 +99,7 @@ variable "ingress" {
 }
 
 variable "invokers" {
-  description = "IAM members allowed to call the agent (user:, group:, serviceAccount:, domain:). Public access is refused."
+  description = "IAM members allowed to call the service (user:, group:, serviceAccount:, domain:). Public access is refused."
   type        = list(string)
   default     = []
   validation {
@@ -97,7 +125,7 @@ variable "concurrency" {
 }
 
 variable "request_timeout_s" {
-  description = "Upper bound for one agent run, in seconds."
+  description = "Upper bound for one request, in seconds."
   type        = number
   default     = 300
 }

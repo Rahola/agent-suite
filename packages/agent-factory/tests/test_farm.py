@@ -61,7 +61,8 @@ def test_render_writes_a_closed_farm(tmp_path, bundles, capsys):
     assert '"second-assistant" = "http://second-assistant:8080"' in main_tf
     assert 'allowed_emails = ["you@example.com"]' in main_tf
     assert 'source  = "cloudflare/cloudflare"' in main_tf  # otherwise Terraform looks for hashicorp/cloudflare
-    module = (out / "cloudflare" / "modules" / "cloudflare-tunnel" / "main.tf").read_text()
+    assert 'dns_comment    = "agent-factory farm home"' in main_tf  # the module itself names no farm
+    module = (out / "cloudflare" / "modules" / "cloudflare-access-tunnel" / "main.tf").read_text()
     assert "required  = true" in module  # cloudflared checks the Access token of every request
 
     env = (out / ".env.example").read_text()

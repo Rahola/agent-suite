@@ -14,7 +14,7 @@ The factory could deploy an agent only to a local server. Three things were miss
 
 ### Cloud Run
 
-1. **The target produces a Terraform root** that calls the module `terraform/cloud-run` shipped with the factory. The module is copied into the deployment directory, so the directory is self-contained.
+1. **The target produces a Terraform root** that calls the module `terraform/cloud-run` shipped with the factory (since ADR 0020: `infra/terraform/cloud-run-service`, still shipped with the factory). The module is copied into the deployment directory, so the directory is self-contained.
 2. **Callers are authenticated with their Google identity** (`roles/run.invoker`), not a shared token. Public access (`allUsers`) is blocked both in the factory and in the module's validation.
 3. **By default, traffic only from the internal network and through a load balancer.** This fits behind a gateway.
 4. **The agent has its own service account** with no rights other than reading its own secrets.

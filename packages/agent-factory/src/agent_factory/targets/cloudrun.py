@@ -35,6 +35,18 @@ NOTE = """\
 """
 
 
+MODULE = "cloud-run-service"
+
+
+def terraform_module(name: str) -> dict[str, str]:
+    """The .tf files of a module in infra/terraform/, as shipped in this package (agent_factory/terraform/)."""
+    module = resources.files("agent_factory").joinpath("terraform", name)
+    files = {item.name: item.read_text(encoding="utf-8") for item in module.iterdir() if item.name.endswith(".tf")}
+    if not files:
+        raise FileNotFoundError(f"the Terraform module {name} is missing from agent_factory/terraform/ (a broken install or symlink)")
+    return dict(sorted(files.items()))
+
+
 def hcl(value) -> str:
     """A literal in Terraform's own syntax. Strings are JSON-quoted, which HCL reads the same way."""
     if isinstance(value, dict):
@@ -85,18 +97,21 @@ def render(d) -> dict[str, str]:
     module_args = {
         "name": d.name,
         "image": d.image,
-        "model": d.model,
-        "bundle_digest": d.bundle_digest,
+        "env": {"AGENT_MODEL": d.model},
         "secret_env": secrets,
         "memory": d.memory.upper().rstrip("B").replace("M", "Mi").replace("G", "Gi") if d.memory[-1].lower() in "mg" else d.memory,
         "cpu": d.cpus.split(".")[0] if d.cpus.endswith(".0") else d.cpus,
         "project": p["project"],
         "region": p["region"],
         "service_account_id": service_account_id(d.principal),
+        "service_account_display_name": f"Agent {d.name}",
+        "service_account_description": f"Runs agent {d.name}, bundle {d.bundle_digest}",
         "ingress": INGRESS[p["ingress"]],
         "invokers": sorted(p["invokers"]),
         "min_instances": int(p["min_instances"]),
         "max_instances": int(p["max_instances"]),
+        "labels": {"agent": d.name, "managed-by": "agent-factory"},
+        "annotations": {"agentsuite.io/bundle-digest": d.bundle_digest},
     }
     width = max(len(key) for key in module_args)
     args = "\n".join(f"  {key.ljust(width)} = {hcl(value)}" for key, value in module_args.items())
@@ -107,7 +122,7 @@ provider "google" {{
 }}
 
 module "agent" {{
-  source = "./modules/cloud-run"
+  source = "./modules/{MODULE}"
 
 {args}
 }}
@@ -117,8 +132,6 @@ output "url" {{
 }}
 """
     files = {"main.tf": main, ".gitignore": ".terraform/\n*.tfstate\n*.tfstate.*\n"}
-    module = resources.files("agent_factory").joinpath("terraform/cloud-run")
-    for item in module.iterdir():
-        if item.name.endswith(".tf"):
-            files[f"modules/cloud-run/{item.name}"] = item.read_text(encoding="utf-8")
+    for name, text in terraform_module(MODULE).items():
+        files[f"modules/{MODULE}/{name}"] = text
     return files
