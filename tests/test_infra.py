@@ -2,7 +2,7 @@
 
 Terraform itself runs in CI (`terraform fmt -check` and `validate` on each module). These checks need no
 Terraform: the resource addresses an existing deployment's state holds, the absence of agent-suite names,
-and that the factory ships exactly these files.
+and that the package rendering each module ships exactly its files.
 """
 
 from __future__ import annotations
@@ -64,9 +64,14 @@ def test_the_module_names_no_agent_suite_concept(module):
         assert not FOREIGN.findall(text), f"{module}/{name}: {FOREIGN.findall(text)}"
 
 
+# The package that renders a call to each module ships it: <package>/terraform/<module> links to infra/terraform/<module>.
+OWNER = {"cloudflare-access-tunnel": "agent_ops", "cloud-run-service": "agent_factory"}
+
+
 @pytest.mark.parametrize("module", sorted(ADDRESSES))
-def test_the_factory_ships_exactly_these_files(module):
-    """agent_factory/terraform links to infra/terraform, so the wheel and an editable install carry the same files."""
-    shipped = resources.files("agent_factory").joinpath("terraform", module)
+def test_the_owning_package_ships_exactly_these_files(module):
+    """The link means the wheel and an editable install carry the same files as infra/terraform, with no second copy."""
+    assert sorted(OWNER) == sorted(ADDRESSES)
+    shipped = resources.files(OWNER[module]).joinpath("terraform", module)
     assert {item.name: item.read_text(encoding="utf-8") for item in shipped.iterdir() if item.name.endswith(".tf")} \
         == tf_files(module)

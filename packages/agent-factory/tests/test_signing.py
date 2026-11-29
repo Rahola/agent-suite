@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from agent_factory import FactoryError, keygen, keyid, load_private_key, load_public_key, sign_envelope, use_docker, verify_envelope
+from agent_factory import FactoryError, keygen, keyid, load_private_key, load_public_key, sign_envelope, use_docker, verify_envelope, docker_runner
 from agent_factory import attest as attest_module
 
 
@@ -52,3 +52,17 @@ def test_use_docker_replaces_and_restores_the_runner():
         assert calls == [("image", "inspect", "img:1")]
     finally:
         assert use_docker(previous) is fake  # hands back the runner it replaces
+
+
+def test_docker_runner_restores_the_previous_runner_even_when_the_block_fails():
+    from agent_factory import attest
+
+    def fake(*args):
+        return "[]"
+
+    before = attest._runner
+    with pytest.raises(RuntimeError):
+        with docker_runner(fake):
+            assert attest._docker("image", "inspect", "x") == "[]"
+            raise RuntimeError("the test failed")
+    assert attest._runner is before

@@ -8,17 +8,15 @@ from typing import Any
 
 import yaml
 
+from agent_factory import FARM_TARGET as FARM, FactoryError, describe_deployment, release_record
 from agent_spec import FARM_FORMAT, Deployment, token_env
 
-from ..build import FactoryError
-from ..deploy import FARM, describe_deployment
+from .edge import CLOUDFLARE
 
 FORMAT = FARM_FORMAT
 NAME = re.compile(r"^[a-z][a-z0-9-]{0,30}[a-z0-9]$")
 LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 DOMAIN = re.compile(r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
-CF_ID = re.compile(r"^[0-9a-f]{32}$")
-EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 IMAGES = {  # pinned; override under images: in the farm file
     "cloudflared": "cloudflare/cloudflared:2026.11.0",
     "portal": "caddy:2.11.9-alpine",
@@ -71,15 +69,8 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
     if not DOMAIN.match(domain):
         problems.append(f"domain {domain!r} is not a domain name")
     cf = _typed(raw, "cloudflare", dict, {}, problems)
-    for key in ("account_id", "zone_id"):
-        if not CF_ID.match(str(cf.get(key, ""))):
-            problems.append(f"cloudflare.{key} must be the 32-character id from the Cloudflare dashboard")
-    if not LABEL.match(str(cf.get("team_name", ""))):
-        problems.append("cloudflare.team_name must be the Zero Trust team name (<team>.cloudflareaccess.com)")
-    allow = _typed(cf, "allow", list, [], problems)
-    if not allow:
-        problems.append("cloudflare.allow must list at least one e-mail address; nobody else can reach the farm")
-    problems += [f"cloudflare.allow: {e!r} is not an e-mail address" for e in allow if not EMAIL.match(str(e))]
+    problems += CLOUDFLARE.validate(cf)  # the edge checks its own settings
+    allow = cf["allow"] if isinstance(cf.get("allow"), list) else []
     portal = {"hostname": "agents", "title": "Agents", **_typed(raw, "portal", dict, {}, problems)}
     problems += [f"portal: unknown setting {key!r}" for key in portal if key not in ("hostname", "title")]
     if not LABEL.match(str(portal["hostname"])):
@@ -169,8 +160,6 @@ def load(path: str | Path) -> tuple[dict[str, Any], list[Deployment]]:
             if not a.get("attestation"):
                 problems.append(f"{where}: public_key is set, so the agent needs an attestation")
             else:
-                from ..attest import release_record
-
                 try:
                     if a.get("ledger") and not ledger_key:
                         raise FactoryError("ledger is set, so the farm needs ledger_key, the pipeline's public key")

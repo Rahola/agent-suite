@@ -184,7 +184,8 @@ packages/
   agent-runtime/          Agent loop, enforcement, tools, reference agent
   agent-providers/        Model adapters, profiles and the agent-providers command
   agent-testsuite/        Runner, domains, reporting and the agent-suite command
-  agent-factory/          Bundle, image, signing, deployment, farm and registry; the agent-factory command
+  agent-factory/          Bundle, image, signing, release evidence and deployment; the agent-factory command
+  agent-ops/              The farm and its edge, the registry and portal, the skill catalog, the approvals client (ADR 0020)
   agent-pipeline/         The pipeline runner and its signed run ledger; the agent-pipeline command
 factory/                  The Agent Factory's overall plan and target platforms
 examples/                 Example spec, policy, tool catalog, tasks, need, governance material, farm file, MCP example and model profiles

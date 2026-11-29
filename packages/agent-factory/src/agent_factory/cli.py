@@ -422,10 +422,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if req["status"] in ("approved", "denied") else 1
 
         if args.command == "farm":
-            from . import farm
+            from agent_ops import check_farm, render_farm
 
             if args.farm_command == "render":
-                spec, deployments, files = farm.render(args.farm_file, args.out)
+                spec, deployments, files = render_farm(args.farm_file, args.out)
                 print(f"wrote {args.out}: {len(files)} files")
                 for d in deployments:
                     print(f"agent:   {d.name} {d.version} -> https://{d.platform['hostname']} "
@@ -436,7 +436,7 @@ def main(argv: list[str] | None = None) -> int:
                       f"         cd .. && cp .env.example .env && chmod 600 .env  (fill it in) && docker compose up -d\n"
                       f"         agent-factory farm check .")
                 return 0
-            results = farm.check(args.farm_dir, dict(os.environ))
+            results = check_farm(args.farm_dir, dict(os.environ))
             for name, state, problems in results:
                 print(f"{state:10} {name}" + "".join(f"\n           {p}" for p in problems))
             print(f"portal:  {Path(args.farm_dir) / 'portal' / 'index.html'}")

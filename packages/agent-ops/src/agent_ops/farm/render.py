@@ -9,23 +9,22 @@ from typing import Any
 
 from agent_spec import Deployment, approver_env, needs_approver
 
+from ..registry import add as registry_add
 from .check import _write_portal
 from .compose import NOTE, compose
 from .config import load
-from .edge import _terraform
+from .edge import CLOUDFLARE, farm_routes, render_edge
 from .systemd import _systemd
 
 
 def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list[Deployment], list[str]]:
     """Write the farm directory. Returns the farm, its deployments and the files written."""
-    from agent_ops import registry_add  # imported here: agent-ops imports the factory (ADR 0020, until S5c)
-
     farm, deployments = load(farm_file)
     out = Path(out).resolve()
     files: dict[str, str] = {}
-    files["compose.yaml"] = NOTE.format(name=farm["name"]) + json.dumps(compose(farm, deployments), indent=2) + "\n"
-    env = ["# Copy to .env, chmod 600, and fill in. Do not commit .env.",
-           "# From: terraform -chdir=cloudflare output -raw tunnel_token", "TUNNEL_TOKEN="]
+    edge, routes = CLOUDFLARE, farm_routes(farm, deployments)
+    files["compose.yaml"] = NOTE.format(name=farm["name"]) + json.dumps(compose(farm, deployments, edge), indent=2) + "\n"
+    env = ["# Copy to .env, chmod 600, and fill in. Do not commit .env.", *edge.env_example(farm, routes)]
     for d in deployments:
         env += [f"# Bearer token callers send to {d.name} (e.g. openssl rand -hex 32)", f"{d.platform['token_env']}="]
         if needs_approver(d):
@@ -38,7 +37,7 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
         env += [f"# Credential used by tool server(s): {', '.join(s['name'] for s in farm['tool_servers'] if name in s['pass_env'])}", f"{name}="]
     if farm.get("studio"):
         env += ["# The studio's Access audience tag, from: terraform -chdir=cloudflare output -raw studio_aud", "STUDIO_ACCESS_AUD="]
-        env += [f"# For the studio (studio.pass_env): a key's path inside the studio, e.g. /studio/keys/..., or an API key",
+        env += ["# For the studio (studio.pass_env): a key's path inside the studio, e.g. /studio/keys/..., or an API key",
                 *(f"{n}=" for n in farm["studio"].get("pass_env", []) if n not in {x for d in deployments for x in d.pass_env})]
     files[".env.example"] = "\n".join(env) + "\n"
     for s in farm["tool_servers"]:
@@ -46,7 +45,7 @@ def render(farm_file: str | Path, out: str | Path) -> tuple[dict[str, Any], list
     files[".gitignore"] = ".env\nregistry/\nportal/\napprovals/\n" + ("studio/keys/\nstudio/runs/\n" if farm.get("studio") else "")
     for d in deployments:
         files[f"agents/{d.name}/deployment.json"] = json.dumps(asdict(d), indent=2, ensure_ascii=False) + "\n"
-    files.update(_terraform(farm, deployments))
+    files.update(render_edge(edge, farm, routes))
     files.update(_systemd(farm, out))
     summary = {**farm, "agents": [{"name": d.name, "hostname": d.platform["hostname"], "port": d.port,
                                    "token_env": d.platform["token_env"], "model": d.model, "image": d.image}

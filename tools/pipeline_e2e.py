@@ -181,13 +181,12 @@ def release(ws: dict, run_dir: Path, check: Check) -> None:
 
     The image's digest comes from a stand-in for Docker; the container job tests a real image.
     """
-    from agent_factory import check_release, keygen, use_docker
+    from agent_factory import check_release, docker_runner, keygen
     from agent_factory.cli import main as factory
     from agent_factory import verified_ledger
 
     print("release: attest the approved run's bundle, verify it, and deploy requiring the run (image digest faked)")
-    docker = use_docker(lambda *args: json.dumps([{"Id": "sha256:" + "1" * 64, "RepoDigests": []}]))
-    try:
+    with docker_runner(lambda *args: json.dumps([{"Id": "sha256:" + "1" * 64, "RepoDigests": []}])):
         key, pub = keygen(ws["root"] / "keys" / "release")
         ledger = verified_ledger(run_dir, public_key_path=ws["pub"])
         build = ledger.latest("build")
@@ -207,8 +206,6 @@ def release(ws: dict, run_dir: Path, check: Check) -> None:
         code = factory(["deploy", str(bundle), "--target", "compose", "--out", str(out), "--model", "ollama:llama3.2",
                         "--image", "e2e:0", "--attestation", str(att), "--public-key", str(pub), "--require-ledger"])
         check(code == 0, "deploy --require-ledger accepts it")
-    finally:
-        use_docker(docker)
 
 
 def negative_cases(ws: dict, run_dir: Path, check: Check) -> None:

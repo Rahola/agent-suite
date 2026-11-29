@@ -121,13 +121,14 @@ jobs:
             terraform -chdir="$module" init -backend=false -input=false
             terraform -chdir="$module" validate
           done
-      - name: The factory wheel ships the modules (agent_factory/terraform links to infra/terraform)
+      - name: Each module is in the wheel of the package that renders it (<package>/terraform/<module> is a link)
         run: |
-          pip wheel --no-deps -w /tmp/wheel packages/agent-factory
-          for module in infra/terraform/*/; do
-            for file in "$module"*.tf; do
-              python -m zipfile -l /tmp/wheel/agentsuite_factory-*.whl | grep -q "agent_factory/terraform/$(basename "$module")/$(basename "$file")" \
-                || { echo "missing from the wheel: $file"; exit 1; }
+          pip wheel --no-deps -w /tmp/wheel packages/agent-factory packages/agent-ops
+          for pair in agent_factory:agentsuite_factory:cloud-run-service agent_ops:agentsuite_ops:cloudflare-access-tunnel; do
+            IFS=: read -r package wheel module <<< "$pair"
+            for file in infra/terraform/"$module"/*.tf; do
+              python -m zipfile -l /tmp/wheel/"$wheel"-*.whl | grep -q "$package/terraform/$module/$(basename "$file")" \
+                || { echo "missing from the $wheel wheel: $file"; exit 1; }
             done
           done
       - name: Render a Cloud Run deployment

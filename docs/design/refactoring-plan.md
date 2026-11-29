@@ -105,7 +105,7 @@ class Edge(Protocol):
 | S4 ✅ | **Signing primitives in one place.** DSSE sign and verify, key loading and key ids in `agent_factory.signing`, exported; remove the duplicate `attest.verify`; `agent_pipeline.signing` stops being a second import path for them; give the Docker call an exported injection point and delete the `agent_factory.attest` seam from `tests/test_architecture.py` (review of S1) | `attest.py`; `agent_pipeline/signing.py`; pipeline, studio and tools imports | low | existing signing, attestation and ledger tests |
 | S5a ✅ | **`agent-ops` exists.** New package with `pyproject`, requirements and architecture rows. Move `registry`, `skills_portal` and `approvals`, re-exported from `agent_factory` for now | new package; their tests' imports | low | their tests with only import changes; architecture test |
 | S5b ✅ | **Split `farm.py` in place.** `config`, `compose`, `edge`, `systemd`, `check`, still inside `agent_factory` | `farm.py` → `farm/` | medium | `test_farm.py` unchanged; a rendered farm byte-identical to one from before |
-| S5c | **Move the farm to `agent-ops`.** Cloudflare behind `Edge`, with the fake second edge in the tests (V12); a route with `sign_in: false` is refused at the edge layer, with a test (review of S2); the studio imports top-level names only; `use_docker` gets a context manager that restores the previous runner in `finally` (review of S4) | `agent-ops`; studio; CI farm job | **high** | rendered farm byte-identical; CI farm job; the fake edge renders and passes the generic-route tests |
+| S5c ✅ | **Move the farm to `agent-ops`.** Cloudflare behind `Edge`, with the fake second edge in the tests (V12); a route with `sign_in: false` is refused at the edge layer, with a test (review of S2); the studio imports top-level names only; `use_docker` gets a context manager that restores the previous runner in `finally` (review of S4) | `agent-ops`; studio; CI farm job | **high** | rendered farm byte-identical; CI farm job; the fake edge renders and passes the generic-route tests |
 | S5d | **The `agent-ops` CLI.** Its own entry point, so `agent_factory/cli.py` does not grow (V3). `agent-factory farm/registry/skills/approvals` stay as aliases for **two minor releases** and print a deprecation line on stderr, exit codes unchanged. The docs, C4 and use cases move with it, using the checklist below (V10) | CLIs; systemd unit the farm renders; docs | medium | CLI tests for both names; CI uses the new names, plus one alias check |
 | S6 | **Generic extra services in the farm.** The studio is declared as a service, and the studio-specific code leaves `agent-ops` | `agent-ops` compose and edge; studio README; farm example | medium | studio farm test rewritten as a generic-service test, plus one for the studio as configured |
 | S7 | **Small cleanups.** One HTTP JSON helper per package for internal APIs, including the JWKS fetch (F9); one HTML page shell (F10); models and schemas for approvals, registry entries, the audit package manifest and skill results (left from S2); drop the `run=` parameter of `attest._docker` and `sbom(…, run=…)` in favour of `use_docker` (review of S4); a README and docs pass | several | low | whole suite |
@@ -153,6 +153,23 @@ class Edge(Protocol):
 - **Review of S5a.**
   - A factory-only install now gets "`agent-factory <command>` needs agentsuite-ops: pip install …" instead of a bare `ModuleNotFoundError`.
   - The temporary direction may be used only in the modules `TEMPORARY` lists: `__init__.py`, for the lazy `registry_entries`; `cli.py`; `farm/check.py` and `farm/render.py`.
+
+**S5c as done.**
+
+- **The move.** The farm package moved with `git mv` to `agent_ops/farm/`, and `test_farm.py` moved with it. The CLI calls `render_farm` and `check_farm` from `agent_ops`. `agent_factory.farm` is gone instead of staying a second home (review of S5b). `TEMPORARY` is down to `__init__.py` and `cli.py`.
+- **What the factory exports for it.** `agent-ops` uses only the factory's public names. Newly exported: `describe_deployment`, `FARM_TARGET`, `COMPOSE_HEALTHCHECK`, `COMPOSE_LOCKED`, `hcl` and `terraform_module(name, package=…)`.
+- **The edge.** `farm/edge.py` holds the `Edge` protocol, `IdentityCheck`, `CloudflareEdge` and the generic layer: `farm_routes`, `check_routes` and `render_edge`.
+  - `render_edge` refuses a route with `sign_in: false`, and a label used twice, before any edge renders (review of S2).
+  - The Cloudflare edge owns its farm file checks, its Terraform root, the cloudflared service and its `.env.example` lines.
+  - Its `identity()` needs the audience tag, which exists only after apply (V12).
+- **Proof that the interface is generic.** `tests/test_edge.py` runs the same tests against Cloudflare and a fake Caddy forward-auth edge (V12). A studio test checks that its own Access verifier agrees with the Cloudflare edge's `IdentityCheck`.
+- **Where it differs from §2.**
+  - `render`, `env_example` and the new `compose_services` take the farm, because an edge needs its domain, name and settings.
+  - `identity()` reads the audience from `outputs["audience"]`.
+  - The studio's own lines (`STUDIO_ACCESS_AUD`, the `studio_aud` output) stay where they were. S6 makes the studio a generic service and wires it to `identity()`.
+- **Module ownership.** The package that renders a module ships it: `agent_ops/terraform/cloudflare-access-tunnel` and `agent_factory/terraform/cloud-run-service` are links into `infra/terraform`. `tests/test_infra.py` and the CI wheel check follow the owner.
+- **Review of S4.** `docker_runner(fake)` is a context manager that restores the previous runner in `finally`. The fixtures and `tools/pipeline_e2e.py` use it.
+- **The evidence.** I rendered two farms with main and with this branch into the same path: the example farm, and a rich one with the studio, Ollama with a GPU, a tool server, a skill catalog and two allowed users. Both are byte-identical apart from the timestamps and the interpreter name in the systemd unit, which only reflects how each was run.
 
 **Order.** S1, S2 and S4 first: they make the move safe. S3 can run in parallel with them. Then S5a to S5d in order, and S6 last.
 
