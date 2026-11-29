@@ -11,7 +11,7 @@ from agent_factory import keygen, use_docker
 from agent_factory.cli import main as factory
 from agent_factory import verify_package
 from agent_pipeline.runner import EXIT_DONE, EXIT_WAITING
-from agent_pipeline.signing import verified_ledger
+from agent_factory import verified_ledger
 
 IMAGE_ID = "sha256:" + "1" * 64
 EXAMPLES_RISK = Path(__file__).resolve().parents[3] / "examples" / "reference-risk.yaml"

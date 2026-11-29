@@ -32,7 +32,7 @@ from agent_spec import APPROVALS_MOUNT, FARM_FORMAT, Deployment, Route, approver
 from . import registry
 from .build import FactoryError
 from .deploy import FARM, describe_deployment
-from .targets.cloudrun import hcl
+from .targets.cloudrun import hcl, terraform_module
 from .targets.compose import HEALTHCHECK, LOCKED
 
 FORMAT = FARM_FORMAT
@@ -311,6 +311,9 @@ def compose(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str, An
     return project
 
 
+TUNNEL_MODULE = "cloudflare-access-tunnel"
+
+
 def _terraform(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str, str]:
     cf = farm["cloudflare"]
     wanted = [Route(label=farm["portal"]["hostname"], service="http://portal:8080")]
@@ -324,6 +327,7 @@ def _terraform(farm: dict[str, Any], deployments: list[Deployment]) -> dict[str,
         "account_id": cf["account_id"], "zone_id": cf["zone_id"], "domain": farm["domain"],
         "team_name": cf["team_name"], "tunnel_name": farm["name"], "routes": routes,
         "allowed_emails": list(cf["allow"]),
+        "dns_comment": f"agent-factory farm {farm['name']}",
     }
     width = max(len(k) for k in args)
     body = "\n".join(f"  {k.ljust(width)} = {hcl(v)}" for k, v in args.items())
@@ -347,7 +351,7 @@ terraform {{
 provider "cloudflare" {{}}
 
 module "tunnel" {{
-  source = "./modules/cloudflare-tunnel"
+  source = "./modules/{TUNNEL_MODULE}"
 
 {body}
 }}
@@ -367,10 +371,8 @@ output "studio_aud" {{
 }}
 """ if farm.get("studio") else "")
     files = {"cloudflare/main.tf": main, "cloudflare/.gitignore": ".terraform/\n*.tfstate\n*.tfstate.*\n"}
-    module = resources.files("agent_factory").joinpath("terraform/cloudflare-tunnel")
-    for item in module.iterdir():
-        if item.name.endswith(".tf"):
-            files[f"cloudflare/modules/cloudflare-tunnel/{item.name}"] = item.read_text(encoding="utf-8")
+    for name, text in terraform_module(TUNNEL_MODULE).items():
+        files[f"cloudflare/modules/{TUNNEL_MODULE}/{name}"] = text
     return files
 
 

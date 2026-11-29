@@ -12,7 +12,7 @@ from agent_factory import keygen, load_public_key, sign_envelope, verify_envelop
 from agent_pipeline import approvals
 from agent_pipeline.cli import main
 from agent_pipeline.runner import EXIT_USAGE, EXIT_WAITING, load
-from agent_pipeline.signing import verified_ledger
+from agent_factory import verified_ledger
 
 
 def files_digest(*folders):

@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -27,14 +28,17 @@ def test_renders_a_terraform_root_with_the_module(bundle, tmp_path, capsys):
     code, out = deploy(bundle, tmp_path, "--pass-env", "MISTRAL_API_KEY", "--secret", "MISTRAL_API_KEY=mistral-key",
                        "--pass-env", "DOCS_MCP_URL", "--invoker", "group:ai@example.com")
     assert code == 0, capsys.readouterr().err
-    main_tf = (out / "main.tf").read_text()
-    assert 'source = "./modules/cloud-run"' in main_tf
-    assert 'secret_env         = { "MISTRAL_API_KEY" = "mistral-key", "DOCS_MCP_URL" = "docs-mcp-url" }' in main_tf
-    assert 'ingress            = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"' in main_tf
-    assert 'invokers           = ["group:ai@example.com"]' in main_tf
+    main_tf = re.sub(r" +=", " =", (out / "main.tf").read_text())  # the column alignment is terraform fmt's
+    assert 'source = "./modules/cloud-run-service"' in main_tf
+    assert 'secret_env = { "MISTRAL_API_KEY" = "mistral-key", "DOCS_MCP_URL" = "docs-mcp-url" }' in main_tf
+    assert 'env = { "AGENT_MODEL" = "mistral:mistral-small-latest" }' in main_tf
+    assert 'ingress = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"' in main_tf
+    assert 'invokers = ["group:ai@example.com"]' in main_tf
     assert 'service_account_id = "svc-handbook-assistant"' in main_tf
+    assert 'labels = { "agent" = "handbook-assistant", "managed-by" = "agent-factory" }' in main_tf
+    assert '"agentsuite.io/bundle-digest" = "sha256:' in main_tf
     assert "AGENT_TEST_MODE" not in main_tf and "AGENT_TOKEN" not in main_tf
-    assert sorted(p.name for p in (out / "modules" / "cloud-run").iterdir()) == ["main.tf", "outputs.tf", "variables.tf", "versions.tf"]
+    assert sorted(p.name for p in (out / "modules" / "cloud-run-service").iterdir()) == ["main.tf", "outputs.tf", "variables.tf", "versions.tf"]
     record = json.loads((out / "deployment.json").read_text())
     assert record["platform"]["project"] == "demo-project" and record["card"]["owner"] == "platform-team"
     assert "terraform init && terraform apply" in capsys.readouterr().out

@@ -47,6 +47,7 @@ flowchart TB
         cli[agent-suite<br/>lint, test, compare, spec diff]
         factory[agent-factory<br/>build, image, attest, deploy, farm, registry]
         runtime[Agent runtime<br/>in a container]
+        infra[infra/terraform<br/>generic modules, no agent-suite concepts]
     end
 
     subgraph external[External services]
@@ -65,8 +66,9 @@ flowchart TB
     cli -->|spec that passed| factory
     ops --> factory
     factory -->|image| reg
-    factory -->|Terraform| cf
-    factory -->|Terraform| gcp
+    factory -->|copies a module into the rendered root| infra
+    infra -->|Terraform| cf
+    infra -->|Terraform| gcp
     factory -->|compose| runtime
     runtime --> models
     runtime --> mcp
@@ -429,7 +431,7 @@ flowchart LR
 | Runtime | Our own loop (`agent-runtime`) | A new adapter with `--adapter` ([factory README](../packages/agent-factory/README.md#support-for-another-runtime)) |
 | Agent under test | `reference`, `module:function`, `http` | Your own `Target` function |
 | Test domain | `permissions`, `budgets`, `tasks`, `scope`, `spoof`, `injection` | A new domain ([test suite README](../packages/agent-testsuite/README.md#adding-a-new-domain)) |
-| Deployment target | `compose`, `farm`, `cloudrun` | A new module in `agent_factory/targets/` and a Terraform module |
+| Deployment target | `compose`, `farm`, `cloudrun` | A new module in `agent_factory/targets/` and a Terraform module in `infra/terraform/` |
 | Trace | In-memory list of events | Export to OpenTelemetry |
 
 ## Mapping the trace to OpenTelemetry

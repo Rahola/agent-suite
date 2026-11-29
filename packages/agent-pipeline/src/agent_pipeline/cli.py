@@ -10,12 +10,13 @@ import argparse
 import sys
 from pathlib import Path
 
+from agent_factory import LedgerSignatureError as SignatureError, verified_ledger
 from agent_spec import LedgerError
 
 from . import approvals
 from .approvals import ApprovalError
 from .runner import EXIT_USAGE, UsageError, load, run
-from .signing import SignatureError, check_key_location, verified_ledger
+from .signing import check_key_location
 from .status import status
 
 

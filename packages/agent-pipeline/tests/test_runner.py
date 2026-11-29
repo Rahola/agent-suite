@@ -10,7 +10,7 @@ import json
 from agent_factory import keygen
 from agent_pipeline.cli import main
 from agent_pipeline.runner import EXIT_FAILED, EXIT_USAGE, EXIT_WAITING, run
-from agent_pipeline.signing import SIGNATURE_FILE, verified_ledger
+from agent_factory import SIGNATURE_FILE, verified_ledger
 from agent_spec import LEDGER_FILE
 
 

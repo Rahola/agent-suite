@@ -1,19 +1,15 @@
-# One agent on Google Cloud Run. Generated deployments call this module; edit the
-# module in agent-factory, not the copy in a deployment directory.
+# One container service on Google Cloud Run, with its own service account, secrets
+# read from Secret Manager, and named invokers only (no public access).
+#
+# The resource names (`agent`, `invoker`) are part of the Terraform state; see
+# README.md before changing them.
 
-locals {
-  labels = {
-    "agent"      = var.name
-    "managed-by" = "agent-factory"
-  }
-}
-
-# The agent's own identity, with no roles beyond reading its secrets.
+# The service's own identity, with no roles beyond reading its secrets.
 resource "google_service_account" "agent" {
   project      = var.project
   account_id   = var.service_account_id
-  display_name = "Agent ${var.name}"
-  description  = "Runs agent ${var.name}, bundle ${var.bundle_digest}"
+  display_name = coalesce(var.service_account_display_name, var.name)
+  description  = var.service_account_description
 }
 
 resource "google_secret_manager_secret_iam_member" "agent" {
@@ -30,16 +26,14 @@ resource "google_cloud_run_v2_service" "agent" {
   location            = var.region
   ingress             = var.ingress
   deletion_protection = var.deletion_protection
-  labels              = local.labels
-  annotations = {
-    "agentsuite.io/bundle-digest" = var.bundle_digest
-  }
+  labels              = var.labels
+  annotations         = var.annotations
 
   template {
     service_account                  = google_service_account.agent.email
     max_instance_request_concurrency = var.concurrency
     timeout                          = "${var.request_timeout_s}s"
-    labels                           = local.labels
+    labels                           = var.labels
 
     scaling {
       min_instance_count = var.min_instances
@@ -50,12 +44,15 @@ resource "google_cloud_run_v2_service" "agent" {
       image = var.image
 
       ports {
-        container_port = 8080
+        container_port = var.port
       }
 
-      env {
-        name  = "AGENT_MODEL"
-        value = var.model
+      dynamic "env" {
+        for_each = var.env
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
 
       dynamic "env" {
@@ -80,13 +77,13 @@ resource "google_cloud_run_v2_service" "agent" {
 
       startup_probe {
         http_get {
-          path = "/healthz"
+          path = var.health_path
         }
       }
 
       liveness_probe {
         http_get {
-          path = "/healthz"
+          path = var.health_path
         }
       }
     }
@@ -96,7 +93,7 @@ resource "google_cloud_run_v2_service" "agent" {
 }
 
 # Callers are named explicitly. Cloud Run checks their Google identity before any
-# request reaches the agent; there is no unauthenticated access.
+# request reaches the service; there is no unauthenticated access.
 resource "google_cloud_run_v2_service_iam_member" "invoker" {
   for_each = toset(var.invokers)
   project  = var.project
