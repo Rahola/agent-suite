@@ -23,8 +23,8 @@ ALLOWED = {
     "agent_spec": set(),
     # agent_providers only in the server entry point, to resolve the configured model.
     "agent_runtime": {"agent_spec", "agent_providers"},
-    # The factory reaches runtimes through an adapter loaded by name, never by import. Until the CLI moves (S5d of
-    # ADR 0020) the factory also calls agent-ops, inside functions only: see the test below.
+    # The factory reaches runtimes through an adapter loaded by name, never by import. Its old farm, registry, skills
+    # and approvals commands hand over to agent-ops until 0.3 (ADR 0020 S5d), inside a function only: see below.
     "agent_factory": {"agent_spec", "agent_testsuite", "agent_ops"},
     "agent_providers": {"agent_spec"},
     # Optional and imported lazily: only commands that need a real model load it.
@@ -38,8 +38,8 @@ ALLOWED = {
 }
 
 # Allowed for now, only inside functions (so that importing either package never imports the other half-made) and
-# only in the listed modules, so that the direction cannot spread. S5d removes them, and this entry with it.
-TEMPORARY = {("agent_factory", "agent_ops"): {"__init__.py", "cli.py"}}  # __init__: registry_entries
+# only in the listed modules, so that the direction cannot spread. Removing the aliases in 0.3 removes this entry.
+TEMPORARY = {("agent_factory", "agent_ops"): {"cli.py"}}
 
 
 def imported_packages(source_dir: Path) -> dict[str, set[str]]:
@@ -114,7 +114,7 @@ def test_the_temporary_check_catches_a_module_level_import():
 # ``src/``, ``tests/`` and ``tools/``. The exceptions are listed here, each with its reason.
 
 ENTRY_POINTS = {  # tests and tools only: importing ``main`` from these is using the command, as its console script does
-    "agent_factory.cli", "agent_pipeline.cli", "agent_testsuite.cli", "agent_runtime.server",
+    "agent_factory.cli", "agent_ops.cli", "agent_pipeline.cli", "agent_testsuite.cli", "agent_runtime.server",
 }
 TEST_SEAMS = {  # tests and tools only; a module, however it is imported (``import a.b``, ``from a import b``, ``from a.b import x``)
     "agent_runtime.adapter": "the factory loads the runtime adapter by name (ADR 0010); tests load it the same way",

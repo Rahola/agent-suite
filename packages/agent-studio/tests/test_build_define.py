@@ -252,7 +252,7 @@ def test_a_user_without_the_calls_right_cannot_decide(world, farm):
     try:
         rid = held(s)
         page = call(s["url"] + f"/agents/handbook-assistant/approvals/{rid}")[2]
-        assert "Approve:" not in page and "agent-factory approvals show" in page
+        assert "Approve:" not in page and "agent-ops approvals show" in page
         status, _, _ = call(s["url"] + f"/agents/handbook-assistant/approvals/{rid}", {"decision": "deny"})
         assert status == 403
     finally:

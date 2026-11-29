@@ -143,7 +143,7 @@ class ApprovalQueue:
             if req.status != "pending":
                 raise ApprovalError(f"{request_id} is {req.status}, not pending")
             if decision == "approve" and not digest:
-                raise ApprovalError("approving needs the digest of the call you were shown (agent-factory approvals show)")
+                raise ApprovalError("approving needs the digest of the call you were shown (agent-ops approvals show)")
             if digest is not None and digest != req.digest:
                 raise ApprovalError(f"{request_id} is for {req.digest}, not {digest}: look at the request again")
             if req.digest != call_digest(req.tool, req.arguments) or not self._logged(req):

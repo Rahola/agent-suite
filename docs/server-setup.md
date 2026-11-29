@@ -124,7 +124,7 @@ mkdir -p ~/runtimes/agent-suite/bundles && cd ~/runtimes/agent-suite && git init
 cp ~/agent-suite/examples/farm.example.yaml farm.yaml
 # Fill in: domain, cloudflare.account_id, zone_id, team_name, allow, agents (bundle paths ~/runtimes/agent-suite/bundles/...)
 
-~/agent-suite/.venv/bin/agent-factory farm render farm.yaml --out farm/
+~/agent-suite/.venv/bin/agent-ops farm render farm.yaml --out farm/
 cd farm/cloudflare
 export CLOUDFLARE_API_TOKEN=...          # type it yourself; do not store it in a file
 terraform init
@@ -134,7 +134,7 @@ cd ..
 cp .env.example .env && chmod 600 .env   # fill in yourself; TUNNEL_TOKEN: terraform -chdir=cloudflare output -raw tunnel_token
 docker compose up -d
 set -a; . ./.env; set +a
-~/agent-suite/.venv/bin/agent-factory farm check .
+~/agent-suite/.venv/bin/agent-ops farm check .
 ```
 
 **What `terraform plan` may show:** only additions (`+ create`):

@@ -6,7 +6,8 @@ import pytest
 import yaml
 
 from agent_ops import farm
-from agent_factory.cli import main
+from agent_factory.cli import main as factory
+from agent_ops.cli import main
 from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel
 
@@ -19,8 +20,8 @@ def bundles(tmp_path_factory):
     base = tmp_path_factory.mktemp("bundles")
     spec = (ROOT / "examples" / "reference-agent.yaml").read_text()
     (base / "second.yaml").write_text(spec.replace("  name: handbook-assistant", "  name: second-assistant", 1))
-    assert main(["build", str(ROOT / "examples" / "reference-agent.yaml"), "--out", str(base / "handbook")]) == 0
-    assert main(["build", str(base / "second.yaml"), "--out", str(base / "second")]) == 0
+    assert factory(["build", str(ROOT / "examples" / "reference-agent.yaml"), "--out", str(base / "handbook")]) == 0
+    assert factory(["build", str(base / "second.yaml"), "--out", str(base / "second")]) == 0
     return base
 
 
@@ -177,7 +178,7 @@ def test_check_records_each_agent_and_refreshes_the_portal(tmp_path, bundles, ru
     assert "2 agent(s), 1 verified" in (out / "portal" / "index.html").read_text()
 
     monkeypatch.setenv("AGENT_TOKEN", "tok-a")  # smoke reads a farm deployment's local address itself
-    assert main(["smoke", str(out / "agents" / "handbook-assistant")]) == 0
+    assert factory(["smoke", str(out / "agents" / "handbook-assistant")]) == 0
 
 
 def test_check_refuses_a_directory_that_is_not_a_farm(tmp_path, capsys):

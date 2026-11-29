@@ -2,7 +2,7 @@
 # Copy this to your own (private) installation repo and fill in your values.
 # Paths are relative to this file.
 #
-#   agent-factory farm render farm.yaml --out farm/
+#   agent-ops farm render farm.yaml --out farm/
 #
 # Nothing here is secret. Tokens and API keys go to farm/.env, by name.
 

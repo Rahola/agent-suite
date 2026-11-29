@@ -4,7 +4,8 @@ import threading
 import pytest
 
 from agent_ops import registry
-from agent_factory.cli import main
+from agent_factory.cli import main as factory
+from agent_ops.cli import main
 from agent_runtime import AgentService, serve
 from agent_spec import ModelTurn, ScriptedModel
 
@@ -12,8 +13,8 @@ from agent_spec import ModelTurn, ScriptedModel
 @pytest.fixture
 def deployment(tmp_path, repo_root, capsys):
     bundle, out = tmp_path / "bundle", tmp_path / "deploy"
-    assert main(["build", str(repo_root / "examples" / "reference-agent.yaml"), "--out", str(bundle)]) == 0
-    assert main(["deploy", str(bundle), "--target", "compose", "--out", str(out), "--model", "fake:m"]) == 0
+    assert factory(["build", str(repo_root / "examples" / "reference-agent.yaml"), "--out", str(bundle)]) == 0
+    assert factory(["deploy", str(bundle), "--target", "compose", "--out", str(out), "--model", "fake:m"]) == 0
     capsys.readouterr()
     return bundle, out
 

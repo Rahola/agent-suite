@@ -41,7 +41,7 @@ class Agent:
 
 
 class Farm:
-    """A rendered farm directory (``agent-factory farm render``), read-only."""
+    """A rendered farm directory (``agent-ops farm render``), read-only."""
 
     def __init__(self, directory: str | Path, environ: dict[str, str], via: str = "compose"):
         if via not in ("compose", "local"):

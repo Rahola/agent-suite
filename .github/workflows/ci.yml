@@ -63,11 +63,14 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://localhost:8081/healthz && break; sleep 1; done
           AGENT_TOKEN=ci-token agent-factory smoke deploy/handbook
           curl -sf -H "Authorization: Bearer ci-token" http://localhost:8081/agent | grep -q '"approvals": true'
-          AGENT_APPROVER_TOKEN=ci-approver agent-factory approvals list http://localhost:8081 | grep -q '^0 request(s)'
+          AGENT_APPROVER_TOKEN=ci-approver agent-ops approvals list http://localhost:8081 | grep -q '^0 request(s)'
       - name: Register the running agent and build the portal
         run: |
-          AGENT_TOKEN=ci-token agent-factory registry add deploy/handbook --registry dist/registry
-          agent-factory registry portal --registry dist/registry --out dist/portal/index.html
+          AGENT_TOKEN=ci-token agent-ops registry add deploy/handbook --registry dist/registry
+          agent-ops registry portal --registry dist/registry --out dist/portal/index.html
+          # the old name still works until 0.3 (ADR 0020 S5d), with the same output and a note on stderr
+          agent-factory registry list --registry dist/registry 2>dist/alias.err | grep -q handbook-assistant
+          grep -q 'is now `agent-ops registry`' dist/alias.err
       - name: Farm of two agents with the portal (no tunnel in CI) and the scheduled check
         run: |
           sed 's/^  name: handbook-assistant/  name: second-assistant/' examples/reference-agent.yaml > dist/second.yaml
@@ -86,13 +89,13 @@ jobs:
           ollama:
             url: http://host.docker.internal:11434
           YAML
-          agent-factory farm render examples/ci-farm.yaml --out dist/farm
+          agent-ops farm render examples/ci-farm.yaml --out dist/farm
           printf 'TUNNEL_TOKEN=unused\nAGENT_TOKEN_HANDBOOK_ASSISTANT=a\nAGENT_TOKEN_SECOND_ASSISTANT=b\nMISTRAL_API_KEY=unused\n' > dist/farm/.env
           printf 'AGENT_APPROVER_TOKEN_HANDBOOK_ASSISTANT=c\nAGENT_APPROVER_TOKEN_SECOND_ASSISTANT=d\n' >> dist/farm/.env
           mkdir -p dist/farm/approvals/handbook-assistant dist/farm/approvals/second-assistant
           sudo chown -R 10001:10001 dist/farm/approvals
           docker compose -f dist/farm/compose.yaml up -d --wait handbook-assistant second-assistant portal
-          AGENT_TOKEN_HANDBOOK_ASSISTANT=a AGENT_TOKEN_SECOND_ASSISTANT=b agent-factory farm check dist/farm
+          AGENT_TOKEN_HANDBOOK_ASSISTANT=a AGENT_TOKEN_SECOND_ASSISTANT=b agent-ops farm check dist/farm
           grep -q '2 agent(s), 2 verified' dist/farm/portal/index.html
       - name: Studio image builds (ADR 0019)
         run: |
@@ -147,7 +150,7 @@ jobs:
         run: |
           # the example names bundles/handbook (a runtime directory); CI builds it into dist/
           sed 's|bundle: bundles/handbook|bundle: ../dist/handbook|' examples/farm.example.yaml > examples/ci-farm.yaml
-          agent-factory farm render examples/ci-farm.yaml --out deploy/farm
+          agent-ops farm render examples/ci-farm.yaml --out deploy/farm
           cd deploy/farm/cloudflare
           terraform fmt -check -recursive
           terraform init -backend=false -input=false

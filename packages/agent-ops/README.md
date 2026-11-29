@@ -4,10 +4,10 @@ Operating agents once they are deployed: the registry of running agents and its 
 
 | Module | What it does | Command today |
 |---|---|---|
-| `registry` | Records deployed agents from their deployment records, checks them with the factory's smoke test, and writes the portal page | `agent-factory registry add / list / remove / portal` |
-| `skills_portal` | A static catalog page of agent skills with their `agent-suite skill-test` evidence | `agent-factory skills page` |
-| `approvals` | Lists, shows, approves and denies held calls over a running agent's `/approvals` API, with the approver token | `agent-factory approvals list / show / approve / deny` |
-| `farm` | Several agents on one host: the farm file (`config`), the Compose project, the rendered directory, the systemd timer, and `check` | `agent-factory farm render / check` |
+| `registry` | Records deployed agents from their deployment records, checks them with the factory's smoke test, and writes the portal page | `agent-ops registry add / list / remove / portal` |
+| `skills_portal` | A static catalog page of agent skills with their `agent-suite skill-test` evidence | `agent-ops skills page` |
+| `approvals` | Lists, shows, approves and denies held calls over a running agent's `/approvals` API, with the approver token | `agent-ops approvals list / show / approve / deny` |
+| `farm` | Several agents on one host: the farm file (`config`), the Compose project, the rendered directory, the systemd timer, and `check` | `agent-ops farm render / check` |
 | `farm/edge.py` | The `Edge` interface and the Cloudflare edge: a tunnel with every route behind Access, as a Terraform root calling [infra/terraform/cloudflare-access-tunnel](../../infra/terraform/cloudflare-access-tunnel/README.md) | (part of `farm render`) |
 
 Depends on `agent-spec`, `agent-testsuite` and `agent-factory`. Other packages use only the names in `agent_ops.__all__`, for example `from agent_ops import registry_entries`.
@@ -18,7 +18,7 @@ Moving the operations code out of `agent-factory` takes several steps ([refactor
 
 - **S5a.** This package exists, with the registry, the skill catalog and the approvals client.
 - **S5b and S5c.** The farm is split into parts and moves here, with Cloudflare behind an edge interface. This package also ships the Cloudflare Terraform module.
-- **S5d.** This package gets its own `agent-ops` command. The `agent-factory` commands stay as aliases for two minor releases.
+- **S5d.** This package has its own `agent-ops` command. The old `agent-factory farm / registry / skills / approvals` names print a deprecation line and work until agentsuite 0.3.
 
 ## The edge
 
@@ -33,4 +33,4 @@ An `Edge` publishes the farm's routes. It does four things:
 
 `tests/test_edge.py` runs the same tests against the Cloudflare edge and a fake Caddy forward-auth edge, which shows that the interface does not assume Cloudflare.
 
-Until S5d, the `agent-factory` commands above call this package. The factory imports it only inside functions, because this package imports the factory (`tests/test_architecture.py`). `agent_factory.registry_entries` is still re-exported for that period.
+The old `agent-factory` names hand over to `agent-ops` until 0.3. The factory imports this package only inside that one function, because this package imports the factory (`tests/test_architecture.py`).

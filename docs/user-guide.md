@@ -522,8 +522,8 @@ Callers are authenticated with their Google identity, public access is blocked, 
 Record the deployed agents in a registry and make a portal page of them:
 
 ```bash
-AGENT_TOKEN=... agent-factory registry add deploy/my-agent --registry registry/
-agent-factory registry portal --registry registry/ --out portal/index.html
+AGENT_TOKEN=... agent-ops registry add deploy/my-agent --registry registry/
+agent-ops registry portal --registry registry/ --out portal/index.html
 ```
 
 `registry add` also checks the running agent like the smoke test and records the result (`verified` or `failed`). The portal shows for every agent what it does, which tools it has, what it does not do, how it was tested, which manual controls are open and whether the release is signed.
@@ -536,11 +536,11 @@ Several agents on the same server under the same domain, published through a Clo
 2. Render and deploy:
 
 ```bash
-agent-factory farm render farm.yaml --out farm/
+agent-ops farm render farm.yaml --out farm/
 cd farm/cloudflare && export CLOUDFLARE_API_TOKEN=... && terraform init && terraform apply && cd ..
 cp .env.example .env && chmod 600 .env    # TUNNEL_TOKEN: terraform -chdir=cloudflare output -raw tunnel_token
 docker compose up -d
-set -a; . ./.env; set +a; agent-factory farm check .
+set -a; . ./.env; set +a; agent-ops farm check .
 ```
 
 3. Open the portal in a browser (e.g. `https://agents.<domain>`). Cloudflare asks you to sign in with a code sent to your e-mail.

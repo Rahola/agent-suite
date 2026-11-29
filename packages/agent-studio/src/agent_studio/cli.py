@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="agent-studio", description="A web UI over agent-suite (ADR 0019).")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("serve", help="serve the studio for a rendered farm")
-    p.add_argument("--farm", required=True, help="the rendered farm directory (agent-factory farm render)")
+    p.add_argument("--farm", required=True, help="the rendered farm directory (agent-ops farm render)")
     p.add_argument("--via", choices=["compose", "local"], default="local",
                    help="reach the agents by their service names inside the farm (compose) or on 127.0.0.1 ports (local)")
     p.add_argument("--host", default="127.0.0.1")

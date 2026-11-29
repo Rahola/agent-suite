@@ -75,7 +75,7 @@ queue.decide(request_id, "approve", by="Approver", digest=shown_digest)   # runs
 
 - `AGENT_APPROVALS_DIR` keeps the requests and a hash-chained audit log; without it they live in memory.
 - The endpoints are `GET /approvals`, `GET /approvals/<id>` and `POST /approvals/<id>`.
-- The approver uses them with `agent-factory approvals list | show | approve | deny`.
+- The approver uses them with `agent-ops approvals list | show | approve | deny`.
 
 **Without a queue,** a call that needs approval is denied with `approval_required`, as before. A plain `PolicyEnforcer(spec, approver=callable)` still works for an in-process approver.
 

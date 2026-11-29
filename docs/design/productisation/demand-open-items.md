@@ -35,7 +35,7 @@ Answer (Roope, 22 Nov 2026): Costs are allowed. Replay is used where it is recog
 **OI-4. Skill testing does not exist yet, and G1's baseline is unclear.** Status: open (premise corrected). Raised by: Claude (Opus 5.5).
 G1 depends on the [skill quality testing](../../use-cases.md#testing-the-quality-of-a-skill-collection) use case, which is planned, not built. The baseline "gate run by hand per change" does not match edgy-skills today: it has its own checks (`tools/check.sh`: validator, registry sync, example references, privacy scan) in its own CI.
 Closes by: stating what agent-suite adds on top of `check.sh` (triggering, tasks on models, injection and spoof), and a baseline that names today's checks.
-Correction (Claude, 22 Nov 2026): the premise was wrong. Skill testing exists (`agent-suite skill-test`, and `agent-factory skills` for the catalog page with recorded results); the item was written from an older branch. What stays open is G1's baseline and what agent-suite adds on top of `check.sh`.
+Correction (Claude, 22 Nov 2026): the premise was wrong. Skill testing exists (`agent-suite skill-test`, and `agent-ops skills` for the catalog page with recorded results); the item was written from an older branch. What stays open is G1's baseline and what agent-suite adds on top of `check.sh`.
 
 **OI-5. A private agent-suite and a public edgy-skills.** Status: decided. Raised by: Claude (Opus 5.5).
 `Rahola/agent-suite` is private, and `Rahola/edgy-skills` is public. As far as known, a workflow in a public repository cannot use an action from a private repository, and a private container image needs registry credentials in the public repository's CI. "Start private" (licence finding) therefore collides with G1.

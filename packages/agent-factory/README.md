@@ -9,8 +9,8 @@ Builds a tested agent bundle from an Agent Spec, packages it as a container imag
 | 3. Deployment | `agent-factory deploy`, `agent-factory smoke` | A running, verified agent | Implemented: Docker Compose and Google Cloud Run (Terraform) |
 | Release evidence | `agent-factory sbom`, `keygen`, `attest`, `verify-attestation` | Bill of materials and a signed attestation | Implemented |
 | Audit package | `agent-factory package`, `verify-package` | One directory with the bundle, risk assessment, SBOM, attestation and run ledger | Implemented (ADR 0017, proposed) |
-| Registry and portal | `agent-factory registry add / list / remove / portal` | A list of running agents and a portal page | Implemented; the code is in [agent-ops](../agent-ops/README.md) since ADR 0020 S5a |
-| Agent farm | `agent-factory farm render / check` | Several agents on one server behind Cloudflare Tunnel and Access | Implemented; the code is in [agent-ops](../agent-ops/README.md) since ADR 0020 S5c |
+| Registry and portal | `agent-ops registry add / list / remove / portal` | A list of running agents and a portal page | Implemented; the code is in [agent-ops](../agent-ops/README.md) since ADR 0020 S5a |
+| Agent farm | `agent-ops farm render / check` | Several agents on one server behind Cloudflare Tunnel and Access | Implemented; the code is in [agent-ops](../agent-ops/README.md) since ADR 0020 S5c |
 
 Depends on `agent-spec` and `agent-testsuite`. It does not import the runtime, but loads its adapter by name.
 
@@ -239,7 +239,7 @@ agents:
 ```
 
 ```bash
-agent-factory farm render farm.yaml --out farm/
+agent-ops farm render farm.yaml --out farm/
 
 cd farm/cloudflare
 export CLOUDFLARE_API_TOKEN=...          # Tunnel: Edit, Access: Apps and Policies: Edit, DNS: Edit
@@ -248,7 +248,7 @@ cd ..
 cp .env.example .env && chmod 600 .env   # TUNNEL_TOKEN = terraform -chdir=cloudflare output -raw tunnel_token
 docker compose up -d
 set -a; . ./.env; set +a
-agent-factory farm check .               # checks the agents and refreshes the portal
+agent-ops farm check .               # checks the agents and refreshes the portal
 
 # Check every hour (user-level systemd, no root)
 mkdir -p ~/.config/systemd/user && cp systemd/* ~/.config/systemd/user/
@@ -308,10 +308,10 @@ The registry tells which agents are running, and the portal shows it as a page.
 
 ```bash
 # Add an agent from its deployment description and check the running agent at the same time
-AGENT_TOKEN=... agent-factory registry add deploy/handbook --registry registry/
-agent-factory registry add deploy/handbook-cr --registry registry/ --url https://... # Cloud Run
-agent-factory registry list --registry registry/
-agent-factory registry portal --registry registry/ --out portal/index.html --title "Agents"
+AGENT_TOKEN=... agent-ops registry add deploy/handbook --registry registry/
+agent-ops registry add deploy/handbook-cr --registry registry/ --url https://... # Cloud Run
+agent-ops registry list --registry registry/
+agent-ops registry portal --registry registry/ --out portal/index.html --title "Agents"
 ```
 
 | State | Meaning |
@@ -324,10 +324,10 @@ The entry is stored in `registry/agents/<agent>@<target>.json`, so the same agen
 
 ### Skill catalog
 
-`agent-factory skills portal` writes the front page of the portal: a catalog of agent skills from one or more collections (a directory with a `registry.yaml`), each with the evidence from `agent-suite skill-test`. Design: [docs/design/portal](../../docs/design/portal/README.md).
+`agent-ops skills portal` writes the front page of the portal: a catalog of agent skills from one or more collections (a directory with a `registry.yaml`), each with the evidence from `agent-suite skill-test`. Design: [docs/design/portal](../../docs/design/portal/README.md).
 
 ```bash
-agent-factory skills portal \
+agent-ops skills portal \
   --collection edgy-skills=../edgy-skills,repo=https://github.com/Rahola/edgy-skills \
   --collection agent-suite=. --results skill-results/ --registry registry/ --out portal/index.html
 ```
@@ -407,10 +407,10 @@ When the spec grants a tool with `requires_approval`, a deployed agent holds eac
 
 ```bash
 export AGENT_APPROVER_TOKEN=...                       # the approver's token, not the caller's
-agent-factory approvals list http://127.0.0.1:8080
-agent-factory approvals show http://127.0.0.1:8080 apr-...      # the exact call, its digest, the model's words marked untrusted
-agent-factory approvals approve http://127.0.0.1:8080 apr-... --by "<name>" --digest sha256:...   # runs it once
-agent-factory approvals deny http://127.0.0.1:8080 apr-... --by "<name>" --note "why"
+agent-ops approvals list http://127.0.0.1:8080
+agent-ops approvals show http://127.0.0.1:8080 apr-...      # the exact call, its digest, the model's words marked untrusted
+agent-ops approvals approve http://127.0.0.1:8080 apr-... --by "<name>" --digest sha256:...   # runs it once
+agent-ops approvals deny http://127.0.0.1:8080 apr-... --by "<name>" --note "why"
 ```
 
 **Approving.** `approve` needs the digest that `show` printed, so you can approve only the call you looked at. Before the call runs, the grant is checked again.

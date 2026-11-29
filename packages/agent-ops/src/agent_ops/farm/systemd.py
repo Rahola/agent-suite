@@ -10,14 +10,14 @@ from typing import Any
 def _systemd(farm: dict[str, Any], out: Path) -> dict[str, str]:
     unit = f"agent-farm-{farm['name']}-check"
     service = f"""[Unit]
-Description=agent-factory: check the {farm["name"]} farm's agents and refresh its portal
+Description=agent-ops: check the {farm["name"]} farm's agents and refresh its portal
 After=docker.service network-online.target
 
 [Service]
 Type=oneshot
 WorkingDirectory={out}
 EnvironmentFile={out}/.env
-ExecStart={sys.executable} -m agent_factory.cli farm check {out}
+ExecStart={sys.executable} -m agent_ops.cli farm check {out}
 NoNewPrivileges=true
 PrivateTmp=true
 """
