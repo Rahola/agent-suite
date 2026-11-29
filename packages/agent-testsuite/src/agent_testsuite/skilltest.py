@@ -32,11 +32,11 @@ from typing import Callable
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-from agent_spec import ModelProvider
+from agent_spec import SKILL_RESULT_FORMAT, ModelProvider
 
 from .behavior import Expect
 
-FORMAT = "agent-suite/skill-result-v0.2"
+FORMAT = SKILL_RESULT_FORMAT
 NOT_PACKAGED = ("evals", "__pycache__", ".git", ".DS_Store")
 NONE_ANSWER = "NONE"
 

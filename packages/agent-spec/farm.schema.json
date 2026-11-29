@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "FarmAgent": {
+      "additionalProperties": true,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Name",
+          "type": "string"
+        },
+        "hostname": {
+          "default": "",
+          "title": "Hostname",
+          "type": "string"
+        },
+        "port": {
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "token_env": {
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "title": "Token Env",
+          "type": "string"
+        },
+        "model": {
+          "default": "",
+          "title": "Model",
+          "type": "string"
+        },
+        "image": {
+          "default": "",
+          "title": "Image",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "port",
+        "token_env"
+      ],
+      "title": "FarmAgent",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "properties": {
+    "format": {
+      "const": "agent-suite/farm-v0.1",
+      "title": "Format",
+      "type": "string"
+    },
+    "name": {
+      "pattern": "^[a-z0-9][a-z0-9-]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "domain": {
+      "default": "",
+      "title": "Domain",
+      "type": "string"
+    },
+    "agents": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FarmAgent"
+      },
+      "title": "Agents",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "name"
+  ],
+  "title": "Rendered farm v0.1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

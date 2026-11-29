@@ -35,7 +35,7 @@ def render(d) -> dict[str, str]:
         environment["AGENT_TOKEN"] = "${AGENT_TOKEN:?set AGENT_TOKEN in .env}"
     for name in d.pass_env:
         environment[name] = f"${{{name}:?set {name} in .env}}"
-    from ..deploy import APPROVALS_MOUNT, needs_approver
+    from agent_spec import APPROVALS_MOUNT, needs_approver
 
     approver = needs_approver(d)
     if approver:  # tools that require approval: calls are held for a person (ADR 0018)

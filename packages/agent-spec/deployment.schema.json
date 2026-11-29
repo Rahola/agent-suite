@@ -1,0 +1,117 @@
+{
+  "description": "Everything a target needs, with nothing platform-specific in it.",
+  "properties": {
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "image": {
+      "title": "Image",
+      "type": "string"
+    },
+    "bundle_digest": {
+      "title": "Bundle Digest",
+      "type": "string"
+    },
+    "spec_sha256": {
+      "title": "Spec Sha256",
+      "type": "string"
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Policy"
+    },
+    "target": {
+      "title": "Target",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "port": {
+      "default": 8080,
+      "title": "Port",
+      "type": "integer"
+    },
+    "bind": {
+      "default": "127.0.0.1",
+      "title": "Bind",
+      "type": "string"
+    },
+    "require_token": {
+      "default": true,
+      "title": "Require Token",
+      "type": "boolean"
+    },
+    "pass_env": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Pass Env",
+      "type": "array"
+    },
+    "memory": {
+      "default": "512m",
+      "title": "Memory",
+      "type": "string"
+    },
+    "cpus": {
+      "default": "1.0",
+      "title": "Cpus",
+      "type": "string"
+    },
+    "principal": {
+      "default": "",
+      "title": "Principal",
+      "type": "string"
+    },
+    "platform": {
+      "additionalProperties": true,
+      "title": "Platform",
+      "type": "object"
+    },
+    "card": {
+      "additionalProperties": true,
+      "title": "Card",
+      "type": "object"
+    },
+    "attestation": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Attestation"
+    }
+  },
+  "required": [
+    "name",
+    "version",
+    "image",
+    "bundle_digest",
+    "spec_sha256",
+    "policy",
+    "target",
+    "model"
+  ],
+  "title": "Deployment record v0.1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

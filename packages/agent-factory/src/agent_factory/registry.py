@@ -16,10 +16,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from agent_spec import REGISTRY_ENTRY_FORMAT
+
 from .build import FactoryError
 from .deploy import LOCAL, smoke
 
-ENTRY_FORMAT = "agent-suite/registry-entry-v0.1"
+ENTRY_FORMAT = REGISTRY_ENTRY_FORMAT
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 

@@ -30,14 +30,14 @@ from typing import Any
 from pydantic import ValidationError
 
 from agent_spec import load_manifest, load_policy, load_risk_assessment, load_spec, manual_risk_controls, verify_bundle
-from agent_spec import LEDGER_FILE, path_sha256
+from agent_spec import AUDIT_PACKAGE_FORMAT, LEDGER_FILE, path_sha256
 
 from . import __version__
 from .build import FactoryError, load_adapter
 
 MANIFEST = "package.json"
 SIGNATURE = MANIFEST + ".sig"
-FORMAT = "agent-suite/audit-package-v0.1"
+FORMAT = AUDIT_PACKAGE_FORMAT
 PAYLOAD_TYPE = "application/vnd.agent-suite.audit-package+json"
 RISK_FILE = "risk-assessment.yaml"
 

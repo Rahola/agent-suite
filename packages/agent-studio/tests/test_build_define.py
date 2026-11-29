@@ -18,7 +18,7 @@ import yaml
 from agent_factory import keygen
 from agent_factory.cli import main as factory
 from agent_runtime import AgentService, serve as serve_agent
-from agent_spec import ModelTurn, ScriptedModel, ToolCall
+from agent_spec import FARM_FORMAT, ModelTurn, ScriptedModel, ToolCall
 from agent_studio.agents import Farm
 from agent_studio.app import Studio, serve
 from agent_studio.build import Builds
@@ -217,7 +217,7 @@ def farm(tmp_path, capsys):
     threading.Thread(target=agent.serve_forever, daemon=True).start()
     d = tmp_path / "farm"
     (d / "registry" / "agents").mkdir(parents=True)
-    (d / "farm.json").write_text(json.dumps({"agents": [{"name": "handbook-assistant", "port": agent.server_address[1],
+    (d / "farm.json").write_text(json.dumps({"format": FARM_FORMAT, "name": "home", "agents": [{"name": "handbook-assistant", "port": agent.server_address[1],
                                                          "token_env": "T", "model": "scripted:test"}]}))
     yield Farm(d, {"T": "run-token", "AGENT_APPROVER_TOKEN_HANDBOOK_ASSISTANT": "approver-token"}, via="local")
     agent.shutdown()

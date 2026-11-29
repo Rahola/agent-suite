@@ -12,7 +12,7 @@ import pytest
 
 from agent_factory.cli import main as factory
 from agent_runtime import AgentService, serve as serve_agent
-from agent_spec import ModelTurn, ScriptedModel, ToolCall
+from agent_spec import FARM_FORMAT, ModelTurn, ScriptedModel, ToolCall
 from agent_studio.agents import Farm
 from agent_studio.app import Studio, serve
 from agent_studio.cli import main as studio_cli
@@ -44,7 +44,7 @@ def farm(tmp_path, repo_root, capsys):
     port = agent.server_address[1]
     d = tmp_path / "farm"
     (d / "registry" / "agents").mkdir(parents=True)
-    (d / "farm.json").write_text(json.dumps({"agents": [{"name": "handbook-assistant", "hostname": "handbook.example.dev",
+    (d / "farm.json").write_text(json.dumps({"format": FARM_FORMAT, "name": "home", "agents": [{"name": "handbook-assistant", "hostname": "handbook.example.dev",
                                                          "port": port, "token_env": "AGENT_TOKEN_HANDBOOK_ASSISTANT",
                                                          "model": "scripted:test"}]}))
     (d / "registry" / "agents" / "handbook-assistant@farm.json").write_text(json.dumps({
@@ -170,3 +170,12 @@ def test_the_cli_keeps_local_mode_on_loopback(capsys, tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     assert studio_cli(["serve", "--farm", str(tmp_path)]) == 2
     assert "set STUDIO_ACCESS_TEAM, STUDIO_ACCESS_AUD" in capsys.readouterr().err
+
+
+def test_a_farm_of_another_format_is_refused(studio, farm):
+    """ADR 0020 S2: the studio reads farm.json through the contract and refuses another format."""
+    data = json.loads((farm / "farm.json").read_text())
+    data["format"] = "agent-suite/farm-v9"
+    (farm / "farm.json").write_text(json.dumps(data))
+    status, _, body = request(studio["url"] + "/agents/handbook-assistant")
+    assert status == 502 and "not a farm description of format" in body
