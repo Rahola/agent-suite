@@ -32,6 +32,8 @@ The package boundaries hold, as `tests/test_architecture.py` enforces them, but 
    - **Terraform modules** live under `infra/terraform/`. They carry no agent-suite concepts, and each has its own README and `terraform validate` in CI:
      - `cloudflare-access-tunnel`: routes, allowed users, tunnel token, URLs and audience tags;
      - `cloud-run-service`.
+   - **Resource addresses stay the same.** A renamed address would make Terraform recreate an existing tunnel and issue a new token, so moves keep the addresses or document the `terraform state mv` lines.
+   - **Rendered projects keep copying the module** from package data, so `terraform init` works offline. Releases are tagged so that other projects can reference the module by version.
    - **Cloudflare configuration** (account, zone, team, who is allowed) is a model of its own behind an **edge** interface. The farm asks the edge for routes and does not know which edge it is, and the studio's Access check reads its settings from the same model. Another edge (Caddy with OIDC, Tailscale) is then one more implementation.
 3. **Public APIs only.**
    - `agent_pipeline`, `agent_factory` and `agent_ops` declare what other packages may use, in `__init__`.
@@ -42,7 +44,7 @@ The package boundaries hold, as `tests/test_architecture.py` enforces them, but 
    - the edge's route description.
 5. **The farm runs generic extra services.** Each has a hostname, an image, volumes, the variables it is given and its own Access application. The studio becomes one such service, so `agent-ops` has no studio-specific code.
 6. **Behaviour does not change.**
-   - **Commands.** `agent-factory farm …`, `registry …`, `approvals …` and `skills …` keep working as aliases that name the new command, until a later release removes them.
+   - **Commands.** `agent-factory farm …`, `registry …`, `approvals …` and `skills …` keep working as aliases for two minor releases. They print a deprecation line on stderr and keep the same exit codes.
    - **Rendered output.** Rendered farms stay byte-for-byte the same, apart from the Terraform module's source path, which the plan checks.
    - **Steps.** Each step of the plan is its own PR with the whole test suite green.
 

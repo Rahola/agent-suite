@@ -20,14 +20,16 @@ The decision it serves is [ADR 0020](../adr/0020-module-structure.md), which is 
 
 ### What holds
 
-- **One-way package boundaries.** `tests/test_architecture.py` enforces them, and no package imports another package's private (`_`-prefixed) names.
+- **One-way package boundaries.** `tests/test_architecture.py` enforces them, but only the direction, and only in `src/`. The rule "no private names across packages" is not enforced and is already broken twice (V2): `agent_factory/build.py:21` imports `agent_testsuite.__version__`, and a factory test imports `agent_testsuite.http_target._call`.
 - **The studio is optional.** Nothing imports it, and removing it breaks no other package.
 - **Versioned file formats:**
   - bundle `agent-suite/bundle-v0.1`;
   - run ledger `agent-suite/run-v0.1`;
   - audit package `agent-suite/audit-package-v0.1`;
   - registry entry `agent-suite/registry-entry-v0.1`;
-  - rendered farm `agent-suite/farm-v0.1`.
+  - rendered farm `agent-suite/farm-v0.1`;
+  - signed approval and budget confirmation `approval-v0.1`, `budget-confirmation-v0.1` (`agent_pipeline/approvals.py:40-41`);
+  - skill result `agent-suite/skill-result-v0.2`, **defined twice across a boundary** (`skills_portal.py:29`, `skilltest.py:39`; V5).
 
 ### What has drifted
 
@@ -36,12 +38,14 @@ The decision it serves is [ADR 0020](../adr/0020-module-structure.md), which is 
 | F1 | **`agent-factory` does three jobs**: the release chain, deployment targets, and operating a farm | `agent_factory/` holds `build`, `image`, `attest`, `ledger`, `package` (release); `deploy`, `targets/` (deployment); `farm`, `registry`, `skills_portal`, `approvals` (operations) |
 | F2 | **`farm.py` mixes seven concerns** (530 lines) | `load` (configuration and validation), `compose`, `_agent_service`, `_terraform` (Cloudflare), `_systemd`, `_write_portal`, `check`, plus the studio's service |
 | F3 | **Cloudflare is tied to the farm** | The Cloudflare settings are validated inside `farm.load`, and `_terraform` writes the module call. The module ships as package data of `agent-factory` (`agent_factory/terraform/cloudflare-tunnel`), so another project cannot use it without installing agent-suite |
-| F4 | **Terraform modules are package data of the factory** | `resources.files("agent_factory").joinpath("terraform/…")` in `farm.py` and `targets/cloudrun.py`; CI validates them under `packages/agent-factory/src/…` |
+| F4 | **Terraform modules are package data of the factory** | `resources.files("agent_factory").joinpath("terraform/…")` in `farm.py:370` and `targets/cloudrun.py:120`, copied into every rendered project. CI does **not** validate the modules themselves, only the rendered copies in `deploy/cloudrun` and `deploy/farm/cloudflare` (`ci.yml:106-137`; corrected by V1) |
 | F5 | **The studio imports internals** | `agent_studio` imports `agent_pipeline.runner`, `.approvals`, `.status`, `.signing` and `.behaviour`; `agent_factory.farm`, `.registry`, `.package` and `.attest`; `agent_testsuite.gate` and `.behavior`. `agent_pipeline/__init__.py` exports nothing |
 | F6 | **The farm knows the studio** | `farm.py` writes the studio's image name, the `STUDIO_*` variables, its volumes and the Terraform `studio_aud` output |
-| F7 | **Implicit contracts** | The studio reads `farm.json` without checking its `format`. `AGENT_TOKEN_<NAME>` and `AGENT_APPROVER_TOKEN_<NAME>` are defined only in `farm.py` |
+| F7 | **Implicit contracts** | The studio reads `farm.json` without checking its `format` (`agents.py:52`), while `farm.check` does (`farm.py:522`). `AGENT_TOKEN_<NAME>` and `AGENT_APPROVER_TOKEN_<NAME>` are defined only in `farm.py:64-69`. The deployment record (`Deployment`, `describe_deployment`, `needs_approver`, `APPROVALS_MOUNT`, `FARM` in `deploy.py:33-61`) is a file contract used by the farm, the CLI, compose and the registry, but lives in the factory (V4) |
 | F8 | **Signing primitives live in the factory but are shared** | DSSE `sign_envelope` and `verify_envelope` and Ed25519 key loading are in `agent_factory.attest`; `agent-pipeline` imports them for ledgers and approvals, and `agent-studio` imports them for key ids. `attest.py` has a second DSSE check, `verify`, next to `verify_envelope` |
-| F9 | **Small HTTP JSON clients repeated** | `agent_factory.deploy._get`, `agent_factory.approvals._call`, `agent_studio.agents.Farm._call` and `decide`, `agent_testsuite.http_target` |
+| F9 | **Small HTTP JSON clients repeated** | `agent_factory.deploy._get` and the Cloud Run run POST (`deploy.py:171`), `agent_factory.approvals._call`, `agent_studio.agents.Farm._call` and `decide`, `agent_studio.access._fetch` (the JWKS), `agent_testsuite.http_target`. Provider API clients (`openai_compat.py`) are a different kind and stay (V6) |
+| F10 | **Two HTML page shells in one package** (V7) | `registry.portal` has its own frame and `STYLE` (`registry.py:144-159`); `skills_portal.shell` is a second one (`skills_portal.py:110-124`) |
+| F11 | **The Cloudflare module already names agent-suite things, and its resource addresses are state** (V8) | `cloudflare-tunnel/main.tf`: `…_tunnel_cloudflared.farm`, "A Cloudflare Tunnel into the farm"; renaming a resource address makes Terraform destroy and recreate the tunnel, which issues a new token |
 
 ## 2. Where we go
 
@@ -80,26 +84,49 @@ flowchart BT
 ```python
 class Edge(Protocol):
     def validate(self, settings: dict) -> list[str]: ...                      # e.g. Cloudflare: account, zone, team, allow
-    def routes(self, routes: list[Route]) -> dict[str, str]: ...              # files to write: the IaC module call
-    def env_example(self) -> list[str]: ...                                   # what the operator fills in
-    def identity(self, settings: dict) -> "IdentityCheck": ...               # how a service behind it checks the user
+    def render(self, routes: list[Route]) -> dict[str, str]: ...              # files to write (IaC module call, a Caddyfile, ...)
+    def env_example(self, routes: list[Route]) -> list[str]: ...              # what the operator fills in, incl. values known only after apply
+    def identity(self, settings: dict, outputs: dict[str, str]) -> "IdentityCheck": ...  # how a service behind it checks the user
 ```
 
-`Route` is the contract from decision 4: a hostname label, an internal service URL, and whether the route needs sign-in. The studio's Access check (`agent_studio/access.py`) becomes `identity()` of the Cloudflare edge, so another edge comes with its own check.
+- **Routes.** `Route` is the contract from decision 4: a hostname label, an internal service URL, and whether the route needs sign-in.
+- **Identity.** The studio's Access check (`agent_studio/access.py`) becomes `identity()` of the Cloudflare edge, so another edge comes with its own check.
+- **Values known only after apply (V12).** `identity()` takes the edge's **outputs** as well as its settings, because some values exist only after the infrastructure is applied: Cloudflare's audience tag comes from `terraform output`. The documented channel is an environment variable named by `env_example()`.
+- **`render()`.** It writes whatever the edge needs, not necessarily IaC.
+- **Proof that the interface is generic.** A second, fake edge (a Caddyfile edge in the tests) is part of S5c.
 
 ## 3. Steps (one PR each, all green)
 
 | # | Step | Touches | Risk | Check |
 |---|---|---|---|---|
-| S1 | **Public APIs.** Export what others use from `agent_pipeline`, `agent_factory` (and later `agent_ops`). Add the architecture rule: across packages, top-level names only | `__init__.py` files; studio imports; `tests/test_architecture.py` | low | new architecture test; whole suite |
-| S2 | **Contracts in `agent-spec`.** A `farm.json` schema with a format check when read; the token naming helpers; the `Route` model | `agent_spec/farm.py` (new); farm and studio use it | low | schema test like the other contracts; the studio refuses an unknown format |
-| S3 | **`infra/terraform/`.** Move both modules, rename them generically, give each a README. Decide how a rendered farm or Cloud Run deployment gets the module (copied from installed package data, or referenced by a versioned source) | `infra/`; `farm._terraform`; `targets/cloudrun.py`; CI terraform job | medium | `terraform fmt` and `validate` on the new paths; rendered `main.tf` the same apart from the module source |
-| S4 | **Signing primitives in one place.** DSSE sign and verify, key loading and key ids in one module (`agent_factory.signing`, exported); remove the duplicate `attest.verify` | `attest.py`; pipeline and studio imports | low | existing signing, attestation and ledger tests |
-| S5 | **`agent-ops`.** Move `farm`, `registry`, `skills_portal` and `approvals`; split `farm.py` into `config`, `compose`, `systemd`, `check`; Cloudflare behind `Edge`. New command `agent-ops`; `agent-factory farm/registry/skills/approvals` become aliases that say so | new package; factory CLI; studio; docs, C4, use cases | **high** | farm, registry, portal and approvals tests unchanged apart from imports; CI farm job; rendered farm identical |
+| S1 | **Public APIs.** Export what others use in each package's `__all__`: `agent_pipeline`, `agent_factory`, `agent_testsuite`, later `agent_ops`. Architecture rule, with its scope stated (V2): across packages, only names in `__all__`, plus dunders such as `__version__`; enforced for `src/`, `tests/` and `tools/`. Fix the two current breaches | `__init__.py` files; studio and tools imports; `tests/test_architecture.py` | low | new architecture test fails on a planted deep import; whole suite |
+| S2 | **Contracts in `agent-spec`.** Every format constant and its schema, like `ledger_json_schema` (V5): `farm.json`, the deployment record (`Deployment`, V4), the skill result (one definition), approvals and budget confirmations. Also the token naming helpers and the `Route` model. The studio refuses an unknown `farm.json` format | `agent_spec/farm.py`, `agent_spec/deployment.py` (new); factory, testsuite, pipeline and studio import them | low | schema tests in sync like the other contracts; one definition per format (grep test) |
+| S3 | **`infra/terraform/`.** Move both modules; generic names for the directory, variables and outputs; a README each. **Resource addresses stay the same** (or the README gives the `terraform state mv` lines), so an existing tunnel is not recreated (V8). Rendered projects keep **copying** the module from package data, force-included in the wheel; each release is tagged for outside `git::…?ref=` use (V9) | `infra/`; `farm._terraform`; `targets/cloudrun.py`; `pyproject.toml`; CI | medium | CI runs `fmt -check` and `validate` on `infra/terraform/` itself (V1); the rendered `main.tf` is the same apart from the module path; a test compares the module's resource addresses before and after |
+| S4 | **Signing primitives in one place.** DSSE sign and verify, key loading and key ids in `agent_factory.signing`, exported; remove the duplicate `attest.verify`; `agent_pipeline.signing` stops being a second import path for them | `attest.py`; `agent_pipeline/signing.py`; pipeline, studio and tools imports | low | existing signing, attestation and ledger tests |
+| S5a | **`agent-ops` exists.** New package with `pyproject`, requirements and architecture rows. Move `registry`, `skills_portal` and `approvals`, re-exported from `agent_factory` for now | new package; their tests' imports | low | their tests with only import changes; architecture test |
+| S5b | **Split `farm.py` in place.** `config`, `compose`, `edge`, `systemd`, `check`, still inside `agent_factory` | `farm.py` → `farm/` | medium | `test_farm.py` unchanged; a rendered farm byte-identical to one from before |
+| S5c | **Move the farm to `agent-ops`.** Cloudflare behind `Edge`, with the fake second edge in the tests (V12); the studio imports top-level names only | `agent-ops`; studio; CI farm job | **high** | rendered farm byte-identical; CI farm job; the fake edge renders and passes the generic-route tests |
+| S5d | **The `agent-ops` CLI.** Its own entry point, so `agent_factory/cli.py` does not grow (V3). `agent-factory farm/registry/skills/approvals` stay as aliases for **two minor releases** and print a deprecation line on stderr, exit codes unchanged. The docs, C4 and use cases move with it, using the checklist below (V10) | CLIs; systemd unit the farm renders; docs | medium | CLI tests for both names; CI uses the new names, plus one alias check |
 | S6 | **Generic extra services in the farm.** The studio is declared as a service, and the studio-specific code leaves `agent-ops` | `agent-ops` compose and edge; studio README; farm example | medium | studio farm test rewritten as a generic-service test, plus one for the studio as configured |
-| S7 | **Small cleanups.** One HTTP JSON helper per package (F9); README and docs pass | several | low | whole suite |
+| S7 | **Small cleanups.** One HTTP JSON helper per package for internal APIs, including the JWKS fetch (F9); one HTML page shell (F10); a README and docs pass | several | low | whole suite |
 
-**Order.** S1, S2 and S4 first: they make the move safe. S3 can run in parallel with them. S5 is the big one, and S6 follows it.
+**Order.** S1, S2 and S4 first: they make the move safe. S3 can run in parallel with them. Then S5a to S5d in order, and S6 last.
+
+**Out of scope, stated so nobody expects it (V3).** The two largest modules stay as they are in this refactoring:
+
+- `agent_testsuite/cli.py` (615 lines). It also hosts the spec, policy, catalog and risk file commands, because `agent-spec` has no CLI.
+- `agent_studio/app.py` (625 lines).
+
+They are candidates for a later issue.
+
+**Checklist of what is tied to current paths (V10).** S5a to S5d go through it:
+
+- **Tests.** In `packages/agent-factory/tests/`: `test_farm.py`, `test_registry.py`, `test_skills_portal.py`, `test_attest.py` and `test_package.py`. Also `tests/test_pipeline_e2e.py` and `tests/test_architecture.py` (`PACKAGES`, `ALLOWED`).
+- **Tools.** `tools/pipeline_e2e.py`.
+- **CI.** `.github/workflows/ci.yml`: the farm, registry and approvals commands, and the terraform job.
+- **Requirements.** `requirements-dev.txt`.
+- **Docs.** `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/c4.md`, `docs/user-guide.md`, `docs/use-cases.md`, `docs/server-setup.md`, `docs/roadmap.md`, `docs/design/portal/README.md`.
+- **Skills.** `skills/`.
 
 ## 4. Open questions
 
@@ -109,6 +136,14 @@ class Edge(Protocol):
 4. **The aliases.** Keep the old commands for one minor version or two? Should they print a deprecation line on stderr?
 5. **The signing module.** Is it `agent_factory.signing`, or its own small package, since the pipeline, the factory and the studio all use it and `agent-spec` must stay free of cryptography (ADR 0015)?
 6. **Anything the reviewers find** that should change the order or the scope (section 5).
+
+**Recommended answers.** The plan takes Vibe's answers below; the maintainer decides:
+
+1. `agent-ops`.
+2. The edge stays a module of `agent-ops` until a second edge exists.
+3. Rendered projects copy package data, and releases are tagged for outside use.
+4. The aliases stay for two minor releases, with a deprecation line.
+5. The signing primitives go to `agent_factory.signing`.
 
 **Vibe's answers** (review on #57, branch `ccr-1759e2ce-kwtod4`; baseline 647 tests + `tools/pipeline_e2e.py` green before reviewing):
 
@@ -121,6 +156,21 @@ class Edge(Protocol):
 ## 5. Reviewers' findings
 
 *For the reviewers (Vibe, the maintainer) to add their own findings here: what the plan misses, what it gets wrong, and what they would do differently. Each finding should have its evidence, as in section 1. A finding accepted here changes the steps above in the same PR.*
+
+**Status (29 Nov 2026).** All twelve findings were checked against the code and are **accepted**. §1 to §3 now carry them, as noted by V-numbers in the text:
+
+- V1 corrects F4;
+- V2 corrects §1 and scopes the S1 rule;
+- V3 is stated as out of scope;
+- V4 and V5 widen S2;
+- V6 widens F9 and S7;
+- V7 becomes F10;
+- V8 becomes F11 and goes into S3, as does V9;
+- V10 is the checklist under §3;
+- V11 splits S5 into S5a to S5d;
+- V12 changes the edge interface and adds a fake second edge.
+
+One nuance on Vibe's F7 note: `agent_runtime/server.py` reads `AGENT_TOKEN` and `AGENT_APPROVER_TOKEN` inside the container. That is the container's own name, not the farm's per-agent `.env` name, so it stays. The per-agent names are the ones that move to `agent-spec`.
 
 | # | By | Finding | Evidence | Proposed change |
 |---|---|---|---|---|
