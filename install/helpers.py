@@ -141,6 +141,8 @@ def cmd_fill_env(farm_dir: str, fake_edge: bool) -> None:
     farm = Path(farm_dir)
     env_path, example = farm / ".env", farm / ".env.example"
     lines = (env_path if env_path.exists() else example).read_text(encoding="utf-8").splitlines()
+    if env_path.exists():
+        lines += _new_names(lines, example.read_text(encoding="utf-8").splitlines())
     values: dict[str, str] = {}
     for line in lines:
         key, sep, value = line.partition("=")
@@ -178,6 +180,22 @@ def cmd_fill_env(farm_dir: str, fake_edge: bool) -> None:
     if missing:
         print("still empty in .env: " + ", ".join(missing), file=sys.stderr)
         sys.exit(4)
+
+
+def _new_names(lines: list[str], example: list[str]) -> list[str]:
+    """The lines of .env.example, each with its comments, whose names .env lacks: a newer render may need more."""
+    have = {key for key, sep, _ in (line.partition("=") for line in lines) if sep}
+    added: list[str] = []
+    comments: list[str] = []
+    for line in example:
+        if line.startswith("#"):
+            comments.append(line)
+            continue
+        key, sep, _ = line.partition("=")
+        if sep and NAME.match(key) and key not in have:
+            added += [*comments, line]
+        comments = []
+    return added
 
 
 def _aud_output(farm: Path, env_name: str) -> str:

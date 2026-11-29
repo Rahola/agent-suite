@@ -126,6 +126,21 @@ def test_fill_env_says_what_is_still_empty(tmp_path):
     assert done.returncode == 4 and "still empty in .env: SOME_API_KEY" in done.stderr
 
 
+def test_fill_env_adds_what_a_newer_render_needs_and_keeps_what_is_set(tmp_path):
+    (tmp_path / ".env").write_text("AGENT_TOKEN_A=old-token-value\nOWN=mine\n")
+    (tmp_path / ".env.example").write_text("# caller\nAGENT_TOKEN_A=\n# approver of a\nAGENT_APPROVER_TOKEN_A=\n")
+    (tmp_path / "farm.json").write_text("{}")
+    done = helper("fill-env", tmp_path)
+    assert done.returncode == 0, done.stderr
+    text = (tmp_path / ".env").read_text()
+    assert text.startswith("AGENT_TOKEN_A=old-token-value\nOWN=mine\n# approver of a\nAGENT_APPROVER_TOKEN_A=")
+    assert "# caller" not in text and text.count("AGENT_TOKEN_A=") == 1
+    values = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+    assert len(values["AGENT_APPROVER_TOKEN_A"]) == 64
+    assert not any(v in done.stdout + done.stderr for v in values.values())
+    assert helper("fill-env", tmp_path).returncode == 0 and (tmp_path / ".env").read_text() == text
+
+
 @pytest.fixture
 def edge():
     """A stand-in for the public hostnames: /signed-out redirects to Access, /open answers without sign-in."""
