@@ -8,7 +8,7 @@ This plan is for review before any code moves. It has five parts:
 4. the questions still open;
 5. a section for the reviewers' own findings.
 
-The decision it serves is [ADR 0020](../adr/0020-module-structure.md), which is **proposed**.
+The decision it serves is [ADR 0020](../adr/0020-module-structure.md), which is **accepted**.
 
 **Ground rules for every step:**
 
