@@ -35,7 +35,7 @@ flowchart LR
         a1[Architecture] --> a2[Use cases<br/>UC2–UC5, UC11–UC12] --> a3[Guidelines: writing<br/>the spec] --> a4[ADRs]
     end
     subgraph ops[Operator]
-        o1[Use cases<br/>UC6–UC10, UC13] --> o2[Guidelines: checklist<br/>and maintenance] --> o3[agent-factory<br/>README]
+        o1[Use cases<br/>UC6–UC10, UC13] --> o2[Guidelines: checklist<br/>and maintenance] --> o3[Install on a<br/>local server] --> o4[agent-factory and<br/>agent-ops READMEs]
     end
     subgraph dev[Developer]
         d1[User guide] --> d2[Architecture:<br/>packages and seams] --> d3[Package<br/>READMEs]
@@ -70,3 +70,4 @@ The diagrams are written in Mermaid, which GitHub draws directly. They are text,
 | Agent farm | [agent-ops](../packages/agent-ops/README.md#agent-farm) |
 | Server setup steps | [Server setup](server-setup.md) |
 | Install everything with one script | [Install on a local server](install-with-an-agent.md) |
+| Turn on the studio's Build and Define after installing | [The studio's Build and Define](studio-build-and-define.md) |

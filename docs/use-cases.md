@@ -406,10 +406,11 @@ Step-by-step setup, including setup with a coding agent: [server setup](server-s
 ```mermaid
 sequenceDiagram
     actor O as Operator
-    participant F as agent-factory
+    participant F as agent-ops
     participant T as Terraform
     participant CF as Cloudflare
     participant H as Server (Docker)
+    Note over O,H: install/install.sh runs all of these steps, and waits for the operator to type apply
     O->>F: farm render farm.yaml
     F-->>O: compose, cloudflare/, systemd/, portal
     O->>T: terraform apply (CLOUDFLARE_API_TOKEN)

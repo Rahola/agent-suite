@@ -11,6 +11,7 @@ flowchart LR
     end
     subgraph server[On the server]
         s1[Docker, Python,<br/>Terraform] --> s2[agent-suite +<br/>pytest] --> s3[Agent bundle<br/>and images] --> s4[Installation repo +<br/>farm.yaml] --> s5[terraform plan<br/>and apply] --> s6[.env +<br/>compose up] --> s7[farm check +<br/>timer]
+        s1 -.-> inst[install/install.sh<br/>does s2-s7 in one run] -.-> s7
     end
     c4 --> s5
 ```

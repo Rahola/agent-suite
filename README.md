@@ -27,8 +27,8 @@ flowchart LR
     spec --> h{{Person<br/>approves}}
     h --> lint[lint +<br/>test suite]
     lint --> factory[factory:<br/>bundle, image,<br/>signature]
-    factory --> deploy[Deployment:<br/>compose, farm,<br/>Cloud Run]
-    deploy --> run[Running agent<br/>+ registry and portal]
+    factory --> deploy[Deployment:<br/>compose, Cloud Run;<br/>agent-ops: farm]
+    deploy --> run[Running agent<br/>+ registry, portal, studio]
     lint -. findings and<br/>fix recommendations .-> design
     run -. deviation .-> deploy
 ```

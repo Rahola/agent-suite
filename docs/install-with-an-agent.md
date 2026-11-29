@@ -90,7 +90,7 @@ With Claude Code in this repository the skill is already available (`.claude/ski
 | Stop and remove the containers and the timer | `install/uninstall.sh` (keys, `.env` and the Terraform state stay) |
 | Also remove the tunnel, DNS records and Access applications | `install/uninstall.sh --cloudflare`: shows the destroy plan, and you type `destroy` |
 | Delete everything, keys included | `install/uninstall.sh --cloudflare --purge`: you type the directory's path |
-| Use the studio to build and approve | Add pipelines and the approver key to `studio.yaml`, as in `examples/studio.example.yaml`; then `install/upgrade.sh` |
+| Turn on the studio's Build and Define | [The studio's Build and Define](studio-build-and-define.md): the pipeline, the keys, the prices and `studio.yaml`, in six steps |
 
 ## Rollback
 

@@ -22,7 +22,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install"
 SCRIPTS = ["install.sh", "upgrade.sh", "uninstall.sh"]
-GUIDES = [ROOT / "docs" / "install-with-an-agent.md", ROOT / "skills" / "operations" / "local-server-install" / "SKILL.md"]
+GUIDES = [ROOT / "docs" / "install-with-an-agent.md", ROOT / "docs" / "studio-build-and-define.md", ROOT / "skills" / "operations" / "local-server-install" / "SKILL.md"]
 ANSWERS = (INSTALL / "answers.example").read_text()
 
 
