@@ -18,8 +18,7 @@ from typing import Any
 
 from agent_spec import REGISTRY_ENTRY_FORMAT
 
-from .build import FactoryError
-from .deploy import LOCAL, smoke
+from agent_factory import LOCAL_TARGETS as LOCAL, FactoryError, smoke
 
 ENTRY_FORMAT = REGISTRY_ENTRY_FORMAT
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]*$")

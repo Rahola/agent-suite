@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "A web UI over agent-suite: use, build and define agents behind Cloudflare Access (ADR 0019)"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["agentsuite-spec", "agentsuite-factory[sign]", "agentsuite-testsuite", "agentsuite-pipeline",
+dependencies = ["agentsuite-spec", "agentsuite-factory[sign]", "agentsuite-testsuite", "agentsuite-pipeline", "agentsuite-ops",
                 "agentsuite-providers", "cryptography>=42", "pyyaml"]
 
 [project.scripts]

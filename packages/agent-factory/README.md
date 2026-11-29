@@ -9,7 +9,7 @@ Builds a tested agent bundle from an Agent Spec, packages it as a container imag
 | 3. Deployment | `agent-factory deploy`, `agent-factory smoke` | A running, verified agent | Implemented: Docker Compose and Google Cloud Run (Terraform) |
 | Release evidence | `agent-factory sbom`, `keygen`, `attest`, `verify-attestation` | Bill of materials and a signed attestation | Implemented |
 | Audit package | `agent-factory package`, `verify-package` | One directory with the bundle, risk assessment, SBOM, attestation and run ledger | Implemented (ADR 0017, proposed) |
-| Registry and portal | `agent-factory registry add / list / remove / portal` | A list of running agents and a portal page | Implemented |
+| Registry and portal | `agent-factory registry add / list / remove / portal` | A list of running agents and a portal page | Implemented; the code is in [agent-ops](../agent-ops/README.md) since ADR 0020 S5a |
 | Agent farm | `agent-factory farm render / check` | Several agents on one server behind Cloudflare Tunnel and Access | Implemented |
 
 Depends on `agent-spec` and `agent-testsuite`. It does not import the runtime, but loads its adapter by name.

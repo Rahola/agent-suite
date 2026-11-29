@@ -15,6 +15,7 @@ PACKAGES = {
     "agent_factory": "agent-factory",
     "agent_testsuite": "agent-testsuite",
     "agent_pipeline": "agent-pipeline",
+    "agent_ops": "agent-ops",
     "agent_studio": "agent-studio",
 }
 
@@ -22,16 +23,23 @@ ALLOWED = {
     "agent_spec": set(),
     # agent_providers only in the server entry point, to resolve the configured model.
     "agent_runtime": {"agent_spec", "agent_providers"},
-    # The factory reaches runtimes through an adapter loaded by name, never by import.
-    "agent_factory": {"agent_spec", "agent_testsuite"},
+    # The factory reaches runtimes through an adapter loaded by name, never by import. Until the farm and the CLI move
+    # (S5c, S5d of ADR 0020) the factory also calls agent-ops, inside functions only: see the test below.
+    "agent_factory": {"agent_spec", "agent_testsuite", "agent_ops"},
     "agent_providers": {"agent_spec"},
     # Optional and imported lazily: only commands that need a real model load it.
     "agent_testsuite": {"agent_spec", "agent_providers"},
     # The runner calls the existing checks and the factory's signing as libraries; nothing imports it.
     "agent_pipeline": {"agent_spec", "agent_testsuite", "agent_factory"},
     # The web UI over the chain (ADR 0019): it calls the libraries and the agents' HTTP API; nothing imports it.
-    "agent_studio": {"agent_spec", "agent_testsuite", "agent_factory", "agent_pipeline", "agent_providers"},
+    # Operating deployed agents (ADR 0020): the registry and portal, the skill catalog, the approvals client.
+    "agent_ops": {"agent_spec", "agent_testsuite", "agent_factory"},
+    "agent_studio": {"agent_spec", "agent_testsuite", "agent_factory", "agent_pipeline", "agent_ops", "agent_providers"},
 }
+
+# Allowed for now, and only inside functions, so that importing either package never imports the other half-made.
+# S5d removes the factory's last call into agent-ops and this entry with it.
+TEMPORARY = {("agent_factory", "agent_ops")}
 
 
 def imported_packages(source_dir: Path) -> dict[str, set[str]]:
@@ -56,6 +64,29 @@ def test_imports_follow_allowed_direction(repo_root, package):
     imports = imported_packages(source)
     illegal = {other: files for other, files in imports.items() if other in PACKAGES and other not in ALLOWED[package] | {package}}
     assert not illegal, f"{package} must not import {illegal}"
+
+
+def module_level_imports(source: str) -> set[str]:
+    """Top packages imported at module level (not inside a function or class)."""
+    found = set()
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Import):
+            found |= {alias.name.split(".")[0] for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            found.add(node.module.split(".")[0])
+    return found
+
+
+@pytest.mark.parametrize("package, other", sorted(TEMPORARY))
+def test_a_temporary_direction_is_used_inside_functions_only(repo_root, package, other):
+    src = repo_root / "packages" / PACKAGES[package] / "src" / package
+    eager = [str(p.relative_to(repo_root)) for p in sorted(src.rglob("*.py")) if other in module_level_imports(p.read_text(encoding="utf-8"))]
+    assert not eager, f"{package} imports {other} at module level in {eager}; {other} imports {package}, so that is a cycle"
+
+
+def test_the_temporary_check_catches_a_module_level_import():
+    assert "agent_ops" in module_level_imports("from agent_ops import registry_add\n")
+    assert "agent_ops" not in module_level_imports("def f():\n    from agent_ops import registry_add\n")
 
 
 # --- public APIs only (ADR 0020, S1) ------------------------------------------------------------
