@@ -177,7 +177,12 @@ class Workspace:
         folder = self.folder("agent", name)
         if not need.strip() or len(need) > MAX_SOURCE:
             raise DefineError(f"describe the need, at most {MAX_SOURCE} characters")
-        parts = [f"=== The need ===\n{need}"]
+        from agent_spec import default_agent_text, json_schema
+
+        # Without these the model has to guess the field names: it cannot run `spec init` here.
+        parts = [f"=== The need ===\n{need}",
+                 f"=== The Agent Spec template ===\n{default_agent_text(name)}",
+                 f"=== The Agent Spec JSON Schema ===\n{json.dumps(json_schema(), separators=(',', ':'))}"]
         if policy_name:
             policy = self.approved_text("policy", policy_name, "policy.yaml")
             if policy is None:
@@ -266,7 +271,9 @@ _STUDIO_NOTE = {
               "every rule's quote copied verbatim from the documents, followed by the report in Markdown. "
               "The studio runs `validate` and `policy sources` on your draft, and a person approves it.",
     "agent": "You are running inside agent-studio, without tools: you cannot run commands or read files. The need, "
-             "the organisation policy and the tool catalog are in the user's message. Reply with the Agent Spec as one "
+             "the Agent Spec template and its JSON Schema, the organisation policy and the tool catalog are in the user's "
+             "message. Instead of `spec init`, start from that template: unknown fields are rejected, so use only the fields "
+             "of the schema, and keep metadata.name as the template has it. Reply with the Agent Spec as one "
              "```yaml block (kind: Agent), the acceptance tasks as a second ```yaml block starting with `tasks:`, and the "
              "design notes in Markdown. The studio runs `validate`, `lint` and `spec diff` on your draft, and a person approves it.",
 }
