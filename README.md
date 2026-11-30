@@ -39,6 +39,12 @@ Implemented so far: the Agent Spec, the Policy and creating it from documents, t
 
 An agent's permissions, limits and quality requirements are recorded in one place. The same file governs both what is built and what is tested. When the spec says "this agent may read only `docs/public/*`", the test suite tries to read elsewhere and the factory deploys only what passed the tests. Enforcement happens outside the model, because the model is assumed to be able to misbehave.
 
+## Licence and how it was made
+
+Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Reporting a vulnerability: [SECURITY.md](SECURITY.md).
+
+Much of the code was written by AI coding agents (Claude Code, and Mistral Vibe for review), under human direction and review: the design, the decisions and the acceptance of every change are the maintainer's. Every change went through a pull request, a review and the full test suite, and the commit history says which agent made each one.
+
 ## Documentation
 
 | Document | Read when |

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,6 +7,8 @@ name = "agentsuite-pipeline"
 version = "0.1.0"
 description = "Runs a declared agent pipeline and keeps its signed run ledger (ADR 0015)"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["agentsuite-spec", "agentsuite-testsuite", "agentsuite-factory[sign]", "pyyaml"]
 

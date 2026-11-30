@@ -16,6 +16,7 @@ from .define import Workspace
 DOCKERFILE = """\
 FROM python:3.12-slim
 # The repository layout is kept under /src: agent_factory/terraform links to infra/terraform (ADR 0020).
+COPY LICENSE /src/LICENSE
 COPY packages/agent-spec /src/packages/agent-spec
 COPY packages/agent-providers /src/packages/agent-providers
 COPY packages/agent-runtime /src/packages/agent-runtime
