@@ -1,0 +1,17 @@
+title = "gitleaks config for agent-suite"
+
+# Keep the default ruleset and only allowlist the placeholders below.
+[extend]
+useDefault = true
+
+# Placeholders used in tests and in the CI smoke test are not real credentials:
+# sk-test-* keys in test fixtures, ci-token/ci-approver in .github/workflows/ci.yml,
+# mistral-key in the Cloud Run render test. Everything else must fail the scan.
+[allowlist]
+description = "Test fixtures and CI placeholders, not real secrets"
+regexes = [
+  '''(?i)sk-test-''',
+  '''ci-token''',
+  '''ci-approver''',
+  '''mistral-key''',
+]
