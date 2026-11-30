@@ -357,6 +357,17 @@ def test_an_agent_is_drafted_against_an_approved_policy_and_linted(you):
     assert call(you["url"] + "/define/agent/handbook/approve", {"note": "fine"})[0] == 400
 
 
+def test_an_agent_draft_is_given_the_spec_format_it_cannot_look_up(you):
+    """The skill starts from `spec init`; the studio's model has no tools, so the template and schema are sent."""
+    you["drafter"].answer = agent_answer()
+    call(you["url"] + "/define/agent/draft", {"name": "handbook", "need": "Answer handbook questions."})
+    sent = you["drafter"].asked[-1]
+    template = sent.split("=== The Agent Spec template ===\n")[1].split("\n=== ")[0]
+    assert yaml.safe_load(template)["metadata"]["name"] == "handbook" and "requires_approval" in template
+    schema = json.loads(sent.split("=== The Agent Spec JSON Schema ===\n")[1].split("\n\n=== ")[0])
+    assert schema["title"] == "Agent Spec v0.1" and schema["additionalProperties"] is False
+
+
 def test_a_widening_needs_a_note(you):
     you["drafter"].answer = agent_answer()
     call(you["url"] + "/define/agent/draft", {"name": "handbook", "need": "Answer handbook questions."})
