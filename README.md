@@ -44,6 +44,7 @@ An agent's permissions, limits and quality requirements are recorded in one plac
 | Document | Read when |
 |---|---|
 | [Use cases](docs/use-cases.md) | You want to do something specific: a policy, a new agent, choosing a model, a release, a farm, the cloud, CI, monitoring |
+| [Quick guides (PDF)](docs/guides/README.md) | Two pages each: the studio, and the command line |
 | [Install on a local server](docs/install-with-an-agent.md) | You want the whole suite on your own server with one installer, by hand or with a coding agent |
 | [Server setup](docs/server-setup.md) | You are deploying an agent farm on your own server step by step |
 | [User guide](docs/user-guide.md) | You are running commands |

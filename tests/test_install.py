@@ -6,6 +6,7 @@ not a unit test.
 
 from __future__ import annotations
 
+import html
 import http.server
 import json
 import os
@@ -22,7 +23,9 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "install"
 SCRIPTS = ["install.sh", "upgrade.sh", "uninstall.sh"]
-GUIDES = [ROOT / "docs" / "install-with-an-agent.md", ROOT / "docs" / "studio-build-and-define.md", ROOT / "skills" / "operations" / "local-server-install" / "SKILL.md"]
+GUIDES = [ROOT / "docs" / "install-with-an-agent.md", ROOT / "docs" / "studio-build-and-define.md",
+          ROOT / "docs" / "guides" / "cli-quick-guide.html", ROOT / "docs" / "guides" / "studio-quick-guide.html",
+          ROOT / "skills" / "operations" / "local-server-install" / "SKILL.md"]
 ANSWERS = (INSTALL / "answers.example").read_text()
 
 
@@ -175,24 +178,54 @@ COMMAND = re.compile(r"(?:^|`|/bin/|\$ |&& |\| |; )(agent-ops|agent-factory|agen
 SCRIPT_FLAG = re.compile(r"install/(install|upgrade|uninstall)\.sh((?: --?[a-z-]+(?: [^\s`-][^\s`]*)?)*)")
 
 
-def _subcommands(tool: str, *path: str) -> set[str]:
-    done = subprocess.run([str(Path(sys.executable).parent / tool), *path, "--help"], capture_output=True, text=True)
-    found = re.search(r"\{([a-z,-]+)\}", done.stdout)
+def _help(tool: str, *path: str) -> str:
+    return subprocess.run([str(Path(sys.executable).parent / tool), *path, "--help"], capture_output=True, text=True).stdout
+
+
+def _subparser_choices(usage: str) -> set[str]:
+    """The subcommands in an argparse usage: `{a,b} ...`, not an option's choices. Python 3.11 and 3.12 wrap
+    the long list onto lines of its own, so whitespace is normalised first."""
+    found = re.search(r"\{([a-z,-]+)\} \.\.\.", re.sub(r"\s+", " ", usage))
     return set(found.group(1).split(",")) if found else set()
+
+
+def _subcommands(tool: str, *path: str) -> set[str]:
+    return _subparser_choices(_help(tool, *path))
+
+
+@pytest.mark.parametrize("usage", [
+    "usage: x [-h] {build,image} ...\n",                                  # one line (Python 3.13)
+    "usage: x [-h]\n         {build,image}\n         ...\n",               # wrapped (Python 3.11, 3.12)
+])
+def test_subcommands_are_read_from_either_usage_layout(usage):
+    assert _subparser_choices(usage) == {"build", "image"}
+    assert _subparser_choices("usage: x [--domain {tasks,scope}] spec") == set()  # an option's choices
 
 
 @pytest.mark.parametrize("guide", GUIDES, ids=lambda p: p.name)
 def test_the_guides_name_only_commands_and_options_that_exist(guide):
-    """The guide and the skill cannot drift from the tools: every command and installer option they name exists."""
+    """The guides and the skill cannot drift from the tools: every command, and every option given to it, exists."""
     text = guide.read_text(encoding="utf-8")
     problems = []
-    code = "\n".join(re.findall(r"```[a-z]*\n(.*?)```", text, re.S) + re.findall(r"`([^`\n]+)`", text))
+    if guide.suffix == ".html":  # the printable guides: commands are in <code>, one command per element or per " · "
+        snippets = [html.unescape(re.sub(r"<[^>]+>", "", c)) for c in re.findall(r"<code>(.*?)</code>", text, re.S)]
+    else:
+        snippets = re.findall(r"```[a-z]*\n(.*?)```", text, re.S) + re.findall(r"`([^`\n]+)`", text)
+    code = "\n".join(part for snippet in snippets for part in snippet.split(" · "))
     for tool, sub, subsub in set(COMMAND.findall(code)):
         commands = _subcommands(tool)
         if sub not in commands:
             problems.append(f"{tool} {sub}")
         elif subsub and _subcommands(tool, sub) and subsub not in _subcommands(tool, sub):
             problems.append(f"{tool} {sub} {subsub}")
+    for line in code.splitlines():  # each --option given to a command must be in that command's --help
+        found = COMMAND.search(line)
+        if not found or found.group(2) not in _subcommands(found.group(1)):
+            continue
+        path = [found.group(2)] + ([found.group(3)] if found.group(3) and found.group(3) in _subcommands(found.group(1), found.group(2)) else [])
+        usage = _help(found.group(1), *path)
+        problems += [f"{found.group(1)} {' '.join(path)} {flag}" for flag in re.findall(r"(?<![\w-])--[a-z][a-z-]*", line[found.end():])
+                     if flag not in usage]
     for script, flags in SCRIPT_FLAG.findall(text):
         usage = subprocess.run(["bash", str(INSTALL / f"{script}.sh"), "--help"], capture_output=True, text=True).stdout
         problems += [f"install/{script}.sh {flag}" for flag in re.findall(r"--?[a-z-]+", flags) if flag not in usage]
@@ -202,9 +235,10 @@ def test_the_guides_name_only_commands_and_options_that_exist(guide):
 def test_the_guide_check_catches_a_command_that_does_not_exist(tmp_path, monkeypatch):
     planted = tmp_path / "guide.md"
     planted.write_text("Run `agent-ops farm frobnicate` and then `install/install.sh --no-such-flag`.\n"
+                       "Then `agent-factory build agent.yaml --out b/ --no-such-option`.\n"
                        "Prose naming agent-suite on a server is not a command.\n")
     monkeypatch.setattr(sys.modules[__name__], "GUIDES", [planted])
-    with pytest.raises(AssertionError, match=r"agent-ops farm frobnicate.*install/install.sh --no-such-flag"):
+    with pytest.raises(AssertionError, match=r"agent-factory build --no-such-option.*agent-ops farm frobnicate.*install/install.sh --no-such-flag"):
         test_the_guides_name_only_commands_and_options_that_exist(planted)
 
 
