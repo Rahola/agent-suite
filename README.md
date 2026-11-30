@@ -43,6 +43,8 @@ An agent's permissions, limits and quality requirements are recorded in one plac
 
 Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md). Reporting a vulnerability: [SECURITY.md](SECURITY.md).
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24672669.svg)](https://doi.org/10.5281/zenodo.24672669)
+
 Much of the code was written by AI coding agents (Claude Code, and Mistral Vibe for review), under human direction and review: the design, the decisions and the acceptance of every change are the maintainer's. Every change went through a pull request, a review and the full test suite, and the commit history says which agent made each one.
 
 ## Documentation

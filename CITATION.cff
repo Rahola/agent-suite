@@ -8,5 +8,5 @@ authors:
 repository-code: "https://github.com/Rahola/agent-suite"
 license: Apache-2.0
 version: 0.1.0
-# After the first Zenodo release, add the DOI here, e.g.:
-# doi: "10.5281/zenodo.1234567"
+doi: "10.5281/zenodo.24672669"
+# Concept DOI for all versions: 10.5281/zenodo.24672668
