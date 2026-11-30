@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use agent-suite, please cite it as below."
+title: "agent-suite"
+abstract: "A platform-independent way to describe, test, build and deploy AI agents: one declarative Agent Spec, a policy and tool catalog, spec-driven tests, a signed pipeline ledger, and an audit package per release."
+authors:
+  - family-names: Ahola
+    given-names: Roope
+repository-code: "https://github.com/Rahola/agent-suite"
+license: Apache-2.0
+version: 0.1.0
+# After the first Zenodo release, add the DOI here, e.g.:
+# doi: "10.5281/zenodo.1234567"
